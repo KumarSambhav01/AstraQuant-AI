@@ -20,9 +20,13 @@ Never commit a real value: `.env` is git-ignored, `render.yaml` holds variable n
 | `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_EMBEDDING_MODEL` | Render | no | Leave blank for the defaults |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Render | yes | Two different random strings, 32+ chars (`render.yaml` generates them) |
 | `NODE_VERSION` | Render | yes | `22` (set by `render.yaml`) |
+| `AUTH_PROXY_SECRET` | Render **and** Vercel | recommended | One random string, 32+ chars, the same on both: `node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"`. Without it all visitors share one sign-in limit (10 per minute) |
+| `BREVO_API_KEY` or `RESEND_API_KEY` | Render | for email | See "Email" below |
+| `MAIL_FROM` | Render | with email | Verified sender, e.g. `AstraQuant AI <you@example.com>` |
+| `FRONTEND_URL` | Render | no | Website address in email links. Blank = first `CORS_ORIGINS` entry |
 | `NEXT_PUBLIC_API_URL` | Vercel | yes | Render service URL + `/api`, e.g. `https://astraquant-backend.onrender.com/api` |
 
-Only `NEXT_PUBLIC_*` reaches the browser: never give the frontend any other variable.
+Only `NEXT_PUBLIC_*` reaches the browser. `AUTH_PROXY_SECRET` is read on Vercel's server only: never rename it to `NEXT_PUBLIC_…`.
 A missing or invalid backend variable stops startup with its **name** (never its value).
 
 ## 1. Data services
@@ -56,13 +60,22 @@ A missing or invalid backend variable stops startup with its **name** (never its
 4. Health check: `GET /api/health/live` (calls no outside service).
 
 In production Swagger is off, errors carry no stack traces, security headers are set,
-and login / register / refresh are rate-limited per IP in Redis. SIGTERM shuts down cleanly.
+and login / register / refresh / email routes are rate-limited per IP in Redis. SIGTERM shuts down cleanly.
+
+**Deploy only after the checks pass**: `render.yaml` sets this. If Render still deploys at once, open the
+service → Settings → Build & Deploy → Auto-Deploy → **After CI Checks Pass**.
+
+### Email (optional)
+Used by "Forgot password" and the email check. It is sent over HTTPS, because Render's free plan blocks SMTP.
+- **Brevo**: create a free account, verify one sender address, create an API key, then set `BREVO_API_KEY` and `MAIL_FROM`.
+- **Resend**: set `RESEND_API_KEY` and `MAIL_FROM`. Without your own domain it only delivers to your own address.
 
 ## 3. Frontend on Vercel
 1. Import the repo, set **Root Directory** to `apps/frontend` (framework: Next.js).
 2. `apps/frontend/vercel.json` sets install `pnpm install --frozen-lockfile` and build `cd ../.. && pnpm run build:frontend`.
 3. Add `NEXT_PUBLIC_API_URL` (Production and Preview). The build fails on purpose if it is missing.
-4. Deploy, then put the Vercel URL in Render's `CORS_ORIGINS` and redeploy the backend.
+4. Add `AUTH_PROXY_SECRET` with the same value as on Render (not needed for the first try).
+5. Deploy, then put the Vercel URL in Render's `CORS_ORIGINS` and redeploy the backend.
 
 ## 4. Check
 - `https://<backend>/api/health/live` → `{"success":true,…,"data":{"status":"alive"}}`
@@ -70,6 +83,11 @@ and login / register / refresh are rate-limited per IP in Redis. SIGTERM shuts d
 
 ## Notes
 - Render's free plan sleeps after 15 min idle: the first request takes ~30 s, and price alerts
-  are only checked while the service is awake.
+  are only checked while the service is awake. `.github/workflows/keep-awake.yml` opens the health page about
+  every 10 minutes, and the backend checks alerts 10 s after each start. This reduces the problem but does not
+  remove it: GitHub can run schedules late and stops them after 60 days without a commit. Another backend address:
+  repository → Settings → Secrets and variables → Actions → Variables → `BACKEND_URL`. A paid plan never sleeps.
+- The browser gets its session as an HttpOnly cookie from the website's own `/api/auth/*` routes, which call the
+  backend. Cookies set by `onrender.com` would be third-party cookies and blocked.
 - The document processing queue is in memory: a restart marks documents still processing as failed (re-upload them).
 - Rotate any key that was ever pasted into a chat, an issue or a commit.

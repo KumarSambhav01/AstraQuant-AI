@@ -20,7 +20,7 @@ const highlights = [
   {
     icon: ShieldCheck,
     title: "Secure by default",
-    text: "Short-lived access tokens with rotating refresh sessions.",
+    text: "Short-lived access tokens, with your session in a protected cookie.",
   },
 ];
 

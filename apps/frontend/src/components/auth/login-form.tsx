@@ -95,6 +95,15 @@ export function LoginForm() {
         />
       </FormField>
 
+      <p className="text-right text-sm">
+        <Link
+          href={ROUTES.forgotPassword}
+          className="font-medium text-primary underline-offset-4 hover:underline"
+        >
+          Forgot password?
+        </Link>
+      </p>
+
       <Button type="submit" className="h-10 w-full" disabled={isSubmitting}>
         {isSubmitting && <Loader2 className="animate-spin" />}
         {isSubmitting ? "Logging in…" : "Log in"}

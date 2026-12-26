@@ -21,16 +21,17 @@ const createClient = (): AxiosInstance =>
 
 export const apiClient = createClient();
 
-/** No interceptors: used only for /auth/refresh so a failing refresh can't loop. */
+/** No interceptors: used only for /api/auth/refresh so a failing refresh can't loop. */
 const refreshClient = createClient();
 
+/**
+ * Calls that touch the refresh cookie go to this site's own /api/auth routes,
+ * which wait for a sleeping backend, so they need a longer timeout.
+ */
+export const AUTH_PROXY = { baseURL: "", timeout: 60_000 } as const;
+
 /** Auth endpoints whose 401 means "bad credentials/token", not "access token expired". */
-const NO_REFRESH_PATHS = [
-  "/auth/login",
-  "/auth/register",
-  "/auth/refresh",
-  "/auth/logout",
-];
+const NO_REFRESH_PATHS = ["/api/auth/login", "/api/auth/register", "/api/auth/logout"];
 
 type RetriableRequestConfig = InternalAxiosRequestConfig & {
   _retried?: boolean;
@@ -66,60 +67,64 @@ export async function pingServer(): Promise<boolean> {
   }
 }
 
-/** 4xx from /auth/refresh means the refresh token itself is no longer valid. */
+/** 4xx from the refresh route means the refresh token itself is no longer valid. */
 export function isRejectedTokenError(error: unknown): boolean {
   const status = axios.isAxiosError(error) ? error.response?.status : undefined;
 
-  // 408/429 are "try later", not a verdict on the token.
+  // 408/429 are "try later" and 409 is "another tab just refreshed", not a
+  // verdict on the token.
   return (
     status !== undefined &&
     status >= 400 &&
     status < 500 &&
     status !== 408 &&
+    status !== 409 &&
     status !== 429
   );
 }
 
-async function requestTokens(refreshToken: string): Promise<AuthTokens> {
-  const response = await refreshClient.post<ApiResponse<AuthTokens>>(
-    "/auth/refresh",
-    { refreshToken },
-  );
+async function requestAccessToken(): Promise<string> {
+  const response = await refreshClient.post<ApiResponse<AuthTokens>>("/api/auth/refresh", {}, AUTH_PROXY);
 
   tokenStorage.setTokens(response.data.data);
 
-  return response.data.data;
+  return response.data.data.accessToken;
+}
+
+/** One tab at a time, where the browser supports it. */
+async function withRefreshLock(task: () => Promise<string>): Promise<string> {
+  return typeof navigator !== "undefined" && navigator.locks
+    ? await navigator.locks.request("astraquant.refresh", task)
+    : task();
 }
 
 let refreshInFlight: Promise<string> | null = null;
 
 /**
- * Exchanges the stored refresh token for a new pair and returns the new
- * access token. Refresh tokens rotate (each one works once), so every caller
- * shares a single in-flight request instead of sending its own.
+ * Exchanges the refresh cookie for a new one and returns a new access token.
+ * Refresh tokens rotate (each one works once), so every caller in this tab
+ * shares a single in-flight request and tabs take turns.
  */
 export function refreshSession(): Promise<string> {
   if (!refreshInFlight) {
-    refreshInFlight = (async () => {
-      const used = tokenStorage.getRefreshToken();
-
-      if (!used) {
-        throw new Error("No refresh token");
+    refreshInFlight = withRefreshLock(async () => {
+      if (!tokenStorage.hasSession()) {
+        throw new Error("Not signed in");
       }
 
       try {
-        return (await requestTokens(used)).accessToken;
+        return await requestAccessToken();
       } catch (error) {
-        // Another tab may have rotated the token meanwhile: retry once with the newer one.
-        const latest = tokenStorage.getRefreshToken();
+        // Another tab won the race: its newer cookie is in place a moment later.
+        if (axios.isAxiosError(error) && error.response?.status === 409) {
+          await new Promise((resolve) => setTimeout(resolve, 1_000));
 
-        if (isRejectedTokenError(error) && latest && latest !== used) {
-          return (await requestTokens(latest)).accessToken;
+          return requestAccessToken();
         }
 
         throw error;
       }
-    })().finally(() => {
+    }).finally(() => {
       refreshInFlight = null;
     });
   }
@@ -157,7 +162,7 @@ apiClient.interceptors.response.use(
       error.response?.status !== 401 ||
       request._retried ||
       NO_REFRESH_PATHS.some((path) => request.url?.startsWith(path)) ||
-      !tokenStorage.getRefreshToken()
+      !tokenStorage.hasSession()
     ) {
       return Promise.reject(error);
     }
@@ -178,7 +183,7 @@ apiClient.interceptors.response.use(
     } catch (refreshError) {
       // Only a refresh token the server rejected ends the session. A network
       // error or a 5xx keeps the user signed in: the request just fails.
-      if (isRejectedTokenError(refreshError) || !tokenStorage.getRefreshToken()) {
+      if (isRejectedTokenError(refreshError) || !tokenStorage.hasSession()) {
         sessionExpiredHandler?.();
       } else if (isNetworkError(refreshError)) {
         useConnectionStore.getState().setOffline(true);

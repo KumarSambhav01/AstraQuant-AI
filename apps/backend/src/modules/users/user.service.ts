@@ -82,6 +82,12 @@ export class UserService {
       .exec();
   }
 
+  async markEmailVerified(id: string): Promise<void> {
+    await this.userModel
+      .updateOne({ _id: id }, { $set: { emailVerified: true } })
+      .exec();
+  }
+
   async existsByEmail(email: string): Promise<boolean> {
     const user = await this.userModel
       .exists({

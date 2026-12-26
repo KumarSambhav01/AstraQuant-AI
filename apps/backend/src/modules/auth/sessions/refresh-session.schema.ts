@@ -29,11 +29,24 @@ export class RefreshSession {
   })
   tokenHash!: string;
 
+  /** MongoDB deletes the record after this moment (TTL index, see RefreshSessionService). */
   @Prop({
     required: true,
-    index: true,
   })
   expiresAt!: Date;
+
+  /** All sessions rotated from one sign-in. Missing on old records (= jti). */
+  @Prop({
+    index: true,
+  })
+  familyId?: string;
+
+  /** When this token was exchanged for a new one (null = never, or logged out). */
+  @Prop({
+    type: Date,
+    default: null,
+  })
+  rotatedAt!: Date | null;
 
   @Prop({
     type: Date,

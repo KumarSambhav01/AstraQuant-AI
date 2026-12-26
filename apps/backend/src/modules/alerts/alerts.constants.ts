@@ -18,6 +18,8 @@ export const ALERT_LIMITS = {
 export const ALERT_CHECK = {
   /** Scheduled check of every active alert. */
   INTERVAL_MS: 5 * 60 * 1000,
+  /** First check after the server starts (or wakes up). */
+  STARTUP_DELAY_MS: 10 * 1000,
   /**
    * Distinct symbols quoted per run, least recently checked first. Keeps one
    * run well inside Finnhub's free quota (60 calls/min) even with many users.

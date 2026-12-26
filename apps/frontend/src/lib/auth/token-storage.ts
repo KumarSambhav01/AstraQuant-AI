@@ -1,46 +1,48 @@
 import type { AuthTokens } from "@/types/auth";
 
-export const REFRESH_TOKEN_KEY = "astraquant.refreshToken";
+/**
+ * "1" while signed in. Not a secret: it only tells a page load whether a
+ * session is worth restoring, and tells other tabs about a log out. The refresh
+ * token itself is in an HttpOnly cookie (see lib/server/auth-proxy.ts).
+ */
+export const SESSION_KEY = "astraquant.session";
+
+/** Older versions kept the refresh token here. */
+const LEGACY_REFRESH_TOKEN_KEY = "astraquant.refreshToken";
 
 /** Access token lives in memory only: it is gone on reload and restored via refresh. */
 let accessToken: string | null = null;
 
-function readRefreshToken(): string | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
+function writeMarker(signedIn: boolean): void {
+  if (typeof window === "undefined") return;
 
   try {
-    return window.localStorage.getItem(REFRESH_TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function writeRefreshToken(value: string | null): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  try {
-    if (value) {
-      window.localStorage.setItem(REFRESH_TOKEN_KEY, value);
+    if (signedIn) {
+      window.localStorage.setItem(SESSION_KEY, "1");
     } else {
-      window.localStorage.removeItem(REFRESH_TOKEN_KEY);
+      window.localStorage.removeItem(SESSION_KEY);
     }
   } catch {
-    // Storage unavailable (e.g. blocked): the session just won't survive a reload.
+    // Storage blocked: hasSession() then always lets the server decide.
   }
 }
 
 export const tokenStorage = {
   getAccessToken: (): string | null => accessToken,
 
-  getRefreshToken: readRefreshToken,
+  hasSession(): boolean {
+    if (typeof window === "undefined") return false;
+
+    try {
+      return window.localStorage.getItem(SESSION_KEY) !== null;
+    } catch {
+      return true;
+    }
+  },
 
   setTokens(tokens: AuthTokens): void {
     accessToken = tokens.accessToken;
-    writeRefreshToken(tokens.refreshToken);
+    writeMarker(true);
   },
 
   /** Forget the in-memory access token only (another tab already cleared storage). */
@@ -50,6 +52,19 @@ export const tokenStorage = {
 
   clear(): void {
     accessToken = null;
-    writeRefreshToken(null);
+    writeMarker(false);
+  },
+
+  /** Removes and returns a token an older version left behind, so it can be revoked. */
+  takeLegacyToken(): string | null {
+    try {
+      const token = window.localStorage.getItem(LEGACY_REFRESH_TOKEN_KEY);
+
+      window.localStorage.removeItem(LEGACY_REFRESH_TOKEN_KEY);
+
+      return token;
+    } catch {
+      return null;
+    }
   },
 };

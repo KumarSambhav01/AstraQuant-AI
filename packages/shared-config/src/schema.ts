@@ -26,7 +26,21 @@ export const envSchema = z.object({
   // Document embeddings (768 dimensions, see the vector index).
   GEMINI_EMBEDDING_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-embedding-2")),
 
-  RESEND_API_KEY: z.string().optional(),
+  // Email (password reset, email check). One provider key plus MAIL_FROM turns
+  // it on; without them those routes answer 503 and the rest of the app works.
+  BREVO_API_KEY: blankAsUnset(z.string().trim().optional()),
+
+  RESEND_API_KEY: blankAsUnset(z.string().trim().optional()),
+
+  // "Name <address@example.com>" or a bare address the provider has verified.
+  MAIL_FROM: blankAsUnset(z.string().trim().optional()),
+
+  // Used in email links. Defaults to the first CORS_ORIGINS entry.
+  FRONTEND_URL: blankAsUnset(z.string().trim().url().optional()),
+
+  // Same value on the frontend host: lets the API trust the visitor IP the
+  // frontend's /api/auth proxy forwards (rate limits stay per visitor).
+  AUTH_PROXY_SECRET: blankAsUnset(z.string().trim().min(32).optional()),
 
   // Where document chunks and embeddings live: MongoDB Atlas Vector Search
   // (no extra service) or Qdrant (needs QDRANT_URL).

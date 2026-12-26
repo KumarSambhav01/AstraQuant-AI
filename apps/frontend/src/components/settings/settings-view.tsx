@@ -6,6 +6,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Compass, ListChecks, Loader2, Mic, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
+import { EmailStatus } from "@/components/settings/email-status";
+import { DeleteAccountCard } from "@/components/settings/delete-account-card";
 import { FormAlert } from "@/components/auth/form-alert";
 import { CurrencyPicker } from "@/components/currency/currency-picker";
 import { RatesAttribution } from "@/components/currency/rates-attribution";
@@ -108,6 +110,7 @@ function ProfileCard() {
               className="h-10 bg-muted/50 text-muted-foreground"
             />
           </FormField>
+          <EmailStatus />
 
           <Button type="submit" disabled={isSubmitting || !isDirty}>
             {isSubmitting && <Loader2 className="animate-spin" />}
@@ -621,7 +624,7 @@ export function SettingsView() {
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency, appearance and help.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency, appearance, help and your account.</p>
       </div>
 
       <ProfileCard />
@@ -630,6 +633,7 @@ export function SettingsView() {
       <AppearanceCard />
       <VoiceCard />
       <HelpCard />
+      <DeleteAccountCard />
     </div>
   );
 }

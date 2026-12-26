@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsEmail,
   IsIn,
   IsOptional,
   IsString,
@@ -111,6 +112,43 @@ export class ChangePasswordDto {
   newPassword!: string;
 }
 
+const EMAIL_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'ada@example.com' })
+  @IsEmail()
+  @MaxLength(254)
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ description: 'Token from the emailed link' })
+  @IsString()
+  @Matches(EMAIL_TOKEN_PATTERN, { message: 'This link is not valid' })
+  token!: string;
+
+  @ApiProperty({ minLength: 8, maxLength: 128 })
+  @IsString()
+  @MinLength(8)
+  @MaxLength(128)
+  newPassword!: string;
+}
+
+export class VerifyEmailDto {
+  @ApiProperty({ description: 'Token from the emailed link' })
+  @IsString()
+  @Matches(EMAIL_TOKEN_PATTERN, { message: 'This link is not valid' })
+  token!: string;
+}
+
+export class DeleteAccountDto {
+  @ApiProperty({ minLength: 1, maxLength: 128 })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  password!: string;
+}
+
 export class UserProfileResponse {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
@@ -124,6 +162,8 @@ export class UserProfileResponse {
   @ApiProperty({ example: '' }) whatsNewSeen!: string;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() emailVerified!: boolean;
+  /** The server can send email (reset and verification links). */
+  @ApiProperty() emailAvailable!: boolean;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
 }

@@ -1,4 +1,11 @@
-import { HttpException, HttpStatus, Injectable, Logger } from '@nestjs/common';
+import {
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  OnApplicationBootstrap,
+  OnApplicationShutdown,
+} from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Interval } from '@nestjs/schedule';
 import { Model } from 'mongoose';
@@ -35,9 +42,12 @@ const describe = (error: unknown): string =>
  * overlap: a tick that finds one still going is skipped.
  */
 @Injectable()
-export class AlertCheckerService {
+export class AlertCheckerService
+  implements OnApplicationBootstrap, OnApplicationShutdown
+{
   private readonly logger = new Logger(AlertCheckerService.name);
   private running = false;
+  private startupTimer: NodeJS.Timeout | null = null;
 
   constructor(
     @InjectModel(PriceAlert.name)
@@ -45,6 +55,22 @@ export class AlertCheckerService {
     private readonly alertsService: AlertsService,
     private readonly marketDataService: MarketDataService,
   ) {}
+
+  /**
+   * A free host sleeps when idle, so alerts may be overdue on wake-up: check
+   * shortly after starting instead of a full interval later.
+   */
+  onApplicationBootstrap(): void {
+    this.startupTimer = setTimeout(
+      () => void this.runOnce(),
+      ALERT_CHECK.STARTUP_DELAY_MS,
+    );
+    this.startupTimer.unref();
+  }
+
+  onApplicationShutdown(): void {
+    if (this.startupTimer) clearTimeout(this.startupTimer);
+  }
 
   @Interval('price-alerts', ALERT_CHECK.INTERVAL_MS)
   async handleInterval(): Promise<void> {

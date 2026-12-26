@@ -1,0 +1,60 @@
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Made-up values: the tests never contact a real service.
+      NODE_ENV: test
+      FINNHUB_API_KEY: ci-placeholder
+      JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else
+      JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere-else
+      # The address of the fake backend used by the browser tests.
+      NEXT_PUBLIC_API_URL: http://localhost:5055/api
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prod=false
+
+      - name: Backend build (with shared packages)
+        run: pnpm run build:backend
+      - name: Backend types
+        run: pnpm --filter backend exec tsc --noEmit
+      - name: Backend tests
+        run: pnpm --filter backend test
+
+      - name: Frontend types
+        run: pnpm --filter frontend typecheck
+      - name: Frontend lint
+        run: pnpm --filter frontend lint
+      - name: Frontend build
+        run: pnpm --filter frontend build
+        env:
+          NODE_ENV: production
+      - name: Install the test browser
+        run: pnpm --filter frontend exec playwright install --with-deps chromium
+      - name: Browser tests
+        run: pnpm --filter frontend test:e2e
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report
+          path: apps/frontend/playwright-report
+          retention-days: 7

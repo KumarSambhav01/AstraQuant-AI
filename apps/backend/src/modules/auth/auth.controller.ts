@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -11,10 +12,13 @@ import {
 import { IsString, MinLength } from 'class-validator';
 import {
   ApiBadRequestResponse,
+  ApiAcceptedResponse,
   ApiBearerAuth,
+  ApiConflictResponse,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiServiceUnavailableResponse,
   ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -28,8 +32,12 @@ import { RegisterDto } from './dto/register.dto';
 import {
   AuthTokensResponse,
   ChangePasswordDto,
+  DeleteAccountDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
   UpdateProfileDto,
   UserProfileResponse,
+  VerifyEmailDto,
 } from './dto/account.dto';
 
 class RefreshTokenDto {
@@ -67,6 +75,7 @@ export class AuthController {
   @Post('refresh')
   @AuthRateLimit('refresh')
   @ApiTooManyRequestsResponse({ description: 'Too many refreshes from this IP' })
+  @ApiConflictResponse({ description: 'Another request refreshed this session moments ago' })
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refresh(dto.refreshToken);
   }
@@ -78,6 +87,71 @@ export class AuthController {
     return {
       message: 'Logged out successfully',
     };
+  }
+
+  @Post('forgot-password')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @AuthRateLimit('email')
+  @ApiOperation({ summary: 'Email a password reset link. Same answer whether or not the account exists.' })
+  @ApiAcceptedResponse({ description: 'Request received' })
+  @ApiServiceUnavailableResponse({ description: 'Email is not set up on this server' })
+  forgotPassword(@Body() dto: ForgotPasswordDto) {
+    this.authService.requestPasswordReset(dto.email);
+
+    return {
+      message: 'If an account uses this email, a reset link is on its way.',
+    };
+  }
+
+  @Post('reset-password')
+  @HttpCode(HttpStatus.OK)
+  @AuthRateLimit('login')
+  @ApiOperation({ summary: 'Set a new password with an emailed token. Signs out every device.' })
+  @ApiBadRequestResponse({ description: 'Link used, expired or invalid' })
+  async resetPassword(@Body() dto: ResetPasswordDto) {
+    await this.authService.resetPassword(dto.token, dto.newPassword);
+
+    return { message: 'Password changed. You can log in now.' };
+  }
+
+  @Post('verify-email')
+  @HttpCode(HttpStatus.OK)
+  @AuthRateLimit('login')
+  @ApiOperation({ summary: 'Confirm an email address with an emailed token' })
+  @ApiBadRequestResponse({ description: 'Link used, expired or invalid' })
+  async verifyEmail(@Body() dto: VerifyEmailDto) {
+    await this.authService.verifyEmail(dto.token);
+
+    return { message: 'Email confirmed. Thank you.' };
+  }
+
+  @Post('resend-verification')
+  @HttpCode(HttpStatus.OK)
+  @AuthRateLimit('email')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT')
+  @ApiOperation({ summary: 'Send the email confirmation link again' })
+  @ApiServiceUnavailableResponse({ description: 'Email is not set up, or sending failed' })
+  async resendVerification(@CurrentUser() user: UserDocument) {
+    await this.authService.resendVerification(user);
+
+    return { message: 'We sent you a new link.' };
+  }
+
+  @Delete('me')
+  @HttpCode(HttpStatus.OK)
+  @AuthRateLimit('login')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT')
+  @ApiOperation({ summary: 'Permanently delete the account and all its data (password required)' })
+  @ApiBadRequestResponse({ description: 'Password is incorrect' })
+  async deleteAccount(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: DeleteAccountDto,
+  ) {
+    await this.authService.deleteAccount(user._id.toString(), dto.password);
+
+    return { message: 'Your account and all its data were deleted.' };
   }
 
   @Get('me')

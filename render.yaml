@@ -14,7 +14,8 @@ services:
     # Plain node (no pnpm wrapper) so SIGTERM reaches Nest for a clean shutdown.
     startCommand: node apps/backend/dist/main.js
     healthCheckPath: /api/health/live
-    autoDeploy: true
+    # Deploy a commit only after the GitHub checks (.github/workflows/ci.yml) pass.
+    autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
         value: production
@@ -43,6 +44,18 @@ services:
       - key: GEMINI_FALLBACK_MODEL
         sync: false
       - key: GEMINI_EMBEDDING_MODEL
+        sync: false
+      # Email (optional): password reset and email check. See DEPLOY.md.
+      - key: BREVO_API_KEY
+        sync: false
+      - key: RESEND_API_KEY
+        sync: false
+      - key: MAIL_FROM
+        sync: false
+      - key: FRONTEND_URL
+        sync: false
+      # Same value on Vercel. See DEPLOY.md.
+      - key: AUTH_PROXY_SECRET
         sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true

@@ -216,6 +216,7 @@ export const APP_GUIDE: readonly string[] = [
   '- AI Copilot: chat about stocks, the portfolio, risk, the watchlist and documents, with live data.',
   '- Voice: tap the round mic to talk to the assistant: open pages ("open portfolio"), "explain this page", search, or ask anything. Settings → Voice sets the language (Auto, English or Hindi) and the assistant\'s name. "Answer when I say its name" (hands-free) is optional and off by default.',
   '- Voice forms: say "I bought 10 Apple at 180", "set an alert for Tesla above 250" or "add Apple to my watchlist"; the assistant fills the form, asks for missing details and reads it back. The user must tap Save: voice never saves or deletes.',
+  '- Account: Settings changes the name and password and can delete the account with all its data (the password is needed). Forgot password is on the log in page.',
   '- Voice help: Settings → Voice help reads pages and buttons aloud with larger text. The "?" menu at the top replays the tour and shows the Get started checklist and What\'s new.',
 ];
 

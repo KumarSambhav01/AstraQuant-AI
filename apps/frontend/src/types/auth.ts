@@ -1,7 +1,10 @@
-/** Returned by POST /auth/register, /auth/login and /auth/refresh. */
+/** Returned by /api/auth/register, login, refresh and change-password (the refresh token stays in a cookie). */
 export interface AuthTokens {
   accessToken: string;
-  refreshToken: string;
+}
+
+export interface AuthMessage {
+  message: string;
 }
 
 export type TourStatus = "pending" | "completed" | "skipped";
@@ -27,6 +30,8 @@ export interface AuthUser {
   whatsNewSeen: string;
   isActive: boolean;
   emailVerified: boolean;
+  /** The server can send email (verification and reset links). */
+  emailAvailable: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -59,5 +64,11 @@ export interface UpdateProfilePayload {
 /** Body of POST /auth/change-password (backend ChangePasswordDto). */
 export interface ChangePasswordPayload {
   currentPassword: string;
+  newPassword: string;
+}
+
+/** Body of POST /auth/reset-password (backend ResetPasswordDto). */
+export interface ResetPasswordPayload {
+  token: string;
   newPassword: string;
 }

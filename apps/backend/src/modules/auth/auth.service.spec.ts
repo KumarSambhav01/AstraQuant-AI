@@ -10,19 +10,38 @@ jest.mock('@astraquant/shared-config', () => ({
 }));
 jest.mock('../users', () => ({ UserService: class {} }));
 jest.mock('./sessions', () => ({ RefreshSessionService: class {} }));
+jest.mock('./email-tokens', () => ({
+  EmailTokenPurpose: {
+    RESET_PASSWORD: 'reset-password',
+    VERIFY_EMAIL: 'verify-email',
+  },
+  EmailTokenService: class {},
+}));
+jest.mock('./account-deletion.service', () => ({
+  AccountDeletionService: class {},
+}));
+jest.mock('../../infrastructure/mail', () => ({ MailService: class {} }));
 jest.mock('../currency/exchange-rates.service', () => ({
   ExchangeRatesService: class {},
 }));
 
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
+import * as argon2 from 'argon2';
 
 import { AuthService } from './auth.service';
 
 const USER_ID = '6765a1f0c2b1a2d3e4f50617';
 
-function setup(passwordHash = 'hash:old-password') {
+function setup(passwordHash = 'hash:old-password', mailOn = true) {
   const user = {
     _id: { toString: () => USER_ID },
+    id: USER_ID,
     name: 'Ada',
     email: 'ada@example.com',
     isActive: true,
@@ -32,6 +51,14 @@ function setup(passwordHash = 'hash:old-password') {
     updatedAt: new Date(0),
   };
   const userService = {
+    findByEmail: jest.fn((email: string) =>
+      Promise.resolve(email === user.email ? user : null),
+    ),
+    findByEmailWithPassword: jest.fn((email: string) =>
+      Promise.resolve(email === user.email ? user : null),
+    ),
+    findById: jest.fn().mockResolvedValue(user),
+    markEmailVerified: jest.fn().mockResolvedValue(undefined),
     findByIdWithPassword: jest.fn().mockResolvedValue(user),
     updatePassword: jest.fn().mockResolvedValue(undefined),
     updateProfile: jest.fn(
@@ -46,16 +73,34 @@ function setup(passwordHash = 'hash:old-password') {
     }),
   };
   const jwtService = {
+    verifyAsync: jest.fn().mockResolvedValue({ sub: USER_ID, jti: 'j1', type: 'refresh' }),
     signAsync: jest.fn((payload: object) =>
       Promise.resolve(`token:${JSON.stringify(payload)}`),
     ),
   };
+  const mail = {
+    isConfigured: () => mailOn,
+    frontendUrl: () => 'https://app.test',
+    send: jest.fn().mockResolvedValue(true),
+  };
+  const emailTokens = {
+    issue: jest.fn().mockResolvedValue('TOKEN'),
+    consume: jest.fn().mockResolvedValue(USER_ID),
+  };
+  const accountDeletion = {
+    deleteAccount: jest.fn().mockResolvedValue(undefined),
+  };
   const sessions = {
+    claimForRotation: jest.fn(),
     create: jest.fn().mockResolvedValue(undefined),
     revokeAllForUser: jest.fn().mockResolvedValue(undefined),
   };
 
   return {
+    user,
+    mail,
+    emailTokens,
+    accountDeletion,
     userService,
     sessions,
     exchangeRates,
@@ -64,6 +109,9 @@ function setup(passwordHash = 'hash:old-password') {
       jwtService as never,
       sessions as never,
       exchangeRates as never,
+      emailTokens as never,
+      mail as never,
+      accountDeletion as never,
     ),
   };
 }
@@ -251,5 +299,123 @@ describe('AuthService account settings', () => {
     await expect(
       ctx.service.updateProfile(USER_ID, { name: 'Ada' }),
     ).rejects.toBeInstanceOf(NotFoundException);
+  });
+});
+
+const flush = () => new Promise((resolve) => setImmediate(resolve));
+
+describe('AuthService sign-in and sessions', () => {
+  it('runs one password check for an unknown email and gives the same error', async () => {
+    const ctx = setup();
+    const verify = argon2.verify as jest.Mock;
+
+    verify.mockClear();
+    const unknown = await ctx.service
+      .login('nobody@example.com', 'whatever-1')
+      .catch((e: Error) => e);
+
+    expect(verify).toHaveBeenCalledTimes(1);
+
+    const wrong = await ctx.service
+      .login('ada@example.com', 'whatever-1')
+      .catch((e: Error) => e);
+
+    expect(verify).toHaveBeenCalledTimes(2);
+    expect(unknown).toBeInstanceOf(UnauthorizedException);
+    expect((unknown as Error).message).toBe((wrong as Error).message);
+  });
+
+  it('keeps the new session in the family of the one it replaces', async () => {
+    const ctx = setup();
+
+    ctx.sessions.claimForRotation.mockResolvedValue({
+      status: 'claimed',
+      session: {
+        jti: 'j1',
+        familyId: 'fam',
+        tokenHash: 'hash:refresh',
+        userId: { toString: () => USER_ID },
+      },
+    });
+    await ctx.service.refresh('refresh');
+
+    expect(ctx.sessions.create.mock.calls[0][4]).toBe('fam');
+  });
+
+  it('asks a tab that lost the race to retry, and rejects a reused token', async () => {
+    const ctx = setup();
+
+    ctx.sessions.claimForRotation.mockResolvedValueOnce({ status: 'just-rotated' });
+    await expect(ctx.service.refresh('refresh')).rejects.toBeInstanceOf(ConflictException);
+
+    ctx.sessions.claimForRotation.mockResolvedValueOnce({ status: 'reused' });
+    await expect(ctx.service.refresh('refresh')).rejects.toBeInstanceOf(UnauthorizedException);
+    expect(ctx.sessions.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService email links', () => {
+  it('emails a reset link only to an existing account, answering the same', async () => {
+    const ctx = setup();
+
+    expect(ctx.service.requestPasswordReset('nobody@example.com')).toBeUndefined();
+    await flush();
+    expect(ctx.mail.send).not.toHaveBeenCalled();
+
+    expect(ctx.service.requestPasswordReset('ada@example.com')).toBeUndefined();
+    await flush();
+    expect(ctx.mail.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        to: 'ada@example.com',
+        link: expect.objectContaining({
+          url: 'https://app.test/reset-password#token=TOKEN',
+        }),
+      }),
+    );
+  });
+
+  it('says so when email is not set up', () => {
+    const ctx = setup(undefined, false);
+
+    expect(() => ctx.service.requestPasswordReset('ada@example.com')).toThrow(
+      ServiceUnavailableException,
+    );
+  });
+
+  it('resets the password, ends every session and confirms the email', async () => {
+    const ctx = setup();
+
+    await ctx.service.resetPassword('TOKEN', 'brand-new-1');
+
+    expect(ctx.userService.updatePassword).toHaveBeenCalledWith(
+      USER_ID,
+      'hash:brand-new-1',
+      expect.any(Date),
+    );
+    expect(ctx.sessions.revokeAllForUser).toHaveBeenCalledWith(USER_ID);
+    expect(ctx.userService.markEmailVerified).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('rejects a used or expired link', async () => {
+    const ctx = setup();
+
+    ctx.emailTokens.consume.mockResolvedValue(null);
+    await expect(ctx.service.resetPassword('X', 'brand-new-1')).rejects.toThrow(/no longer valid/);
+    await expect(ctx.service.verifyEmail('X')).rejects.toThrow(/no longer valid/);
+    expect(ctx.userService.updatePassword).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService deleteAccount', () => {
+  it('deletes only with the right password', async () => {
+    const ctx = setup();
+
+    await expect(ctx.service.deleteAccount(USER_ID, 'nope')).rejects.toBeInstanceOf(
+      BadRequestException,
+    );
+    expect(ctx.accountDeletion.deleteAccount).not.toHaveBeenCalled();
+
+    await ctx.service.deleteAccount(USER_ID, 'old-password');
+    expect(ctx.accountDeletion.deleteAccount).toHaveBeenCalledWith(USER_ID);
   });
 });

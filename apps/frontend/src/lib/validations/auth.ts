@@ -38,6 +38,27 @@ export const registerSchema = z
 /** Mirrors backend UpdateProfileDto. */
 export const profileSchema = z.object({ name });
 
+export const forgotPasswordSchema = z.object({ email });
+
+/** Mirrors backend ResetPasswordDto (the token comes from the link). */
+export const resetPasswordSchema = z
+  .object({
+    newPassword: password,
+    confirmPassword: z.string().min(1, "Confirm your new password"),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  });
+
+/** Mirrors backend DeleteAccountDto. */
+export const deleteAccountSchema = z.object({
+  password: z
+    .string()
+    .min(1, "Enter your password")
+    .max(128, "Password must be at most 128 characters"),
+});
+
 /** Mirrors backend ChangePasswordDto: the new password uses the register rules. */
 export const changePasswordSchema = z
   .object({
@@ -65,3 +86,9 @@ export type ProfileFormInput = z.input<typeof profileSchema>;
 export type ProfileFormValues = z.output<typeof profileSchema>;
 export type ChangePasswordFormInput = z.input<typeof changePasswordSchema>;
 export type ChangePasswordFormValues = z.output<typeof changePasswordSchema>;
+export type ForgotPasswordFormInput = z.input<typeof forgotPasswordSchema>;
+export type ForgotPasswordFormValues = z.output<typeof forgotPasswordSchema>;
+export type ResetPasswordFormInput = z.input<typeof resetPasswordSchema>;
+export type ResetPasswordFormValues = z.output<typeof resetPasswordSchema>;
+export type DeleteAccountFormInput = z.input<typeof deleteAccountSchema>;
+export type DeleteAccountFormValues = z.output<typeof deleteAccountSchema>;

@@ -2,6 +2,9 @@ export const ROUTES = {
   home: "/",
   login: "/login",
   register: "/register",
+  forgotPassword: "/forgot-password",
+  resetPassword: "/reset-password",
+  verifyEmail: "/verify-email",
   markets: "/markets",
   portfolio: "/portfolio",
   watchlist: "/watchlist",
@@ -21,7 +24,16 @@ export const ROUTES = {
 } as const;
 
 /** Pages only for signed-out users. Signed-in users are sent away from them. */
-export const GUEST_ROUTES: readonly string[] = [ROUTES.login, ROUTES.register];
+export const GUEST_ROUTES: readonly string[] = [
+  ROUTES.login,
+  ROUTES.register,
+  ROUTES.forgotPassword,
+  ROUTES.resetPassword,
+  ROUTES.verifyEmail,
+];
+
+/** Opened from an email, so they work whether or not this browser is signed in. */
+export const EMAIL_LINK_ROUTES: readonly string[] = [ROUTES.resetPassword, ROUTES.verifyEmail];
 
 /**
  * Returns `next` only if it is a same-site path that isn't a guest page,

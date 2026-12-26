@@ -33,6 +33,14 @@ export function matches(row: Row, filter: Record<string, unknown>): boolean {
       return String(actual) <= String((expected as { $lte: unknown }).$lte);
     }
 
+    if (
+      expected !== null &&
+      typeof expected === 'object' &&
+      '$gt' in (expected as object)
+    ) {
+      return Number(actual) > Number((expected as { $gt: unknown }).$gt);
+    }
+
     return same(actual, expected);
   });
 }
@@ -205,6 +213,24 @@ export class InMemoryModel {
 
         return { modifiedCount: rows.length };
       }),
+  );
+
+  findOneAndDelete = jest.fn((filter: Record<string, unknown>) =>
+    chain(() => {
+      const index = this.rows.findIndex((r) => matches(r, filter));
+
+      return index >= 0 ? this.rows.splice(index, 1)[0] : null;
+    }),
+  );
+
+  deleteMany = jest.fn((filter: Record<string, unknown>) =>
+    chain(() => {
+      const before = this.rows.length;
+
+      this.rows = this.rows.filter((r) => !matches(r, filter));
+
+      return { deletedCount: before - this.rows.length };
+    }),
   );
 
   deleteOne = jest.fn((filter: Record<string, unknown>) =>

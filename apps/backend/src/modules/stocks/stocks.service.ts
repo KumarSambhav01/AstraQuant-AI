@@ -12,6 +12,7 @@ export class StocksService {
   ) {}
 
   async getStock(symbol: string): Promise<MarketQuote> {
-    return this.marketDataService.getQuote(symbol);
+    // Falls back to the last saved quote (stale: true) when Finnhub fails.
+    return this.marketDataService.getLatestQuote(symbol);
   }
 }

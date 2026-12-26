@@ -171,6 +171,10 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
       previousClose: 189.5,
       timestamp: 1_766_700_000,
     }),
+    // The real getLatestQuote wraps getQuote with a stale fallback.
+    getLatestQuote: jest.fn((symbol: string): Promise<unknown> =>
+      marketDataService.getQuote(symbol),
+    ),
   };
   const portfolioService = {
     getSummary: jest.fn().mockResolvedValue({

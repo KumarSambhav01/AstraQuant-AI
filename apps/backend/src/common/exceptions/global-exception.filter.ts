@@ -4,13 +4,24 @@ import {
   ExceptionFilter,
   HttpException,
   HttpStatus,
+  Logger,
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
 import { ErrorResponse } from './error-response.interface';
 
+/** MongoDB unreachable (the driver keeps reconnecting meanwhile). */
+export const isDatabaseUnavailable = (exception: unknown): boolean =>
+  exception instanceof Error &&
+  (/^Mongo(ServerSelection|Network|NetworkTimeout|NotConnected|TopologyClosed)Error$/.test(
+    exception.name,
+  ) ||
+    /buffering timed out/i.test(exception.message));
+
 @Catch()
 export class GlobalExceptionFilter implements ExceptionFilter {
+  private readonly logger = new Logger(GlobalExceptionFilter.name);
+
   catch(exception: unknown, host: ArgumentsHost): void {
     const ctx = host.switchToHttp();
 
@@ -38,6 +49,17 @@ export class GlobalExceptionFilter implements ExceptionFilter {
         message = res.message ?? message;
         error = res.error ?? exception.name;
       }
+    } else if (isDatabaseUnavailable(exception)) {
+      status = HttpStatus.SERVICE_UNAVAILABLE;
+      error = 'Service Unavailable';
+      message = 'The database is temporarily unavailable. Please try again shortly.';
+      this.logger.warn(`Database unavailable on ${request.method} ${request.url}`);
+    } else {
+      this.logger.error(
+        `Unhandled error on ${request.method} ${request.url}: ${
+          exception instanceof Error ? (exception.stack ?? exception.message) : String(exception)
+        }`,
+      );
     }
 
     const body: ErrorResponse = {

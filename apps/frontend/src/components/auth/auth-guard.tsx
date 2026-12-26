@@ -6,10 +6,12 @@ import { usePathname, useRouter } from "next/navigation";
 import { FullScreenLoader } from "@/components/auth/full-screen-loader";
 import { ROUTES } from "@/constants/routes";
 import { useAuthStore } from "@/store/auth.store";
+import { useConnectionStore } from "@/store/connection.store";
 
 /** Renders app pages only for signed-in users; others go to /login?next=<page>. */
 export function AuthGuard({ children }: { children: ReactNode }) {
   const status = useAuthStore((state) => state.status);
+  const offline = useConnectionStore((state) => state.offline);
   const router = useRouter();
   const pathname = usePathname();
 
@@ -25,7 +27,11 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   }, [status, pathname, router]);
 
   if (status !== "authenticated") {
-    return <FullScreenLoader />;
+    return (
+      <FullScreenLoader
+        label={offline ? "Reconnecting to AstraQuant…" : undefined}
+      />
+    );
   }
 
   return children;

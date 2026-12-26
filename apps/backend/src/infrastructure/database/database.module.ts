@@ -1,5 +1,6 @@
-import { Global, Module } from '@nestjs/common';
+import { Global, Logger, Module } from '@nestjs/common';
 import { MongooseModule } from '@nestjs/mongoose';
+import type { Connection } from 'mongoose';
 import { env } from '@astraquant/shared-config';
 
 import { AppLoggerService } from '../../common/logger';
@@ -19,6 +20,22 @@ import { DatabaseService } from './database.service';
         socketTimeoutMS: 45000,
 
         autoIndex: env.NODE_ENV !== 'production',
+
+        // The driver reconnects by itself after a drop; these only log it.
+        heartbeatFrequencyMS: 10_000,
+        connectionFactory: (connection: Connection) => {
+          const logger = new Logger('MongoDB');
+
+          connection.on('disconnected', () =>
+            logger.warn('MongoDB disconnected, reconnecting automatically'),
+          );
+          connection.on('reconnected', () => logger.log('MongoDB reconnected'));
+          connection.on('error', (error: Error) =>
+            logger.error(`MongoDB error: ${error.message}`),
+          );
+
+          return connection;
+        },
       }),
     }),
   ],

@@ -10,6 +10,10 @@ export interface StockQuote {
   previousClose: number;
   /** Unix seconds from Finnhub. */
   timestamp: number;
+  /** true when the provider failed and this is the last saved quote. */
+  stale?: boolean;
+  /** With `stale`: when that quote was fetched (ISO). */
+  fetchedAt?: string;
 }
 
 /** A watchlist document as serialised by the backend (GET/POST /watchlists). */

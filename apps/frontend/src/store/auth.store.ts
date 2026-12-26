@@ -1,6 +1,7 @@
 import { create } from "zustand";
 
 import { isRejectedTokenError, refreshSession } from "@/lib/api";
+import { useConnectionStore } from "@/store/connection.store";
 import { tokenStorage } from "@/lib/auth/token-storage";
 import { queryClient } from "@/lib/query-client";
 import { authService } from "@/services/auth.service";
@@ -33,6 +34,13 @@ interface AuthState {
   /** Another tab logged out: forget this tab's session without calling the API. */
   signOutLocally: () => void;
 }
+
+/** Session restore retries while the server is unreachable: 2 s, 4 s, 8 s … capped at 15 s. */
+const RESTORE_RETRY_MAX_MS = 15_000;
+const restoreDelay = (attempt: number): number =>
+  Math.min(2_000 * 2 ** attempt, RESTORE_RETRY_MAX_MS);
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const signedOut = {
   status: "unauthenticated" as const,
@@ -74,20 +82,31 @@ export const useAuthStore = create<AuthState>((set, get) => {
         return;
       }
 
-      try {
-        await refreshSession();
-        const user = await authService.getMe();
+      // A network error or a 5xx never signs the user out: keep the stored
+      // refresh token and retry until the server answers.
+      for (let attempt = 0; ; attempt += 1) {
+        try {
+          await refreshSession();
+          const user = await authService.getMe();
 
-        set({ status: "authenticated", user });
-      } catch (error) {
-        // Keep the refresh token if the server was just unreachable; drop it if it was rejected.
-        if (isRejectedTokenError(error)) {
-          tokenStorage.clear();
-        } else {
-          tokenStorage.clearAccessToken();
+          useConnectionStore.getState().setOffline(false);
+          set({ status: "authenticated", user });
+
+          return;
+        } catch (error) {
+          if (isRejectedTokenError(error) || !tokenStorage.getRefreshToken()) {
+            tokenStorage.clear();
+            set(signedOut);
+
+            return;
+          }
+
+          // Another tab logged out or this one was reset meanwhile.
+          if (get().status !== "loading") return;
+
+          useConnectionStore.getState().setOffline(true);
+          await wait(restoreDelay(attempt));
         }
-
-        set(signedOut);
       }
     },
 

@@ -1,12 +1,13 @@
 "use client";
 
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, ExternalLink, LineChart, SearchX } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
+import { SectionBoundary } from "@/components/common/section-boundary";
 import { StaleNotice } from "@/components/markets/stale-notice";
-import { RecommendationsChart } from "@/components/research/recommendations-chart";
 import { ResearchBriefCard } from "@/components/research/research-brief-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -23,6 +24,12 @@ import {
   formatOptionalPercent,
 } from "@/lib/format";
 import { symbolSchema } from "@/lib/validations/watchlist";
+
+/** recharts is loaded only when there are ratings to chart. */
+const RecommendationsChart = dynamic(
+  () => import("@/components/research/recommendations-chart").then((m) => m.RecommendationsChart),
+  { ssr: false, loading: () => <Skeleton className="h-64 w-full" /> },
+);
 import type { CompanyReport, ReportPart } from "@/types/research";
 
 const PART_LABELS: Record<ReportPart, string> = {
@@ -187,7 +194,9 @@ function ReportBody({ report }: { report: CompanyReport }) {
           </CardHeader>
           <CardContent>
             {recommendations && recommendations.length > 0 ? (
-              <RecommendationsChart trends={recommendations} />
+              <SectionBoundary label="Analyst ratings chart">
+                <RecommendationsChart trends={recommendations} />
+              </SectionBoundary>
             ) : (
               <Unavailable what="analyst ratings" failed={failed("recommendations")} />
             )}
@@ -261,7 +270,9 @@ function ReportBody({ report }: { report: CompanyReport }) {
         </div>
       </div>
 
-      <ResearchBriefCard symbol={report.symbol} />
+      <SectionBoundary label="AI brief">
+        <ResearchBriefCard symbol={report.symbol} />
+      </SectionBoundary>
     </div>
   );
 }

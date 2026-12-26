@@ -145,6 +145,25 @@ describe('NewsService', () => {
       expect(cacheService.set).not.toHaveBeenCalled();
     });
 
+    it('serves the last saved feed marked stale when the provider fails', async () => {
+      const { service, marketDataService, store } = setup();
+
+      marketDataService.getMarketNews.mockResolvedValueOnce([item()]);
+      const first = await service.getMarketNews(NewsCategory.GENERAL, PAGE);
+
+      expect(first.stale).toBe(false);
+
+      store.delete('news:market:general'); // fresh copy expired
+      marketDataService.getMarketNews.mockRejectedValueOnce(
+        new BadGatewayException('Market data provider request failed'),
+      );
+
+      const second = await service.getMarketNews(NewsCategory.GENERAL, PAGE);
+
+      expect(second.stale).toBe(true);
+      expect(second.items).toEqual(first.items);
+    });
+
     it('paginates', async () => {
       const { service, marketDataService } = setup();
 
@@ -310,8 +329,10 @@ describe('NewsService', () => {
       await service.getCompanyNews('AAPL', PAGE);
 
       expect(marketDataService.getCompanyNews).toHaveBeenCalledTimes(1);
+      // The fresh copy plus its 7-day "last" backup, both shared per symbol.
       expect(cacheService.set.mock.calls.map(([key]) => key)).toEqual([
         'news:company:AAPL',
+        'news:company:AAPL:last',
       ]);
     });
   });

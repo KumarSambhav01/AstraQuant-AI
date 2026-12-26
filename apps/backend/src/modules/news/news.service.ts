@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 
 import { CacheService, CACHE_TTL } from '../../infrastructure/cache';
 import { MarketDataService } from '../market-data';
@@ -28,6 +28,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** YYYY-MM-DD in UTC, as Finnhub expects. */
 const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
 
+/** A loaded feed; `stale` = the provider failed and this is the last saved copy. */
+interface LoadedFeed {
+  articles: NewsArticleResponse[];
+  stale: boolean;
+}
+
+/** Provider failures answered with the last saved feed: 429, 5xx, network. */
+const isProviderFailure = (error: unknown): boolean =>
+  !(error instanceof HttpException) ||
+  error.getStatus() === 429 ||
+  error.getStatus() >= 500;
+
 const errorMessage = (error: unknown): string =>
   error instanceof Error ? error.message : String(error);
 
@@ -50,17 +62,20 @@ export class NewsService {
     category: NewsCategory,
     query: NewsPaginationQueryDto,
   ): Promise<NewsFeedResponse> {
-    return paginate(await this.loadMarketFeed(category), query);
+    const { articles, stale } = await this.loadMarketFeed(category);
+
+    return { ...paginate(articles, query), stale };
   }
 
   async getCompanyNews(
     symbol: string,
     query: NewsPaginationQueryDto,
   ): Promise<NewsFeedResponse> {
-    return paginate(
-      await this.loadCompanyFeed(symbol.trim().toUpperCase()),
-      query,
+    const { articles, stale } = await this.loadCompanyFeed(
+      symbol.trim().toUpperCase(),
     );
+
+    return { ...paginate(articles, query), stale };
   }
 
   /**
@@ -79,10 +94,12 @@ export class NewsService {
 
     const unavailableSymbols: string[] = [];
     const articles: NewsArticleResponse[] = [];
+    let stale = false;
 
     results.forEach((result, index) => {
       if (result.status === 'fulfilled') {
-        articles.push(...result.value);
+        articles.push(...result.value.articles);
+        stale ||= result.value.stale;
       } else {
         unavailableSymbols.push(symbols[index]);
         this.logger.warn(
@@ -98,7 +115,7 @@ export class NewsService {
 
     const feed = dedupeArticles(articles.sort(compareNewestFirst));
 
-    return { ...paginate(feed, query), symbols, unavailableSymbols };
+    return { ...paginate(feed, query), stale, symbols, unavailableSymbols };
   }
 
   // --------------------------------------------------------------- helpers
@@ -146,29 +163,52 @@ export class NewsService {
     });
   }
 
-  /** Read-through cache. Provider errors are not cached. */
+  /**
+   * Read-through cache. Provider errors are not cached; on a 429/5xx/network
+   * failure the last saved copy (kept 7 days) is returned marked stale.
+   */
   private async cached(
     key: string,
     load: () => Promise<NewsArticleResponse[]>,
-  ): Promise<NewsArticleResponse[]> {
+  ): Promise<LoadedFeed> {
     const hit = await this.cacheService.get<NewsArticleResponse[]>(key);
 
     if (Array.isArray(hit)) {
-      return hit;
+      return { articles: hit, stale: false };
     }
 
-    const fresh = await load();
+    const lastKey = `${key}:last`;
+    let fresh: NewsArticleResponse[];
 
-    await this.cacheService.set(key, fresh, CACHE_TTL.NEWS);
+    try {
+      fresh = await load();
+    } catch (error) {
+      const last = isProviderFailure(error)
+        ? await this.cacheService.get<NewsArticleResponse[]>(lastKey)
+        : null;
 
-    return fresh;
+      if (Array.isArray(last)) {
+        this.logger.warn(`Serving stale "${key}": provider unavailable`);
+
+        return { articles: last, stale: true };
+      }
+
+      throw error;
+    }
+
+    await Promise.all([
+      this.cacheService.set(key, fresh, CACHE_TTL.NEWS),
+      this.cacheService.set(lastKey, fresh, CACHE_TTL.STALE_RETENTION),
+    ]);
+
+    return { articles: fresh, stale: false };
   }
 }
 
 function paginate(
   feed: readonly NewsArticleResponse[],
   query: NewsPaginationQueryDto,
-): NewsFeedResponse {
+): Omit<NewsFeedResponse, 'stale'> {
   const page = query.page ?? NEWS_PAGINATION.DEFAULT_PAGE;
   const limit = query.limit ?? NEWS_PAGINATION.DEFAULT_LIMIT;
   const total = feed.length;

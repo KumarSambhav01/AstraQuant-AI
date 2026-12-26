@@ -26,6 +26,8 @@ export interface NewsPagination {
 export interface NewsFeed {
   items: NewsArticle[];
   pagination: NewsPagination;
+  /** true when the provider failed and this is the last saved copy. */
+  stale?: boolean;
 }
 
 export interface ForYouNewsFeed extends NewsFeed {

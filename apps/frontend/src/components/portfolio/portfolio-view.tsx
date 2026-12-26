@@ -1,11 +1,13 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import dynamic from "next/dynamic";
 import { AlertTriangle, BriefcaseBusiness } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
+import { SectionBoundary } from "@/components/common/section-boundary";
+import { StaleNotice } from "@/components/markets/stale-notice";
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
-import { AllocationChart } from "@/components/portfolio/allocation-chart";
 import { buildAllocation } from "@/components/portfolio/allocation";
 import { HoldingsTable } from "@/components/portfolio/holdings-table";
 import {
@@ -19,6 +21,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
 import type { PortfolioSummary } from "@/types/portfolio";
+
+/** recharts is loaded only when the allocation donut is shown. */
+const AllocationChart = dynamic(
+  () => import("@/components/portfolio/allocation-chart").then((m) => m.AllocationChart),
+  { ssr: false, loading: () => <Skeleton className="mx-auto size-52 rounded-full" /> },
+);
 
 function UnpricedNotice({ symbols }: { symbols: string[] }) {
   return (
@@ -73,7 +81,9 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
-          <HoldingsTable holdings={summary.holdings} colorBySymbol={colorBySymbol} />
+          <SectionBoundary label="Holdings">
+            <HoldingsTable holdings={summary.holdings} colorBySymbol={colorBySymbol} />
+          </SectionBoundary>
         </CardContent>
       </Card>
 
@@ -83,7 +93,9 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
           <CardDescription>Share of the priced portfolio value.</CardDescription>
         </CardHeader>
         <CardContent>
-          <AllocationChart slices={slices} currentValue={summary.totals.currentValue} />
+          <SectionBoundary label="Allocation chart">
+            <AllocationChart slices={slices} currentValue={summary.totals.currentValue} />
+          </SectionBoundary>
         </CardContent>
       </Card>
     </section>
@@ -140,16 +152,27 @@ export function PortfolioView() {
           ) : (
             <>
               {!summary.data.pricesComplete && <UnpricedNotice symbols={summary.data.unpricedSymbols} />}
-              <PortfolioSummaryCards totals={summary.data.totals} />
+              {(summary.data.stalePriceSymbols?.length ?? 0) > 0 && (
+                <StaleNotice>
+                  {`Last saved prices for ${summary.data.stalePriceSymbols?.join(", ")}: the market data provider is unavailable.`}
+                </StaleNotice>
+              )}
+              <SectionBoundary label="Portfolio summary">
+                <PortfolioSummaryCards totals={summary.data.totals} />
+              </SectionBoundary>
               <HoldingsSection summary={summary.data} />
             </>
           )}
 
-          <TransactionsCard />
+          <SectionBoundary label="Transactions">
+            <TransactionsCard />
+          </SectionBoundary>
         </TabsContent>
 
         <TabsContent value="risk">
-          <RiskPanel active={tab === "risk"} />
+          <SectionBoundary label="Risk analysis">
+            <RiskPanel active={tab === "risk"} />
+          </SectionBoundary>
         </TabsContent>
       </Tabs>
     </div>

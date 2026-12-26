@@ -22,11 +22,33 @@ export function TradingViewChart({ symbol }: { symbol: string }) {
   const theme = resolvedTheme === "dark" ? "dark" : "light";
   const widgetRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<LoadState>("loading");
+  // The widget script (~MBs of third-party JS) loads only once the chart is near the viewport.
+  const [visible, setVisible] = useState(false);
 
   useEffect(() => {
     const container = widgetRef.current;
 
-    if (!container) return;
+    if (!container || visible) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setVisible(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px" },
+    );
+
+    observer.observe(container);
+
+    return () => observer.disconnect();
+  }, [visible]);
+
+  useEffect(() => {
+    const container = widgetRef.current;
+
+    if (!container || !visible) return;
 
     setState("loading");
     container.replaceChildren();
@@ -71,7 +93,7 @@ export function TradingViewChart({ symbol }: { symbol: string }) {
       observer.disconnect();
       container.replaceChildren();
     };
-  }, [symbol, theme]);
+  }, [symbol, theme, visible]);
 
   return (
     <Card>

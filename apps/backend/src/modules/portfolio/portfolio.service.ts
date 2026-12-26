@@ -338,6 +338,7 @@ export class PortfolioService {
       holdings: valuation.holdings.map((h) => this.toHoldingResponse(h)),
       pricesComplete: valuation.pricesComplete,
       unpricedSymbols: valuation.unpricedSymbols,
+      stalePriceSymbols: valuation.stalePriceSymbols,
       asOf: new Date().toISOString(),
     };
   }
@@ -350,6 +351,7 @@ export class PortfolioService {
       holdings: valuation.holdings.map((h) => this.toHoldingResponse(h)),
       pricesComplete: valuation.pricesComplete,
       unpricedSymbols: valuation.unpricedSymbols,
+      stalePriceSymbols: valuation.stalePriceSymbols,
       asOf: new Date().toISOString(),
     };
   }
@@ -365,32 +367,45 @@ export class PortfolioService {
 
   // --------------------------------------------------------------- helpers
 
-  private async valuate(userId: string): Promise<PortfolioValuation> {
+  private async valuate(
+    userId: string,
+  ): Promise<PortfolioValuation & { stalePriceSymbols: string[] }> {
     const ledger = await this.loadLedger(new Types.ObjectId(userId));
     const positions = replayTransactions(ledger);
     const openSymbols = [...positions.values()]
       .filter((p) => p.quantity.greaterThan(0))
       .map((p) => p.symbol);
 
-    const prices = await this.fetchPrices(openSymbols);
+    const { prices, stale } = await this.fetchPrices(openSymbols);
 
-    return valuePortfolio(positions.values(), prices);
+    return {
+      ...valuePortfolio(positions.values(), prices),
+      stalePriceSymbols: stale,
+    };
   }
 
-  /** One quote per symbol, in parallel. A failed quote becomes null. */
+  /**
+   * One quote per symbol, in parallel. When Finnhub fails the last saved
+   * quote is used and the symbol is listed in `stale`; no quote at all = null.
+   */
   private async fetchPrices(
     symbols: readonly string[],
-  ): Promise<Map<string, string | null>> {
+  ): Promise<{ prices: Map<string, string | null>; stale: string[] }> {
     const unique = [...new Set(symbols)];
+    const stale: string[] = [];
 
     const entries = await Promise.all(
       unique.map(async (symbol): Promise<[string, string | null]> => {
         try {
-          const quote = await this.marketDataService.getQuote(symbol);
+          const quote = await this.marketDataService.getLatestQuote(symbol);
 
-          return Number.isFinite(quote.price) && quote.price > 0
-            ? [symbol, String(quote.price)]
-            : [symbol, null];
+          if (!Number.isFinite(quote.price) || quote.price <= 0) {
+            return [symbol, null];
+          }
+
+          if (quote.stale) stale.push(symbol);
+
+          return [symbol, String(quote.price)];
         } catch (error: unknown) {
           this.logger.warn(
             `Quote unavailable for ${symbol}: ${error instanceof Error ? error.message : String(error)}`,
@@ -401,7 +416,7 @@ export class PortfolioService {
       }),
     );
 
-    return new Map(entries);
+    return { prices: new Map(entries), stale };
   }
 
   /** Symbols the user already trades are trusted; new ones must have a quote. */

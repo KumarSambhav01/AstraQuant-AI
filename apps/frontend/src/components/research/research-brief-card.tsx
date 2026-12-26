@@ -3,7 +3,7 @@
 import { Loader2, RotateCw, Sparkles } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
-import { CopilotMarkdown } from "@/components/copilot/copilot-markdown";
+import { CopilotMarkdown } from "@/components/copilot/copilot-markdown-lazy";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useResearchBrief } from "@/hooks/use-research";

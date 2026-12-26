@@ -115,6 +115,57 @@ describe('MarketDataService', () => {
       expect(fetchMock).toHaveBeenCalledTimes(1);
     });
 
+    it('aborts a hung Finnhub call with a timeout and maps it to 504', async () => {
+      const { service } = setup();
+      const fetchMock = jest.fn((_url: URL, init?: RequestInit) => {
+        expect(init?.signal).toBeInstanceOf(AbortSignal);
+
+        const error = new Error('The operation was aborted due to timeout');
+        error.name = 'TimeoutError';
+
+        return Promise.reject(error);
+      });
+
+      global.fetch = fetchMock as never;
+
+      await expect(service.getMarketStatus()).rejects.toMatchObject({
+        status: 504,
+      });
+    });
+
+    it('getLatestQuote serves the last saved quote marked stale when Finnhub is down', async () => {
+      const { service, store } = setup();
+      const quote = { c: 101, d: 1, dp: 1, h: 102, l: 99, o: 100, pc: 100, t: 1_766_700_000 };
+
+      global.fetch = jest.fn().mockResolvedValue(jsonResponse(200, quote));
+
+      const fresh = await service.getLatestQuote('aapl');
+
+      expect(fresh).toMatchObject({ symbol: 'AAPL', price: 101 });
+      expect(fresh.stale).toBeUndefined();
+
+      // Both short-lived copies expire; only the 7-day "last" copy remains.
+      store.delete('market:quote:AAPL');
+      const last = store.get('market:quote:last:AAPL') as { fetchedAt: number };
+      last.fetchedAt -= 60 * 60 * 1000;
+      global.fetch = jest.fn().mockRejectedValue(new TypeError('fetch failed'));
+
+      const stale = await service.getLatestQuote('AAPL');
+
+      expect(stale).toMatchObject({ symbol: 'AAPL', price: 101, stale: true });
+      expect(typeof stale.fetchedAt).toBe('string');
+    });
+
+    it('getLatestQuote still throws when there is no saved quote', async () => {
+      const { service } = setup();
+
+      global.fetch = jest.fn().mockResolvedValue(jsonResponse(503, {}));
+
+      await expect(service.getLatestQuote('MSFT')).rejects.toMatchObject({
+        status: 502,
+      });
+    });
+
     it('searches US symbols and reads the earnings calendar', async () => {
       const { service } = setup();
       const fetchMock = jest

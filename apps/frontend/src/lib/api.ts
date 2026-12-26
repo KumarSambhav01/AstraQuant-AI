@@ -6,6 +6,7 @@ import axios, {
 
 import { env } from "@/config/env";
 import { tokenStorage } from "@/lib/auth/token-storage";
+import { useConnectionStore } from "@/store/connection.store";
 import type { ApiErrorResponse, ApiResponse } from "@/types/api";
 import type { AuthTokens } from "@/types/auth";
 
@@ -46,11 +47,41 @@ export function isUnauthorizedError(error: unknown): boolean {
   return axios.isAxiosError(error) && error.response?.status === 401;
 }
 
+/**
+ * No HTTP answer at all: server down, network lost or timed out. A cancelled
+ * request (navigation away) is not a network error.
+ */
+export function isNetworkError(error: unknown): boolean {
+  return (
+    axios.isAxiosError(error) &&
+    !error.response &&
+    error.code !== AxiosError.ERR_CANCELED
+  );
+}
+
+/** Answers whether the backend responds at all (any HTTP status counts). */
+export async function pingServer(): Promise<boolean> {
+  try {
+    await refreshClient.get("/health", { timeout: 5_000 });
+
+    return true;
+  } catch (error) {
+    return axios.isAxiosError(error) && error.response !== undefined;
+  }
+}
+
 /** 4xx from /auth/refresh means the refresh token itself is no longer valid. */
 export function isRejectedTokenError(error: unknown): boolean {
   const status = axios.isAxiosError(error) ? error.response?.status : undefined;
 
-  return status !== undefined && status >= 400 && status < 500;
+  // 408/429 are "try later", not a verdict on the token.
+  return (
+    status !== undefined &&
+    status >= 400 &&
+    status < 500 &&
+    status !== 408 &&
+    status !== 429
+  );
 }
 
 async function requestTokens(refreshToken: string): Promise<AuthTokens> {
@@ -111,8 +142,18 @@ apiClient.interceptors.request.use((config) => {
 });
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    useConnectionStore.getState().setOffline(false);
+
+    return response;
+  },
   async (error: AxiosError) => {
+    if (isNetworkError(error)) {
+      useConnectionStore.getState().setOffline(true);
+    } else if (error.response) {
+      useConnectionStore.getState().setOffline(false);
+    }
+
     const request = error.config as RetriableRequestConfig | undefined;
 
     if (
@@ -139,7 +180,13 @@ apiClient.interceptors.response.use(
 
       return apiClient(request);
     } catch (refreshError) {
-      sessionExpiredHandler?.();
+      // Only a refresh token the server rejected ends the session. A network
+      // error or a 5xx keeps the user signed in: the request just fails.
+      if (isRejectedTokenError(refreshError) || !tokenStorage.getRefreshToken()) {
+        sessionExpiredHandler?.();
+      } else if (isNetworkError(refreshError)) {
+        useConnectionStore.getState().setOffline(true);
+      }
 
       return Promise.reject(refreshError);
     }

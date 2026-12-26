@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  GatewayTimeoutException,
   HttpException,
   HttpStatus,
   Injectable,
@@ -27,6 +28,8 @@ export const FINNHUB_LIMITS = {
   MAX_CONCURRENT: 4,
   /** After a 429, calls fail fast for this long instead of hitting Finnhub. */
   RATE_LIMIT_COOLDOWN_MS: 15_000,
+  /** A Finnhub call that takes longer is aborted (504), so a hung provider can't hold a slot. */
+  REQUEST_TIMEOUT_MS: 8_000,
 } as const;
 
 /** Stored by cached(): the data plus when it was fetched. */
@@ -50,6 +53,11 @@ const isProviderFailure = (error: unknown): boolean => {
   return status === 429 || status >= 500;
 };
 
+/** fetch aborted by AbortSignal.timeout(). */
+const isTimeout = (error: unknown): boolean =>
+  error instanceof Error &&
+  (error.name === 'TimeoutError' || error.name === 'AbortError');
+
 export interface MarketQuote {
   symbol: string;
   price: number;
@@ -60,6 +68,10 @@ export interface MarketQuote {
   open: number;
   previousClose: number;
   timestamp: number;
+  /** Set by getLatestQuote when the provider failed and this is the last saved quote. */
+  stale?: boolean;
+  /** With `stale`: when that quote was fetched (ISO). */
+  fetchedAt?: string;
 }
 
 interface FinnhubQuoteResponse {
@@ -163,6 +175,16 @@ export class MarketDataService {
       CACHE_TTL.MARKET_QUOTE,
       () => this.getQuote(normalized),
     );
+  }
+
+  /**
+   * The quote for display: fresh when Finnhub answers, otherwise the last
+   * saved quote marked `stale: true` (404s and unknown symbols still throw).
+   */
+  async getLatestQuote(symbol: string): Promise<MarketQuote> {
+    const { data, stale, fetchedAt } = await this.getQuoteWithFallback(symbol);
+
+    return stale ? { ...data, stale: true, fetchedAt } : data;
   }
 
   async getQuote(symbol: string): Promise<MarketQuote> {
@@ -381,8 +403,18 @@ export class MarketDataService {
     let response: Response;
 
     try {
-      response = await fetch(url);
-    } catch {
+      response = await fetch(url, {
+        signal: AbortSignal.timeout(FINNHUB_LIMITS.REQUEST_TIMEOUT_MS),
+      });
+    } catch (error) {
+      if (isTimeout(error)) {
+        this.logger.warn(`Finnhub timed out on ${path}`);
+
+        throw new GatewayTimeoutException(
+          'The market data provider did not respond in time',
+        );
+      }
+
       throw new BadGatewayException(
         'Unable to connect to market data provider',
       );
@@ -402,7 +434,13 @@ export class MarketDataService {
 
     try {
       return (await response.json()) as T;
-    } catch {
+    } catch (error) {
+      if (isTimeout(error)) {
+        throw new GatewayTimeoutException(
+          'The market data provider did not respond in time',
+        );
+      }
+
       throw new BadGatewayException(
         'Invalid response from market data provider',
       );

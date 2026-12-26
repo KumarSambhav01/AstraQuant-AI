@@ -185,7 +185,7 @@ export class AiToolsService {
   ): Promise<Record<string, unknown>> {
     switch (tool) {
       case AiToolName.GET_QUOTE: {
-        const quote = await this.marketDataService.getQuote(
+        const quote = await this.marketDataService.getLatestQuote(
           this.requireSymbol(symbol),
         );
 

@@ -144,6 +144,12 @@ export class HoldingsResponse {
   @ApiProperty({ type: [String] })
   unpricedSymbols!: string[];
 
+  @ApiProperty({
+    type: [String],
+    description: 'Priced with the last saved quote because the provider failed',
+  })
+  stalePriceSymbols!: string[];
+
   @ApiProperty({ example: '2026-12-26T10:00:00.000Z' })
   asOf!: string;
 }

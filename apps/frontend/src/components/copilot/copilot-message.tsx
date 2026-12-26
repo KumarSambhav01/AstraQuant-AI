@@ -12,7 +12,7 @@ import {
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
-import { CopilotMarkdown } from "@/components/copilot/copilot-markdown";
+import { CopilotMarkdown } from "@/components/copilot/copilot-markdown-lazy";
 import { cn } from "@/lib/utils";
 import type { CopilotMessage as Message, CopilotSource, CopilotToolName } from "@/types/ai";
 

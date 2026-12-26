@@ -1,4 +1,4 @@
-import { ValidationPipe } from '@nestjs/common';
+import { Logger, ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { env } from '@astraquant/shared-config';
@@ -6,6 +6,18 @@ import { GlobalExceptionFilter } from './common/exceptions';
 import { ResponseInterceptor } from './common/interceptors';
 
 import { AppModule } from './app.module';
+
+const processLogger = new Logger('Process');
+
+// A stray rejection or exception is logged, never allowed to stop the server.
+process.on('unhandledRejection', (reason: unknown) => {
+  processLogger.error(
+    `Unhandled promise rejection: ${reason instanceof Error ? (reason.stack ?? reason.message) : String(reason)}`,
+  );
+});
+process.on('uncaughtException', (error: Error) => {
+  processLogger.error(`Uncaught exception: ${error.stack ?? error.message}`);
+});
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
@@ -75,4 +87,9 @@ async function bootstrap(): Promise<void> {
   );
 }
 
-void bootstrap();
+bootstrap().catch((error: unknown) => {
+  processLogger.error(
+    `Startup failed: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}`,
+  );
+  process.exit(1);
+});

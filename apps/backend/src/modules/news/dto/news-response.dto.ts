@@ -74,6 +74,11 @@ export class NewsFeedResponse {
 
   @ApiProperty({ type: NewsPaginationInfo })
   pagination!: NewsPaginationInfo;
+
+  @ApiProperty({
+    description: 'true when the provider failed and this is the last saved copy',
+  })
+  stale!: boolean;
 }
 
 export class ForYouNewsResponse extends NewsFeedResponse {

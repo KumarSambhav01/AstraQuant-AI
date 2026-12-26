@@ -115,6 +115,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
               <Link
                 key={item.href}
                 href={item.href}
+                prefetch
                 title={collapsed ? item.label : undefined}
                 className={cn(
                   "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
@@ -139,6 +140,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         <nav className="space-y-1">
           <Link
             href={ROUTES.copilot}
+            prefetch
             title={collapsed ? "AI Copilot" : undefined}
             className={cn(
               "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
@@ -155,6 +157,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
           <Link
             href={ROUTES.settings}
+            prefetch
             title={collapsed ? "Settings" : undefined}
             className={cn(
               "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",

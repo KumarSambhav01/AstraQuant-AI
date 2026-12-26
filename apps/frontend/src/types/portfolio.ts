@@ -64,6 +64,8 @@ export interface PortfolioHoldings {
   holdings: Holding[];
   pricesComplete: boolean;
   unpricedSymbols: string[];
+  /** Priced with the last saved quote because the provider failed. */
+  stalePriceSymbols?: string[];
   asOf: string;
 }
 

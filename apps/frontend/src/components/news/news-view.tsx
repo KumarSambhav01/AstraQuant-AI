@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 
+import { SectionBoundary } from "@/components/common/section-boundary";
 import { NewsFeed } from "@/components/news/news-feed";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { NewsFeedKey } from "@/hooks/use-news";
@@ -39,7 +40,11 @@ export function NewsView() {
 
         {TABS.map((item) => (
           <TabsContent key={item.value} value={item.value}>
-            {tab === item.value && <NewsFeed feed={item.value} />}
+            {tab === item.value && (
+              <SectionBoundary label="News feed">
+                <NewsFeed feed={item.value} />
+              </SectionBoundary>
+            )}
           </TabsContent>
         ))}
       </Tabs>

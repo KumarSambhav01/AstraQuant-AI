@@ -1,5 +1,7 @@
 import { BarChart3 } from "lucide-react";
 
+import { SectionBoundary } from "@/components/common/section-boundary";
+
 import { HealthCard } from "@/components/dashboard/health-card";
 import { LatestNews } from "@/components/dashboard/latest-news";
 import { PortfolioStatCard } from "@/components/dashboard/portfolio-stat-card";
@@ -15,9 +17,13 @@ export default function HomePage() {
       <WelcomeCard />
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <PortfolioStatCard />
+        <SectionBoundary label="Portfolio value">
+          <PortfolioStatCard />
+        </SectionBoundary>
 
-        <WatchlistStatCard />
+        <SectionBoundary label="Watchlist">
+          <WatchlistStatCard />
+        </SectionBoundary>
 
         <StatCard
           title="Market Status"
@@ -26,12 +32,18 @@ export default function HomePage() {
           comingSoon
         />
 
-        <HealthCard />
+        <SectionBoundary label="System health">
+          <HealthCard />
+        </SectionBoundary>
       </section>
 
       <section className="grid gap-4 lg:grid-cols-2">
-        <WatchlistPreview />
-        <LatestNews />
+        <SectionBoundary label="Watchlist preview">
+          <WatchlistPreview />
+        </SectionBoundary>
+        <SectionBoundary label="Latest news">
+          <LatestNews />
+        </SectionBoundary>
       </section>
 
       <QuickActions />

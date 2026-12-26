@@ -1,6 +1,7 @@
 "use client";
 
 import { QueryError } from "@/components/common/query-error";
+import { SectionBoundary } from "@/components/common/section-boundary";
 import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
 import { EtfCards } from "@/components/markets/etf-cards";
 import { MarketStatusCard } from "@/components/markets/market-status-card";
@@ -46,7 +47,9 @@ export function MarketsView() {
         </Card>
       ) : (
         <div className="space-y-6">
-          <MarketStatusCard status={overview.data.status} />
+          <SectionBoundary label="Market status">
+            <MarketStatusCard status={overview.data.status} />
+          </SectionBoundary>
 
           <section aria-labelledby="etf-heading" className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -57,10 +60,14 @@ export function MarketsView() {
                 Exchange-traded funds that track an index, not the index values.
               </p>
             </div>
-            <EtfCards etfs={overview.data.etfs} />
+            <SectionBoundary label="Index ETFs">
+              <EtfCards etfs={overview.data.etfs} />
+            </SectionBoundary>
           </section>
 
-          <MoversCard movers={overview.data.movers} marketOpen={overview.data.status?.isOpen ?? null} />
+          <SectionBoundary label="Top movers">
+            <MoversCard movers={overview.data.movers} marketOpen={overview.data.status?.isOpen ?? null} />
+          </SectionBoundary>
 
           {overview.data.stale && (
             <StaleNotice>Some quotes are the last known values: the market data provider is busy.</StaleNotice>
@@ -68,7 +75,9 @@ export function MarketsView() {
         </div>
       )}
 
-      <EarningsCalendarCard />
+      <SectionBoundary label="Earnings calendar">
+        <EarningsCalendarCard />
+      </SectionBoundary>
     </div>
   );
 }

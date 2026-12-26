@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Loader2, Search, X } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
+import { StaleNotice } from "@/components/markets/stale-notice";
 import { NewsCard, NewsCardSkeletons, NewsEmpty } from "@/components/news/news-card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -116,6 +117,9 @@ export function NewsFeed({ feed }: { feed: NewsFeedKey }) {
             : `${articles.length} articles loaded`}
           {forYou && ` · ${forYou.symbols.join(", ")}`}
         </p>
+        {query.data?.pages.some((page) => page.stale) && (
+          <StaleNotice>Showing the last saved news: the news provider is unavailable.</StaleNotice>
+        )}
         {forYou && forYou.unavailableSymbols.length > 0 && (
           <p className="text-xs text-muted-foreground">
             News for {forYou.unavailableSymbols.join(", ")} couldn&apos;t be loaded right now.

@@ -106,6 +106,11 @@ function setup() {
 
   const marketData = {
     getQuote: jest.fn(async (symbol: string) => ({ symbol, price: 100 })),
+    // The real getLatestQuote wraps getQuote with a stale fallback.
+    getLatestQuote: jest.fn(
+      (symbol: string): Promise<{ symbol: string; price: number; stale?: boolean }> =>
+        marketData.getQuote(symbol),
+    ),
   };
 
   const service = new PortfolioService(
@@ -470,6 +475,24 @@ describe('PortfolioService', () => {
       expect(summary.pricesComplete).toBe(true);
       expect(typeof summary.asOf).toBe('string');
       expect(marketData.getQuote).not.toHaveBeenCalled();
+    });
+
+    it('values a holding at the last saved quote when the provider fails, and lists it as stale', async () => {
+      const { service, transactionModel, marketData } = setup();
+      transactionModel.find.mockReturnValue(
+        query([tx('AAPL', TransactionType.BUY, '10', '100', '2026-01-01T00:00:00Z')]),
+      );
+      marketData.getLatestQuote.mockResolvedValueOnce({
+        symbol: 'AAPL',
+        price: 110,
+        stale: true,
+      });
+
+      const summary = await service.getSummary(USER_ID);
+
+      expect(summary.pricesComplete).toBe(true);
+      expect(summary.stalePriceSymbols).toEqual(['AAPL']);
+      expect(summary.holdings[0]).toMatchObject({ price: '110.00', marketValue: '1100.00' });
     });
 
     it('fetches each open symbol once and degrades a failed quote to price null', async () => {

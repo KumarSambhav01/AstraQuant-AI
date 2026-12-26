@@ -199,6 +199,8 @@ export class VectorStoreService implements OnModuleInit {
       url: this.url,
       apiKey: env.QDRANT_API_KEY?.trim() || undefined,
       checkCompatibility: false,
+      // Fail fast (→ 503 on document routes) instead of the 300 s default.
+      timeout: 10_000,
     });
 
     return this.client;

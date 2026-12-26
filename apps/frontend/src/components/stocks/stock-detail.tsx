@@ -5,6 +5,8 @@ import Link from "next/link";
 import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
+import { SectionBoundary } from "@/components/common/section-boundary";
+import { StaleNotice } from "@/components/markets/stale-notice";
 import { CompanyNews } from "@/components/news/company-news";
 import { PriceChange } from "@/components/market/price-change";
 import { SetAlertDialog } from "@/components/notifications/set-alert-dialog";
@@ -123,6 +125,13 @@ export function StockDetail({ symbol }: { symbol: string }) {
               changePercent={data.changePercent}
               className="mt-2 text-sm"
             />
+            {data.stale && (
+              <div className="mt-3">
+                <StaleNotice>
+                  Showing the last saved price: the market data provider is unavailable.
+                </StaleNotice>
+              </div>
+            )}
             {data.timestamp > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
                 As of {new Date(data.timestamp * 1000).toLocaleString()} · USD
@@ -156,8 +165,12 @@ export function StockDetail({ symbol }: { symbol: string }) {
       {body}
       {valid.success && !(quote.isError && getErrorStatus(quote.error) === 404) && (
         <>
-          <TradingViewChart symbol={valid.data} />
-          <CompanyNews symbol={valid.data} />
+          <SectionBoundary label="Chart">
+            <TradingViewChart symbol={valid.data} />
+          </SectionBoundary>
+          <SectionBoundary label="Company news">
+            <CompanyNews symbol={valid.data} />
+          </SectionBoundary>
         </>
       )}
     </div>

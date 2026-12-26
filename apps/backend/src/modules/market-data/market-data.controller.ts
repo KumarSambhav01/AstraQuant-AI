@@ -29,6 +29,6 @@ export class MarketDataController {
   async getQuote(
     @Param('symbol') symbol: string,
   ): Promise<MarketQuote> {
-    return this.marketDataService.getQuote(symbol);
+    return this.marketDataService.getLatestQuote(symbol);
   }
 }

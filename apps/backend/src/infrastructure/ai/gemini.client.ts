@@ -21,7 +21,7 @@ export const GEMINI_RETRY = {
   EMBED_TIMEOUT_MS: 30_000,
 } as const;
 
-/** Vector size requested from the embedding model (and used by Qdrant). */
+/** Vector size requested from the embedding model (and by the vector index). */
 export const EMBEDDING_DIMENSIONS = 768;
 
 export interface GeminiTurnRequest {

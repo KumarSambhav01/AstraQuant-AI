@@ -13,9 +13,11 @@ import {
 } from '../../infrastructure/vector';
 
 import {
+  DOCUMENT_FAILURE,
   DOCUMENT_LIMITS,
   DocumentStatus,
   embeddingQueryText,
+  isFromOtherProvider,
 } from './documents.constants';
 import { parseDocumentId, type LeanDocument } from './documents.service';
 import {
@@ -57,12 +59,16 @@ export class DocumentSearchService {
         _id: parseDocumentId(documentId),
         userId: new Types.ObjectId(userId),
       })
-      .select({ fileName: 1, status: 1 })
+      .select({ fileName: 1, status: 1, vectorProvider: 1 })
       .lean<LeanDocument>()
       .exec();
 
     if (!doc) {
       throw new NotFoundException('Document not found');
+    }
+
+    if (isFromOtherProvider(doc, this.vectorStore.provider)) {
+      throw new BadRequestException(DOCUMENT_FAILURE.OTHER_PROVIDER);
     }
 
     if (doc.status !== DocumentStatus.READY) {
@@ -92,11 +98,14 @@ export class DocumentSearchService {
       readyFilter._id = new Types.ObjectId(options.documentId);
     }
 
-    const ready = await this.documentModel
-      .find(readyFilter)
-      .select({ _id: 1 })
-      .lean<LeanDocument[]>()
-      .exec();
+    // Only documents whose chunks live in the active store can answer.
+    const ready = (
+      await this.documentModel
+        .find(readyFilter)
+        .select({ _id: 1, status: 1, vectorProvider: 1 })
+        .lean<LeanDocument[]>()
+        .exec()
+    ).filter((doc) => !isFromOtherProvider(doc, this.vectorStore.provider));
 
     if (ready.length === 0) {
       return { searchedDocuments: 0, passages: [] };

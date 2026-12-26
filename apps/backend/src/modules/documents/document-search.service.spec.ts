@@ -19,7 +19,7 @@ jest.mock('./documents.service', () => ({
 }));
 
 import { DocumentSearchService } from './document-search.service';
-import { DocumentStatus } from './documents.constants';
+import { DOCUMENT_FAILURE, DocumentStatus } from './documents.constants';
 
 const USER_ID = new Types.ObjectId().toString();
 const OTHER_USER_ID = new Types.ObjectId().toString();
@@ -53,7 +53,15 @@ function setup() {
     fileName: 'theirs.pdf',
     status: DocumentStatus.READY,
   };
-  const all = [mine, pending, theirs];
+  // Indexed in Atlas while the server now uses Qdrant: must be skipped.
+  const otherStore = {
+    _id: new Types.ObjectId(),
+    userId: new Types.ObjectId(USER_ID),
+    fileName: 'other-store.pdf',
+    status: DocumentStatus.READY,
+    vectorProvider: 'atlas',
+  };
+  const all = [mine, pending, theirs, otherStore];
   const matches = (
     doc: Record<string, unknown>,
     filter: Record<string, unknown>,
@@ -72,6 +80,8 @@ function setup() {
   };
   const gemini = { embed: jest.fn(() => Promise.resolve([[0.1, 0.2]])) };
   const vectorStore = {
+    // Documents without vectorProvider (mine, theirs) count as Qdrant.
+    provider: 'qdrant' as const,
     search: jest.fn(() =>
       Promise.resolve([
         {
@@ -102,7 +112,7 @@ function setup() {
     vectorStore as never,
   );
 
-  return { service, gemini, vectorStore, mine, pending, theirs };
+  return { service, gemini, vectorStore, mine, pending, theirs, otherStore };
 }
 
 async function statusOf(promise: Promise<unknown>): Promise<number> {
@@ -178,6 +188,23 @@ describe('DocumentSearchService', () => {
     ).resolves.toBe(400);
     expect(ctx.gemini.embed).not.toHaveBeenCalled();
     expect(ctx.vectorStore.search).not.toHaveBeenCalled();
+  });
+
+  it('never searches a document indexed by the other vector store ("Please upload again")', async () => {
+    const ctx = setup();
+    const scoped = ctx.service.search(USER_ID, 'q', {
+      documentId: ctx.otherStore._id.toString(),
+    });
+
+    await expect(scoped).rejects.toMatchObject({
+      message: DOCUMENT_FAILURE.OTHER_PROVIDER,
+    });
+    expect(ctx.vectorStore.search).not.toHaveBeenCalled();
+
+    // Unscoped: it is not counted as a searchable document either.
+    await expect(ctx.service.search(USER_ID, 'q')).resolves.toMatchObject({
+      searchedDocuments: 1,
+    });
   });
 
   it('skips Gemini and Qdrant when the user has no ready documents', async () => {

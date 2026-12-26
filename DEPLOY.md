@@ -1,6 +1,6 @@
 # Deploying AstraQuant AI
 
-Frontend on **Vercel**, backend on **Render**, data on **MongoDB Atlas**, **Upstash Redis** and **Qdrant Cloud**.
+Frontend on **Vercel**, backend on **Render**, data on **MongoDB Atlas** (including document vectors, via Atlas Vector Search) and **Upstash Redis**. No Qdrant account is needed.
 Never commit a real value: `.env` is git-ignored, `render.yaml` holds variable names only.
 
 ## Variables
@@ -12,7 +12,8 @@ Never commit a real value: `.env` is git-ignored, `render.yaml` holds variable n
 | `CORS_ORIGINS` | Render | yes | Your Vercel URL(s), comma-separated, e.g. `https://astraquant.vercel.app` |
 | `MONGODB_URI` | Render | yes | Atlas → Cluster → Connect → Drivers (`mongodb+srv://…`). Any Atlas cluster is a replica set, so transactions work |
 | `REDIS_URL` | Render | yes | Upstash → Redis database → Connect → ioredis/TCP URL (`rediss://default:…@…upstash.io:6379`) |
-| `QDRANT_URL` | Render | for documents | Qdrant Cloud → Cluster → Endpoint (`https://…cloud.qdrant.io:6333`) |
+| `VECTOR_PROVIDER` | Render | no | `atlas` (default, set by `render.yaml`) or `qdrant` |
+| `QDRANT_URL` | Render | only with `qdrant` | Qdrant Cloud → Cluster → Endpoint (`https://…cloud.qdrant.io:6333`). Leave blank with Atlas |
 | `QDRANT_API_KEY` | Render | with Qdrant Cloud | Qdrant Cloud → Cluster → API Keys |
 | `FINNHUB_API_KEY` | Render | yes | finnhub.io → Dashboard → API key |
 | `GEMINI_API_KEY` | Render | for AI | Google AI Studio → Get API key |
@@ -27,7 +28,25 @@ A missing or invalid backend variable stops startup with its **name** (never its
 ## 1. Data services
 1. **Atlas**: create a cluster, a database user, and allow Render's outbound IPs (or `0.0.0.0/0`) under Network Access.
 2. **Upstash**: create a Redis database (TLS on) in a region close to Render; copy the `rediss://` URL.
-3. **Qdrant Cloud**: create a free cluster and an API key. The `document_chunks` collection is created on first start.
+3. **Document vectors (Atlas Vector Search)**: nothing to sign up for. On first start the backend creates the
+   `document_chunks` collection and the vector search index `document_chunks_vector` (768 dimensions, cosine,
+   `userId` and `documentId` as filter fields). It works on the free M0 tier, which allows **3 search indexes**
+   per cluster: this uses one. The database user needs `readWrite` (it includes `createSearchIndexes`).
+   - The index takes about a minute to build: until it is queryable, document routes answer 503
+     and the log says why. Uploads become "ready" only when search finds their chunks (up to 90 s).
+   - If the log says the index could not be created (e.g. a non-Atlas MongoDB), only document features are off.
+     You can create it by hand in Atlas → Search & Vector Search → Create index → Vector Search → JSON editor,
+     on collection `document_chunks`, named `document_chunks_vector`:
+     ```json
+     { "fields": [
+       { "type": "vector", "path": "embedding", "numDimensions": 768, "similarity": "cosine" },
+       { "type": "filter", "path": "userId" },
+       { "type": "filter", "path": "documentId" } ] }
+     ```
+   - **Qdrant instead** (optional): set `VECTOR_PROVIDER=qdrant` and `QDRANT_URL` (+ `QDRANT_API_KEY` for Qdrant Cloud).
+     Startup fails with the variable name if `QDRANT_URL` is missing. A Qdrant that is down never blocks startup.
+   - **Switching provider**: documents indexed with the other provider show "Please upload again";
+     uploading the same file again replaces them, deleting removes them.
 
 ## 2. Backend on Render
 1. New → Blueprint → pick this repo: Render reads `render.yaml`.

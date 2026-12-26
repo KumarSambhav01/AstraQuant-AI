@@ -1,131 +1,69 @@
-type Call = [string, Record<string, unknown>];
+const mockEnv: { VECTOR_PROVIDER?: string } = {};
 
-const client = {
-  collectionExists: jest.fn<Promise<{ exists: boolean }>, [string]>(),
-  createCollection: jest.fn<Promise<boolean>, Call>(),
-  createPayloadIndex: jest.fn<Promise<unknown>, Call>(),
-  upsert: jest.fn<Promise<unknown>, Call>(),
-  query: jest.fn<Promise<unknown>, Call>(),
-  delete: jest.fn<Promise<unknown>, Call>(),
-};
+jest.mock('@astraquant/shared-config', () => ({ env: mockEnv }));
+jest.mock('./atlas-vector-store', () => ({ AtlasVectorStore: class {} }));
+jest.mock('./qdrant-vector-store', () => ({ QdrantVectorStore: class {} }));
 
-jest.mock('@astraquant/shared-config', () => ({
-  env: { QDRANT_URL: 'http://qdrant.test:6333' },
-}));
-jest.mock('../ai/gemini.client', () => ({ EMBEDDING_DIMENSIONS: 768 }));
-jest.mock('@qdrant/js-client-rest', () => ({
-  QdrantClient: jest.fn(() => client),
-}));
+import { VectorStoreService } from './vector-store.service';
 
-import {
-  DOCUMENT_CHUNKS_COLLECTION,
-  VectorStoreService,
-} from './vector-store.service';
-import { VectorStoreUnavailableError } from './vector-store.errors';
+function fakeProvider(name: string, configured = true) {
+  return {
+    name,
+    isConfigured: jest.fn(() => configured),
+    init: jest.fn(() => Promise.resolve()),
+    assertAvailable: jest.fn(() => Promise.resolve()),
+    upsertChunks: jest.fn(() => Promise.resolve()),
+    search: jest.fn(() => Promise.resolve([])),
+    countSearchable: jest.fn(() => Promise.resolve(0)),
+    deleteDocument: jest.fn(() => Promise.resolve()),
+  };
+}
 
-const USER = 'user-a';
+function setup(provider?: string, qdrantConfigured = false) {
+  mockEnv.VECTOR_PROVIDER = provider;
+  const atlas = fakeProvider('atlas');
+  const qdrant = fakeProvider('qdrant', qdrantConfigured);
+  const service = new VectorStoreService(atlas as never, qdrant as never);
+
+  return { service, atlas, qdrant };
+}
 
 describe('VectorStoreService', () => {
-  beforeEach(() => {
-    Object.values(client).forEach((fn) => fn.mockReset());
-    client.collectionExists.mockResolvedValue({ exists: true });
+  it('uses Atlas by default and never touches Qdrant at startup', async () => {
+    const ctx = setup(undefined);
+
+    await ctx.service.onModuleInit();
+    await ctx.service.search('u1', [1], { limit: 3 });
+
+    expect(ctx.service.provider).toBe('atlas');
+    expect(ctx.atlas.init).toHaveBeenCalled();
+    expect(ctx.atlas.search).toHaveBeenCalledWith('u1', [1], { limit: 3 });
+    expect(ctx.qdrant.init).not.toHaveBeenCalled();
   });
 
-  it('creates a cosine collection with userId and documentId indexes when missing', async () => {
-    client.collectionExists.mockResolvedValue({ exists: false });
+  it('routes every call to Qdrant when it is selected', async () => {
+    const ctx = setup('qdrant', true);
 
-    await new VectorStoreService().assertAvailable();
+    await ctx.service.deleteDocument('u1', 'd1');
+    await ctx.service.countSearchable('u1', 'd1', [1], 2);
 
-    expect(client.createCollection).toHaveBeenCalledWith(
-      DOCUMENT_CHUNKS_COLLECTION,
-      {
-        vectors: { size: 768, distance: 'Cosine' },
-      },
-    );
-    expect(
-      client.createPayloadIndex.mock.calls.map(([, opts]) => opts.field_name),
-    ).toEqual(['userId', 'documentId']);
+    expect(ctx.qdrant.deleteDocument).toHaveBeenCalledWith('u1', 'd1');
+    expect(ctx.qdrant.countSearchable).toHaveBeenCalledWith('u1', 'd1', [1], 2);
+    expect(ctx.atlas.deleteDocument).not.toHaveBeenCalled();
   });
 
-  it('always filters searches by userId, plus documentId when given', async () => {
-    client.query.mockResolvedValue({ points: [] });
-    const store = new VectorStoreService();
+  it('cleans up the other provider only when it is configured, ignoring failures', async () => {
+    const ctx = setup('atlas', false);
 
-    await store.search(USER, [0.1], { limit: 5 });
-    await store.search(USER, [0.1], { documentId: 'doc-1', limit: 5 });
+    await ctx.service.deleteFromProvider('qdrant', 'u1', 'd1');
+    expect(ctx.qdrant.deleteDocument).not.toHaveBeenCalled();
 
-    expect(client.query.mock.calls[0][1].filter).toEqual({
-      must: [{ key: 'userId', match: { value: USER } }],
-    });
-    expect(client.query.mock.calls[1][1].filter).toEqual({
-      must: [
-        { key: 'userId', match: { value: USER } },
-        { key: 'documentId', match: { value: 'doc-1' } },
-      ],
-    });
-  });
+    const withQdrant = setup('atlas', true);
 
-  it('drops any point whose payload belongs to another user', async () => {
-    client.query.mockResolvedValue({
-      points: [
-        {
-          score: 0.9,
-          payload: {
-            userId: 'user-b',
-            documentId: 'x',
-            fileName: 'b.pdf',
-            page: 1,
-            chunkIndex: 0,
-            text: 'secret',
-          },
-        },
-        {
-          score: 0.8,
-          payload: {
-            userId: USER,
-            documentId: 'y',
-            fileName: 'a.pdf',
-            page: 2,
-            chunkIndex: 1,
-            text: 'mine',
-          },
-        },
-      ],
-    });
-
-    const result = await new VectorStoreService().search(USER, [0.1], {
-      limit: 5,
-    });
-
-    expect(result.map((r) => r.text)).toEqual(['mine']);
-  });
-
-  it('deletes only the vectors of the user document', async () => {
-    await new VectorStoreService().deleteDocument(USER, 'doc-1');
-
-    expect(client.delete).toHaveBeenCalledWith(DOCUMENT_CHUNKS_COLLECTION, {
-      wait: true,
-      filter: {
-        must: [
-          { key: 'userId', match: { value: USER } },
-          { key: 'documentId', match: { value: 'doc-1' } },
-        ],
-      },
-    });
-  });
-
-  it('turns a Qdrant outage into VectorStoreUnavailableError and retries setup later', async () => {
-    client.collectionExists.mockRejectedValueOnce(new Error('ECONNREFUSED'));
-    const store = new VectorStoreService();
-
-    await expect(store.assertAvailable()).rejects.toBeInstanceOf(
-      VectorStoreUnavailableError,
-    );
-    await expect(store.assertAvailable()).resolves.toBeUndefined();
-
-    client.query.mockRejectedValue(new Error('socket hang up'));
+    withQdrant.qdrant.deleteDocument.mockRejectedValue(new Error('down'));
     await expect(
-      store.search(USER, [0.1], { limit: 1 }),
-    ).rejects.toBeInstanceOf(VectorStoreUnavailableError);
+      withQdrant.service.deleteFromProvider('qdrant', 'u1', 'd1'),
+    ).resolves.toBeUndefined();
+    expect(withQdrant.qdrant.deleteDocument).toHaveBeenCalledWith('u1', 'd1');
   });
 });

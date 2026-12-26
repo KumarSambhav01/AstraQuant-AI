@@ -1,3 +1,5 @@
+import type { VectorProvider } from '../../infrastructure/vector/vector-store.types';
+
 export const DOCUMENT_LIMITS = {
   MAX_FILE_BYTES: 10 * 1024 * 1024,
   MAX_PAGES: 100,
@@ -20,6 +22,12 @@ export const DOCUMENT_LIMITS = {
   /** Passages a Copilot search returns. */
   SEARCH_RESULTS: 6,
   SEARCH_QUERY_MAX_LENGTH: 1000,
+  /**
+   * Atlas indexes new chunks with a short delay: a document is marked ready
+   * only once search finds all its chunks, checked every 2 s for up to 90 s.
+   */
+  SEARCHABLE_POLL_MS: 2_000,
+  SEARCHABLE_MAX_CHECKS: 45,
 } as const;
 
 export enum DocumentStatus {
@@ -42,11 +50,30 @@ export const DOCUMENT_FAILURE = {
     'The AI service was unavailable while indexing. Delete the document and upload it again.',
   STORE_UNAVAILABLE:
     'The document store was unavailable while indexing. Delete the document and upload it again.',
+  INDEX_TIMEOUT:
+    'The search index took too long to include this document. Delete it and upload it again.',
+  OTHER_PROVIDER:
+    'This document was processed with a different search store. Please upload again.',
   INTERRUPTED:
     'Processing was interrupted by a server restart. Delete the document and upload it again.',
   UNKNOWN:
     'Processing failed unexpectedly. Delete the document and upload it again.',
 } as const;
+
+/**
+ * The store that holds a document's chunks. Documents from before
+ * VECTOR_PROVIDER existed were always indexed in Qdrant.
+ */
+export const chunksProviderOf = (doc: {
+  vectorProvider?: VectorProvider | null;
+}): VectorProvider => doc.vectorProvider ?? 'qdrant';
+
+/** A ready document whose chunks live in a store that is no longer used. */
+export const isFromOtherProvider = (
+  doc: { status: DocumentStatus; vectorProvider?: VectorProvider | null },
+  active: VectorProvider,
+): boolean =>
+  doc.status === DocumentStatus.READY && chunksProviderOf(doc) !== active;
 
 /** Gemini embedding 2 formats (no task_type field for this model). */
 export const embeddingDocumentText = (fileName: string, text: string) =>

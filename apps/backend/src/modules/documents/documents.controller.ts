@@ -41,7 +41,8 @@ import { DocumentResponse } from './dto/document-response.dto';
 @ApiBearerAuth('JWT')
 @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
 @ApiServiceUnavailableResponse({
-  description: 'Gemini or Qdrant not configured, or Qdrant unreachable',
+  description:
+    'Gemini or the vector store (Atlas Vector Search or Qdrant) not configured, not ready or unreachable',
 })
 @UseGuards(JwtAuthGuard)
 @Controller('documents')

@@ -1,11 +1,15 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument, Types } from 'mongoose';
 
+import {
+  VECTOR_PROVIDERS,
+  type VectorProvider,
+} from '../../../infrastructure/vector/vector-store.types';
 import { DOCUMENT_LIMITS, DocumentStatus } from '../documents.constants';
 
 export type StoredDocumentDocument = HydratedDocument<StoredDocument>;
 
-/** An uploaded PDF. The file itself is not kept: only its chunks in Qdrant. */
+/** An uploaded PDF. The file itself is not kept: only its chunks in the vector store. */
 @Schema({ collection: 'documents', timestamps: true })
 export class StoredDocument {
   @Prop({ required: true, type: Types.ObjectId, ref: 'User' })
@@ -44,6 +48,10 @@ export class StoredDocument {
 
   @Prop({ type: Date, default: null })
   processedAt!: Date | null;
+
+  /** Store holding the chunks (VECTOR_PROVIDER at upload); null = Qdrant. */
+  @Prop({ type: String, enum: [...VECTOR_PROVIDERS, null], default: null })
+  vectorProvider!: VectorProvider | null;
 
   createdAt!: Date;
 

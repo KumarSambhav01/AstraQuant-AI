@@ -44,6 +44,11 @@ function setup() {
   const vectorStore = {
     upsertChunks: jest.fn(() => Promise.resolve()),
     deleteDocument: jest.fn(() => Promise.resolve()),
+    // Everything stored is searchable at once unless a test says otherwise.
+    countSearchable: jest.fn(
+      (_u: string, _d: string, _p: number[], limit: number) =>
+        Promise.resolve(limit),
+    ),
   };
   const processor = new DocumentProcessorService(
     documentModel as never,
@@ -123,6 +128,47 @@ describe('DocumentProcessorService', () => {
           chunkCount: 2,
         }) as unknown,
       },
+    );
+  });
+
+  it('marks the document ready only once search finds all its chunks', async () => {
+    const ctx = setup();
+
+    extract.mockResolvedValue(pages('First chunk text for this test.', 'Second chunk text for this test.'));
+    ctx.vectorStore.countSearchable
+      .mockResolvedValueOnce(0)
+      .mockResolvedValueOnce(1);
+    await ctx.processor.process(ctx.job);
+
+    expect(ctx.vectorStore.countSearchable).toHaveBeenCalledTimes(3);
+    expect(ctx.vectorStore.countSearchable).toHaveBeenCalledWith(
+      USER_ID,
+      DOC_ID,
+      vector(),
+      2,
+    );
+    expect(ctx.sleep).toHaveBeenCalledTimes(2);
+    expect(ctx.sleep).toHaveBeenCalledWith(DOCUMENT_LIMITS.SEARCHABLE_POLL_MS);
+    expect(ctx.documentModel.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('fails and removes the chunks when the index does not catch up in time', async () => {
+    const ctx = setup();
+
+    extract.mockResolvedValue(pages('Some text that never shows up.'));
+    ctx.vectorStore.countSearchable.mockResolvedValue(0);
+    await ctx.processor.process(ctx.job);
+
+    expect(ctx.vectorStore.countSearchable).toHaveBeenCalledTimes(
+      DOCUMENT_LIMITS.SEARCHABLE_MAX_CHECKS,
+    );
+    expect(failedReason(ctx.documentModel)).toBe(
+      DOCUMENT_FAILURE.INDEX_TIMEOUT,
+    );
+    expect(ctx.documentModel.findOneAndUpdate).not.toHaveBeenCalled();
+    expect(ctx.vectorStore.deleteDocument).toHaveBeenCalledWith(
+      USER_ID,
+      DOC_ID,
     );
   });
 

@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+
 import { HttpException } from '@nestjs/common';
 import { Types } from 'mongoose';
 
@@ -86,9 +88,11 @@ function setup(
   };
   const processor = { enqueue: jest.fn() };
   const vectorStore = {
+    provider: 'atlas' as const,
     isConfigured: jest.fn(() => options.qdrantConfigured ?? true),
     assertAvailable: jest.fn(() => Promise.resolve()),
     deleteDocument: jest.fn(() => Promise.resolve()),
+    deleteFromProvider: jest.fn(() => Promise.resolve()),
   };
   const gemini = {
     isConfigured: jest.fn(() => options.geminiConfigured ?? true),
@@ -281,6 +285,82 @@ describe('DocumentsService', () => {
         503,
       );
       expect(ctx.docs.has(doc.id)).toBe(true);
+    });
+  });
+
+  describe('documents from the other vector store', () => {
+    /** A ready document indexed in Qdrant before the switch to Atlas. */
+    function addQdrantDoc(ctx: ReturnType<typeof setup>) {
+      const doc = {
+        _id: new Types.ObjectId(),
+        userId: new Types.ObjectId(USER_ID),
+        fileName: 'Annual Report.pdf',
+        sizeBytes: PDF.length,
+        sha256: createHash('sha256').update(PDF).digest('hex'),
+        status: DocumentStatus.READY,
+        failureReason: null,
+        pageCount: 3,
+        chunkCount: 5,
+        processedAt: new Date(),
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        vectorProvider: null,
+      };
+
+      ctx.docs.set(doc._id.toString(), doc);
+
+      return doc._id.toString();
+    }
+
+    it('records the active provider on new uploads', async () => {
+      const ctx = setup();
+
+      await ctx.service.upload(USER_ID, file());
+
+      expect(ctx.documentModel.create).toHaveBeenCalledWith(
+        expect.objectContaining({ vectorProvider: 'atlas' }),
+      );
+    });
+
+    it('shows them as failed with "Please upload again" instead of ready', async () => {
+      const ctx = setup();
+      const id = addQdrantDoc(ctx);
+
+      await expect(ctx.service.get(USER_ID, id)).resolves.toMatchObject({
+        status: DocumentStatus.FAILED,
+        failureReason: DOCUMENT_FAILURE.OTHER_PROVIDER,
+      });
+      expect(DOCUMENT_FAILURE.OTHER_PROVIDER).toContain('Please upload again');
+    });
+
+    it('lets the same file be uploaded again, replacing the old copy', async () => {
+      const ctx = setup();
+      const oldId = addQdrantDoc(ctx);
+
+      const fresh = await ctx.service.upload(USER_ID, file());
+
+      expect(fresh.status).toBe(DocumentStatus.PROCESSING);
+      expect(ctx.docs.has(oldId)).toBe(false);
+      expect(ctx.vectorStore.deleteFromProvider).toHaveBeenCalledWith(
+        'qdrant',
+        USER_ID,
+        oldId,
+      );
+    });
+
+    it('deletes them without needing the old store', async () => {
+      const ctx = setup();
+      const id = addQdrantDoc(ctx);
+
+      await ctx.service.remove(USER_ID, id);
+
+      expect(ctx.vectorStore.deleteDocument).not.toHaveBeenCalled();
+      expect(ctx.vectorStore.deleteFromProvider).toHaveBeenCalledWith(
+        'qdrant',
+        USER_ID,
+        id,
+      );
+      expect(ctx.docs.has(id)).toBe(false);
     });
   });
 

@@ -24,6 +24,8 @@ import {
   DOCUMENT_FAILURE,
   DOCUMENT_LIMITS,
   DocumentStatus,
+  chunksProviderOf,
+  isFromOtherProvider,
 } from './documents.constants';
 import { DocumentResponse } from './dto/document-response.dto';
 import { hasPdfSignature } from './pdf-text';
@@ -93,7 +95,7 @@ export class DocumentsService implements OnModuleInit {
     }
   }
 
-  /** Document routes need both Gemini and Qdrant configured. */
+  /** Document routes need Gemini and the selected vector store configured. */
   assertConfigured(): void {
     if (!this.gemini.isConfigured() || !this.vectorStore.isConfigured()) {
       throw new ServiceUnavailableException(
@@ -130,15 +132,18 @@ export class DocumentsService implements OnModuleInit {
 
     const duplicate = await this.documentModel
       .findOne({ userId: ownerId, sha256 })
-      .select({ fileName: 1 })
+      .select({ fileName: 1, status: 1, vectorProvider: 1 })
       .lean<LeanDocument>()
       .exec();
 
-    if (duplicate) {
+    // A copy indexed by the other vector store is replaced, not a 409.
+    if (duplicate && !isFromOtherProvider(duplicate, this.vectorStore.provider)) {
       throw this.duplicateError(duplicate.fileName);
     }
 
-    const count = await this.documentModel.countDocuments({ userId: ownerId });
+    const count =
+      (await this.documentModel.countDocuments({ userId: ownerId })) -
+      (duplicate ? 1 : 0);
 
     if (count >= DOCUMENT_LIMITS.MAX_DOCUMENTS_PER_USER) {
       throw new BadRequestException(
@@ -147,6 +152,11 @@ export class DocumentsService implements OnModuleInit {
     }
 
     await this.ensureVectorStore();
+
+    if (duplicate) {
+      // "Please upload again": the new upload replaces the old copy.
+      await this.removeOtherProviderDocument(userId, duplicate);
+    }
 
     let created: StoredDocumentDocument;
 
@@ -157,6 +167,7 @@ export class DocumentsService implements OnModuleInit {
         sizeBytes: file.size,
         sha256,
         status: DocumentStatus.PROCESSING,
+        vectorProvider: this.vectorStore.provider,
       });
     } catch (error) {
       if ((error as { code?: number }).code === MONGO_DUPLICATE_KEY) {
@@ -193,11 +204,16 @@ export class DocumentsService implements OnModuleInit {
     return this.toResponse(await this.findOwned(userId, id));
   }
 
-  /** Vectors first: if Qdrant is down nothing is deleted (503). */
+  /** Chunks first: if the vector store is down nothing is deleted (503). */
   async remove(userId: string, id: string): Promise<void> {
     this.assertConfigured();
 
     const doc = await this.findOwned(userId, id);
+
+    if (chunksProviderOf(doc) !== this.vectorStore.provider) {
+      await this.removeOtherProviderDocument(userId, doc);
+      return;
+    }
 
     try {
       await this.vectorStore.deleteDocument(userId, doc._id.toString());
@@ -227,6 +243,25 @@ export class DocumentsService implements OnModuleInit {
     }
 
     return doc;
+  }
+
+  /**
+   * A document indexed by the store that is no longer selected: its chunks
+   * are removed there on a best-effort basis (the active store never sees
+   * them), then the record goes.
+   */
+  private async removeOtherProviderDocument(
+    userId: string,
+    doc: LeanDocument,
+  ): Promise<void> {
+    await this.vectorStore.deleteFromProvider(
+      chunksProviderOf(doc),
+      userId,
+      doc._id.toString(),
+    );
+    await this.documentModel
+      .deleteOne({ _id: doc._id, userId: new Types.ObjectId(userId) })
+      .exec();
   }
 
   private async ensureVectorStore(): Promise<void> {
@@ -262,13 +297,18 @@ export class DocumentsService implements OnModuleInit {
     return name.length > max ? `${name.slice(0, max - 4)}.pdf` : name;
   }
 
+  /** Documents indexed by the other vector store show as "upload again". */
   toResponse(doc: LeanDocument): DocumentResponse {
+    const stale = isFromOtherProvider(doc, this.vectorStore.provider);
+
     return {
       id: doc._id.toString(),
       fileName: doc.fileName,
       sizeBytes: doc.sizeBytes,
-      status: doc.status,
-      failureReason: doc.failureReason ?? null,
+      status: stale ? DocumentStatus.FAILED : doc.status,
+      failureReason: stale
+        ? DOCUMENT_FAILURE.OTHER_PROVIDER
+        : (doc.failureReason ?? null),
       pageCount: doc.pageCount ?? null,
       chunkCount: doc.chunkCount ?? null,
       createdAt: new Date(doc.createdAt).toISOString(),

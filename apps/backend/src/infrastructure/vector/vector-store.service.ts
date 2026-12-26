@@ -1,212 +1,94 @@
-import { randomUUID } from 'node:crypto';
-
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
-import { QdrantClient } from '@qdrant/js-client-rest';
 import { env } from '@astraquant/shared-config';
 
-import { EMBEDDING_DIMENSIONS } from '../ai/gemini.client';
-
-import { VectorStoreUnavailableError } from './vector-store.errors';
-
-export const DOCUMENT_CHUNKS_COLLECTION = 'document_chunks';
-
-/** Stored with every vector. userId is the owner from the JWT. */
-export interface DocumentChunkPayload {
-  userId: string;
-  documentId: string;
-  fileName: string;
-  page: number;
-  chunkIndex: number;
-  text: string;
-}
-
-export interface DocumentChunkInput {
-  vector: number[];
-  payload: DocumentChunkPayload;
-}
-
-export interface DocumentChunkMatch extends DocumentChunkPayload {
-  score: number;
-}
-
-export interface DocumentSearchOptions {
-  /** Only chunks of this document (still scoped to userId). */
-  documentId?: string;
-  limit: number;
-}
+import { AtlasVectorStore } from './atlas-vector-store';
+import { QdrantVectorStore } from './qdrant-vector-store';
+import type {
+  DocumentChunkInput,
+  DocumentChunkMatch,
+  DocumentSearchOptions,
+  VectorProvider,
+  VectorStoreProvider,
+} from './vector-store.types';
 
 /**
- * Qdrant access for document chunks. Every search and delete filters by the
- * owner's userId; callers cannot skip it. Any Qdrant failure becomes a
- * VectorStoreUnavailableError so only document features degrade.
+ * The vector store the documents feature uses: Atlas Vector Search or Qdrant,
+ * picked by VECTOR_PROVIDER (default atlas). Only the selected provider is
+ * set up at startup, so a missing Qdrant never blocks the app.
  */
 @Injectable()
 export class VectorStoreService implements OnModuleInit {
   private readonly logger = new Logger(VectorStoreService.name);
-  private readonly url = env.QDRANT_URL?.trim() || undefined;
-  private client: QdrantClient | null = null;
-  private ready: Promise<void> | null = null;
+  readonly provider: VectorProvider;
+  private readonly providers: Record<VectorProvider, VectorStoreProvider>;
+
+  constructor(atlas: AtlasVectorStore, qdrant: QdrantVectorStore) {
+    this.providers = { atlas, qdrant };
+    this.provider = env.VECTOR_PROVIDER ?? 'atlas';
+  }
+
+  private get active(): VectorStoreProvider {
+    return this.providers[this.provider];
+  }
+
+  async onModuleInit(): Promise<void> {
+    this.logger.log(`Document vector store: ${this.provider}`);
+    // Not awaited: index setup must never delay or fail startup.
+    void this.active.init();
+  }
 
   isConfigured(): boolean {
-    return this.url !== undefined;
+    return this.active.isConfigured();
   }
 
-  /** Best effort at startup; a down Qdrant is retried on first use. */
-  async onModuleInit(): Promise<void> {
-    if (!this.isConfigured()) {
-      this.logger.warn('QDRANT_URL is not set: document features are off');
-      return;
-    }
-
-    try {
-      await this.ensureCollection();
-    } catch {
-      this.logger.warn('Qdrant unreachable at startup; will retry on use');
-    }
+  assertAvailable(): Promise<void> {
+    return this.active.assertAvailable();
   }
 
-  /** Throws VectorStoreUnavailableError if Qdrant can't be reached. */
-  async assertAvailable(): Promise<void> {
-    await this.ensureCollection();
+  upsertChunks(chunks: DocumentChunkInput[]): Promise<void> {
+    return this.active.upsertChunks(chunks);
   }
 
-  async upsertChunks(chunks: DocumentChunkInput[]): Promise<void> {
-    if (chunks.length === 0) return;
-
-    await this.run('upsert', async (client) => {
-      await client.upsert(DOCUMENT_CHUNKS_COLLECTION, {
-        wait: true,
-        points: chunks.map((chunk) => ({
-          id: randomUUID(),
-          vector: chunk.vector,
-          payload: { ...chunk.payload },
-        })),
-      });
-    });
-  }
-
-  async search(
+  search(
     userId: string,
     vector: number[],
     options: DocumentSearchOptions,
   ): Promise<DocumentChunkMatch[]> {
-    return this.run('search', async (client) => {
-      const result = await client.query(DOCUMENT_CHUNKS_COLLECTION, {
-        query: vector,
-        filter: this.ownerFilter(userId, options.documentId),
-        limit: options.limit,
-        with_payload: true,
-      });
-
-      return result.points.flatMap((point) => {
-        const payload = point.payload as Partial<DocumentChunkPayload> | null;
-
-        // Defence in depth: never return another user's chunk.
-        if (!payload || payload.userId !== userId) return [];
-
-        return [
-          {
-            userId,
-            documentId: String(payload.documentId),
-            fileName: String(payload.fileName),
-            page: Number(payload.page),
-            chunkIndex: Number(payload.chunkIndex),
-            text: String(payload.text ?? ''),
-            score: point.score,
-          },
-        ];
-      });
-    });
+    return this.active.search(userId, vector, options);
   }
 
-  /** Removes every vector of one document owned by userId. */
-  async deleteDocument(userId: string, documentId: string): Promise<void> {
-    await this.run('delete', async (client) => {
-      await client.delete(DOCUMENT_CHUNKS_COLLECTION, {
-        wait: true,
-        filter: this.ownerFilter(userId, documentId),
-      });
-    });
+  countSearchable(
+    userId: string,
+    documentId: string,
+    probe: number[],
+    limit: number,
+  ): Promise<number> {
+    return this.active.countSearchable(userId, documentId, probe, limit);
   }
 
-  private ownerFilter(userId: string, documentId?: string) {
-    const must = [{ key: 'userId', match: { value: userId } }];
-
-    if (documentId) {
-      must.push({ key: 'documentId', match: { value: documentId } });
-    }
-
-    return { must };
+  deleteDocument(userId: string, documentId: string): Promise<void> {
+    return this.active.deleteDocument(userId, documentId);
   }
 
-  private async run<T>(
-    action: string,
-    job: (client: QdrantClient) => Promise<T>,
-  ): Promise<T> {
-    await this.ensureCollection();
+  /**
+   * Best-effort cleanup of a document indexed by the other provider (after a
+   * VECTOR_PROVIDER switch). Skipped when that provider is not configured.
+   */
+  async deleteFromProvider(
+    provider: VectorProvider,
+    userId: string,
+    documentId: string,
+  ): Promise<void> {
+    const store = this.providers[provider];
+
+    if (!store.isConfigured()) return;
 
     try {
-      return await job(this.getClient());
-    } catch (error) {
-      this.logger.warn(`Qdrant ${action} failed: ${this.describe(error)}`);
-      throw new VectorStoreUnavailableError();
-    }
-  }
-
-  /** Creates the collection and payload indexes once; retried after a failure. */
-  private ensureCollection(): Promise<void> {
-    this.ready ??= this.createCollectionIfMissing().catch((error: unknown) => {
-      this.ready = null;
-      if (error instanceof VectorStoreUnavailableError) throw error;
-      this.logger.warn(`Qdrant setup failed: ${this.describe(error)}`);
-      throw new VectorStoreUnavailableError();
-    });
-
-    return this.ready;
-  }
-
-  private async createCollectionIfMissing(): Promise<void> {
-    const client = this.getClient();
-    const { exists } = await client.collectionExists(
-      DOCUMENT_CHUNKS_COLLECTION,
-    );
-
-    if (!exists) {
-      await client.createCollection(DOCUMENT_CHUNKS_COLLECTION, {
-        vectors: { size: EMBEDDING_DIMENSIONS, distance: 'Cosine' },
-      });
-      this.logger.log(
-        `Created Qdrant collection ${DOCUMENT_CHUNKS_COLLECTION}`,
+      await store.deleteDocument(userId, documentId);
+    } catch {
+      this.logger.warn(
+        `Could not remove ${provider} chunks of document ${documentId}`,
       );
     }
-
-    // Idempotent: creating an existing index is a no-op.
-    for (const field of ['userId', 'documentId']) {
-      await client.createPayloadIndex(DOCUMENT_CHUNKS_COLLECTION, {
-        field_name: field,
-        field_schema: 'keyword',
-        wait: true,
-      });
-    }
-  }
-
-  private getClient(): QdrantClient {
-    if (!this.url) {
-      throw new VectorStoreUnavailableError('QDRANT_URL is not set');
-    }
-
-    this.client ??= new QdrantClient({
-      url: this.url,
-      apiKey: env.QDRANT_API_KEY?.trim() || undefined,
-      checkCompatibility: false,
-      // Fail fast (→ 503 on document routes) instead of the 300 s default.
-      timeout: 10_000,
-    });
-
-    return this.client;
-  }
-
-  private describe(error: unknown): string {
-    return error instanceof Error ? error.message : String(error);
   }
 }

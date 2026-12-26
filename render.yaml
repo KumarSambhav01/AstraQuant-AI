@@ -6,6 +6,7 @@ services:
     name: astraquant-backend
     runtime: node
     plan: free
+    region: singapore
     rootDir: .
     # devDependencies (Nest CLI, TypeScript) are needed to build, so --prod=false.
     # Turbo builds the shared packages first (`dependsOn: ["^build"]`).
@@ -25,6 +26,10 @@ services:
         sync: false
       - key: REDIS_URL
         sync: false
+      # Document vectors in MongoDB Atlas Vector Search (no Qdrant needed).
+      # Set to qdrant and fill QDRANT_URL / QDRANT_API_KEY to use Qdrant instead.
+      - key: VECTOR_PROVIDER
+        value: atlas
       - key: QDRANT_URL
         sync: false
       - key: QDRANT_API_KEY

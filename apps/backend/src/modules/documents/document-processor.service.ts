@@ -30,7 +30,8 @@ export interface DocumentJob {
 
 /**
  * Background indexing: extract text per page, chunk with overlap, embed with
- * Gemini, store in Qdrant. Runs in memory with a small concurrency limit; a
+ * Gemini, store in the vector store (Atlas or Qdrant) and wait until search
+ * finds the chunks. Runs in memory with a small concurrency limit; a
  * restart marks unfinished documents as failed (see DocumentsService).
  */
 @Injectable()
@@ -101,7 +102,9 @@ export class DocumentProcessorService {
         throw new DocumentProcessingError(DOCUMENT_FAILURE.TOO_MANY_CHUNKS);
       }
 
-      await this.indexChunks(job, chunks);
+      const probe = await this.indexChunks(job, chunks);
+
+      await this.waitUntilSearchable(job, chunks.length, probe);
 
       const updated = await this.documentModel
         .findOneAndUpdate(filter, {
@@ -144,15 +147,47 @@ export class DocumentProcessorService {
     }
   }
 
+  /**
+   * Polls until a search scoped to this document finds every chunk (Atlas
+   * indexes inserts with a short delay), then the document may be "ready".
+   */
+  private async waitUntilSearchable(
+    job: DocumentJob,
+    expected: number,
+    probe: number[],
+  ): Promise<void> {
+    for (let check = 1; ; check++) {
+      const found = await this.vectorStore.countSearchable(
+        job.userId,
+        job.documentId,
+        probe,
+        expected,
+      );
+
+      if (found >= expected) return;
+
+      if (check >= DOCUMENT_LIMITS.SEARCHABLE_MAX_CHECKS) {
+        throw new DocumentProcessingError(DOCUMENT_FAILURE.INDEX_TIMEOUT);
+      }
+
+      await this.sleep(DOCUMENT_LIMITS.SEARCHABLE_POLL_MS);
+    }
+  }
+
+  /** Embeds and stores every chunk; returns the first vector as a probe. */
   private async indexChunks(
     job: DocumentJob,
     chunks: TextChunk[],
-  ): Promise<void> {
+  ): Promise<number[]> {
+    let probe: number[] = [];
+
     for (let i = 0; i < chunks.length; i += DOCUMENT_LIMITS.EMBED_BATCH_SIZE) {
       const batch = chunks.slice(i, i + DOCUMENT_LIMITS.EMBED_BATCH_SIZE);
       const vectors = await this.embedWithBackoff(
         batch.map((chunk) => embeddingDocumentText(job.fileName, chunk.text)),
       );
+
+      if (i === 0) probe = vectors[0];
 
       await this.vectorStore.upsertChunks(
         batch.map((chunk, j) => ({
@@ -168,6 +203,8 @@ export class DocumentProcessorService {
         })),
       );
     }
+
+    return probe;
   }
 
   /** 429: exponential backoff. 503/timeout: one retry. Others: fail. */

@@ -23,12 +23,16 @@ export const envSchema = z.object({
   // Used when GEMINI_MODEL is busy (503) or times out.
   GEMINI_FALLBACK_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-3.1-flash-lite")),
 
-  // Document embeddings (768 dimensions, see the Qdrant collection).
+  // Document embeddings (768 dimensions, see the vector index).
   GEMINI_EMBEDDING_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-embedding-2")),
 
   RESEND_API_KEY: z.string().optional(),
 
-  QDRANT_URL: z.string().url().optional(),
+  // Where document chunks and embeddings live: MongoDB Atlas Vector Search
+  // (no extra service) or Qdrant (needs QDRANT_URL).
+  VECTOR_PROVIDER: blankAsUnset(z.enum(["atlas", "qdrant"]).default("atlas")),
+
+  QDRANT_URL: blankAsUnset(z.string().url().optional()),
 
   QDRANT_API_KEY: z.string().optional(),
 
@@ -46,6 +50,10 @@ export const envSchema = z.object({
   // "https://astraquant.vercel.app,http://localhost:3000". Required in production.
   CORS_ORIGINS: blankAsUnset(z.string().trim().optional()),
 }).superRefine((value, ctx) => {
+  if (value.VECTOR_PROVIDER === "qdrant" && !value.QDRANT_URL) {
+    ctx.addIssue({ code: "custom", path: ["QDRANT_URL"], message: "is required when VECTOR_PROVIDER=qdrant" });
+  }
+
   if (value.NODE_ENV !== "production") return;
 
   for (const key of ["MONGODB_URI", "CORS_ORIGINS"] as const) {

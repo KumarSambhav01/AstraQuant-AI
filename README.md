@@ -13,7 +13,7 @@ and ask an AI copilot about your holdings and your own PDF reports.
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.9-3178C6?style=for-the-badge&logo=typescript)
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-47A248?style=for-the-badge&logo=mongodb)
 ![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=for-the-badge&logo=redis)
-![Qdrant](https://img.shields.io/badge/Qdrant-Vectors-FF6B6B?style=for-the-badge)
+![Atlas Vector Search](https://img.shields.io/badge/Atlas-Vector%20Search-00ED64?style=for-the-badge)
 ![Gemini](https://img.shields.io/badge/Gemini-AI-4285F4?style=for-the-badge&logo=google)
 
 </div>
@@ -46,7 +46,7 @@ and ask an AI copilot about your holdings and your own PDF reports.
 - **Multi-currency**: show every amount in your chosen currency using daily exchange rates.
 - **News**: personalised feed from your holdings and watchlist, plus general, forex, crypto and merger news.
 - **AI Copilot (Gemini)**: chat that can read your portfolio, watchlist, quotes, news, risk and company reports through read-only tools, and shows which data it used.
-- **Documents (RAG)**: upload PDFs, which are chunked, embedded and stored in Qdrant; ask the Copilot about them and get answers with page citations.
+- **Documents (RAG)**: upload PDFs, which are chunked, embedded and stored in MongoDB Atlas Vector Search (or Qdrant, with `VECTOR_PROVIDER=qdrant`); ask the Copilot about them and get answers with page citations.
 - **Price alerts and notifications**: above/below targets checked every 5 minutes, with an in-app notification bell.
 - **Voice assistant** (browser Web Speech API, no extra service): a named assistant with a glowing orb that opens pages, explains the page you are on, searches stocks and answers questions with live data. Language **Auto** (default) answers in the language of the question (English or Hindi, also mixed; "answer in English" switches one answer), or fixed English or Hindi. Voice forms ("I bought 10 Apple at 180", "Tesla 250 के ऊपर जाए तो अलर्ट लगाओ") fill the form and read it back; you always tap Save. Optional hands-free mode ("Answer when I say its name", off by default) listens only for the name, shows a "Listening for …" sign and pauses while speaking, when the tab is hidden and after 10 idle minutes. Voice help reads pages and buttons aloud with larger text.
 
@@ -58,7 +58,7 @@ and ask an AI copilot about your holdings and your own PDF reports.
 |---|---|
 | Frontend | Next.js 16 (App Router), React 19, Tailwind CSS 4, shadcn/ui (Base UI), TanStack Query, Zustand, react-hook-form + Zod, Recharts |
 | Backend | NestJS 11, Mongoose, ioredis, class-validator, Swagger, `@nestjs/schedule` |
-| Data | MongoDB Atlas, Redis (Upstash in production), Qdrant |
+| Data | MongoDB Atlas (+ Atlas Vector Search), Redis (Upstash in production), optional Qdrant |
 | AI | Google Gemini (`@google/genai`) for chat, briefs and embeddings |
 | Providers | Finnhub, Yahoo Finance, ExchangeRate-API (open.er-api.com) |
 | Monorepo | pnpm workspaces, Turborepo, TypeScript 5.9 |
@@ -78,17 +78,19 @@ packages/
 
 ## Local setup
 
-**Requirements**: Node.js 22+, pnpm 11+, Docker (for local Redis and Qdrant), a MongoDB Atlas
-cluster (transactions need a replica set), a Finnhub API key and optionally a Gemini API key.
+**Requirements**: Node.js 22+, pnpm 11+, Docker (for local Redis), a MongoDB Atlas
+cluster (transactions need a replica set; document vectors use its Vector Search, free M0 works),
+a Finnhub API key and optionally a Gemini API key.
 
 ```bash
 git clone https://github.com/KumarSambhav01/AstraQuant-AI.git
 cd AstraQuant-AI
 pnpm install
 
-# Local Redis and Qdrant
+# Local Redis
 docker run -d --name astraquant-redis -p 6379:6379 redis:7
-docker run -d --name astraquant-qdrant -p 127.0.0.1:6333:6333 qdrant/qdrant
+# Only with VECTOR_PROVIDER=qdrant (default atlas needs nothing extra):
+# docker run -d --name astraquant-qdrant -p 127.0.0.1:6333:6333 qdrant/qdrant
 
 # Environment
 cp .env.example .env                          # backend values (repo root)
@@ -119,7 +121,7 @@ pnpm run build:frontend
 
 ## Deployment
 
-Frontend on Vercel, backend on Render (`render.yaml`), MongoDB Atlas, Upstash Redis and Qdrant Cloud.
+Frontend on Vercel, backend on Render (`render.yaml`), MongoDB Atlas (data and document vectors) and Upstash Redis. No Qdrant account needed.
 Step-by-step guide and the full variable list: **[DEPLOY.md](DEPLOY.md)**.
 
 ---

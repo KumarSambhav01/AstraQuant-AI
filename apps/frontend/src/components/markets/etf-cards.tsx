@@ -22,7 +22,7 @@ export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
           href={ROUTES.stock(etf.symbol)}
           className="rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         >
-          <Card className="h-full transition-colors hover:bg-accent/40">
+          <Card className="interactive-card h-full hover:bg-accent/40">
             <CardContent className="space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{etf.symbol}</span>

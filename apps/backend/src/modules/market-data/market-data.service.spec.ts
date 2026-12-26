@@ -304,4 +304,94 @@ describe('MarketDataService', () => {
       ).resolves.toMatchObject({ stale: true });
     });
   });
+
+  describe('Indian quote cache', () => {
+    // Wednesday 2026-12-23, 11:00 IST (open) and 18:00 IST (closed).
+    const OPEN = new Date('2026-12-23T05:30:00Z');
+    const CLOSED = new Date('2026-12-23T12:30:00Z');
+
+    it('keeps a quote 15 minutes while NSE is open', async () => {
+      const { service, indianProvider } = setup();
+
+      jest.useFakeTimers({ now: OPEN });
+      await service.getQuote('TCS.NS');
+      jest.setSystemTime(OPEN.getTime() + 14 * 60_000);
+      await service.getQuote('TCS.NS');
+      expect(indianProvider.getQuote).toHaveBeenCalledTimes(1);
+
+      jest.setSystemTime(OPEN.getTime() + 16 * 60_000);
+      await service.getQuote('TCS.NS');
+      expect(indianProvider.getQuote).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps a quote until the next open while NSE is closed', async () => {
+      const { service, indianProvider } = setup();
+
+      jest.useFakeTimers({ now: CLOSED });
+      await service.getQuote('TCS.NS');
+      // Thursday 09:00 IST: still before the open.
+      jest.setSystemTime(new Date('2026-12-24T03:30:00Z'));
+      await service.getQuote('TCS.NS');
+      expect(indianProvider.getQuote).toHaveBeenCalledTimes(1);
+
+      // Thursday 09:20 IST: open again, so refreshed.
+      jest.setSystemTime(new Date('2026-12-24T03:50:00Z'));
+      await service.getQuote('TCS.NS');
+      expect(indianProvider.getQuote).toHaveBeenCalledTimes(2);
+    });
+
+    it('serves the last saved price with its time when Yahoo fails', async () => {
+      const { service, indianProvider } = setup();
+
+      jest.useFakeTimers({ now: OPEN });
+      await service.getQuote('TCS.NS');
+      jest.setSystemTime(OPEN.getTime() + 60 * 60_000);
+      indianProvider.getQuote.mockRejectedValueOnce(
+        new HttpException('blocked', 502),
+      );
+
+      await expect(service.getQuote('TCS.NS')).resolves.toMatchObject({
+        price: 1228.8,
+        stale: true,
+        fetchedAt: OPEN.toISOString(),
+      });
+    });
+
+    it('says "Indian prices are temporarily unavailable" with nothing saved, and keeps 404s', async () => {
+      const { service, indianProvider } = setup();
+
+      indianProvider.getQuote.mockRejectedValueOnce(
+        new HttpException('rate limited', 429),
+      );
+      await expect(service.getQuote('TCS.NS')).rejects.toMatchObject({
+        status: 503,
+        message: 'Indian prices are temporarily unavailable',
+      });
+
+      indianProvider.getQuote.mockRejectedValueOnce(
+        new NotFoundException('No market data found for NOPE.NS'),
+      );
+      await expect(service.getQuote('NOPE.NS')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('leaves US quotes on Finnhub with their 5-minute cache when Yahoo is down', async () => {
+      const { service, indianProvider } = setup();
+
+      indianProvider.getQuote.mockRejectedValue(new HttpException('down', 502));
+      global.fetch = jest.fn().mockResolvedValue(
+        jsonResponse(200, { c: 10, d: 1, dp: 10, h: 11, l: 9, o: 9, pc: 9, t: 1 }),
+      );
+
+      await expect(service.getQuote('AAPL')).resolves.toMatchObject({
+        price: 10,
+        currency: 'USD',
+      });
+      await expect(service.getQuoteWithFallback('AAPL')).resolves.toMatchObject({
+        stale: false,
+      });
+      expect(indianProvider.getQuote).not.toHaveBeenCalled();
+    });
+  });
 });

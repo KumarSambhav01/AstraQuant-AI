@@ -8,6 +8,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
 
 import { env } from '@astraquant/shared-config';
@@ -24,6 +25,7 @@ import type {
   FinnhubRecommendation,
   FinnhubSymbolSearchItem,
 } from './finnhub.types';
+import { indianQuoteTtlSeconds } from './indian-market-hours';
 import { isIndianSymbol, normalizeSymbol } from './market-symbols';
 import {
   INDIAN_MARKET_PROVIDER,
@@ -44,6 +46,13 @@ export const FINNHUB_LIMITS = {
   /** A Finnhub call that takes longer is aborted (504), so a hung provider can't hold a slot. */
   REQUEST_TIMEOUT_MS: 8_000,
 } as const;
+
+/** 503 message when Yahoo fails and no Indian quote was ever saved. */
+export const INDIAN_PRICES_UNAVAILABLE =
+  'Indian prices are temporarily unavailable';
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
 
 /** Stored by cached(): the data plus when it was fetched. */
 interface CacheEnvelope<T> {
@@ -128,13 +137,18 @@ export class MarketDataService {
    */
   async cached<T>(
     key: string,
-    ttlSeconds: number,
+    /** Seconds, or seconds as a function of when the copy was fetched. */
+    ttlSeconds: number | ((fetchedAt: Date) => number),
     load: () => Promise<T>,
   ): Promise<CachedResult<T>> {
     const hit = await this.cacheService.get<unknown>(key);
     const envelope = isEnvelope<T>(hit) ? hit : null;
+    const freshFor = (fetchedAt: number): number =>
+      (typeof ttlSeconds === 'function'
+        ? ttlSeconds(new Date(fetchedAt))
+        : ttlSeconds) * 1000;
 
-    if (envelope && Date.now() - envelope.fetchedAt < ttlSeconds * 1000) {
+    if (envelope && Date.now() - envelope.fetchedAt < freshFor(envelope.fetchedAt)) {
       return {
         data: envelope.data,
         stale: false,
@@ -178,6 +192,10 @@ export class MarketDataService {
   ): Promise<CachedResult<MarketQuote>> {
     const normalized = normalizeSymbol(symbol) ?? symbol.trim().toUpperCase();
 
+    if (isIndianSymbol(normalized)) {
+      return this.getIndianQuote(normalized);
+    }
+
     const result = await this.cached(
       `market:quote:last:${normalized}`,
       CACHE_TTL.MARKET_QUOTE,
@@ -198,14 +216,49 @@ export class MarketDataService {
   }
 
   /**
-   * Live quote in the listing's currency, cached 5 minutes. NSE/BSE symbols
-   * and Indian indices go to the Indian provider, everything else to Finnhub.
+   * NSE/BSE quote, fresh for 15 minutes while NSE is open and until the next
+   * open while it is closed. When the provider fails (cloud IPs can be
+   * blocked, 429 back-off, outage) the last saved quote is returned with
+   * `stale: true` and its time; with nothing saved, 503 "Indian prices are
+   * temporarily unavailable". Unknown symbols stay 404.
+   */
+  private async getIndianQuote(
+    symbol: string,
+  ): Promise<CachedResult<MarketQuote>> {
+    try {
+      return await this.cached(
+        `market:quote:in:${symbol}`,
+        indianQuoteTtlSeconds,
+        () => this.indianProvider.getQuote(symbol),
+      );
+    } catch (error) {
+      if (isProviderFailure(error)) {
+        this.logger.warn(`No Indian quote for ${symbol}: ${errorMessage(error)}`);
+
+        throw new ServiceUnavailableException(INDIAN_PRICES_UNAVAILABLE);
+      }
+
+      throw error;
+    }
+  }
+
+  /**
+   * Live quote in the listing's currency. US symbols: Finnhub, cached 5
+   * minutes. NSE/BSE symbols and Indian indices: the Indian provider via
+   * getIndianQuote (a saved quote comes back with `stale` and `fetchedAt`).
    */
   async getQuote(symbol: string): Promise<MarketQuote> {
     const normalizedSymbol = normalizeSymbol(symbol);
 
     if (!normalizedSymbol) {
       throw new NotFoundException('Invalid stock symbol');
+    }
+
+    if (isIndianSymbol(normalizedSymbol)) {
+      const { data, stale, fetchedAt } =
+        await this.getIndianQuote(normalizedSymbol);
+
+      return stale ? { ...data, stale: true, fetchedAt } : data;
     }
 
     const cacheKey = `market:quote:${normalizedSymbol}`;
@@ -215,14 +268,6 @@ export class MarketDataService {
 
     if (cachedQuote) {
       return withCurrency(cachedQuote);
-    }
-
-    if (isIndianSymbol(normalizedSymbol)) {
-      const quote = await this.indianProvider.getQuote(normalizedSymbol);
-
-      await this.cacheService.set(cacheKey, quote, CACHE_TTL.MARKET_QUOTE);
-
-      return quote;
     }
 
     // Redis miss — fetch fresh data from Finnhub.

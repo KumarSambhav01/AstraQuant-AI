@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 
+import { PriceFlash } from "@/components/common/price-flash";
 import { QueryError } from "@/components/common/query-error";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { StaleNotice } from "@/components/markets/stale-notice";
@@ -21,6 +22,7 @@ import { getErrorStatus, useStockQuote } from "@/hooks/use-stocks";
 import { useMoney } from "@/hooks/use-money";
 import { getApiErrorMessages } from "@/lib/api";
 import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
+import { formatDateTime } from "@/lib/format";
 import { symbolSchema } from "@/lib/validations/watchlist";
 
 /** recharts loads only for NSE/BSE stocks, which use our own chart instead of TradingView. */
@@ -131,7 +133,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
         <Card>
           <CardContent className="py-2">
             <p className="text-4xl font-semibold tracking-tight tabular-nums">
-              {money.format(data.price, currency, { precise: true })}
+              <PriceFlash value={data.price}>{money.format(data.price, currency, { precise: true })}</PriceFlash>
             </p>
             {money.displayCurrency !== currency && (
               <p className="mt-1 text-sm text-muted-foreground tabular-nums">
@@ -147,7 +149,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
             {data.stale && (
               <div className="mt-3">
                 <StaleNotice>
-                  Showing the last saved price: the market data provider is unavailable.
+                  Showing the last saved price
+                  {data.fetchedAt ? `, from ${formatDateTime(data.fetchedAt)}` : ""}: the market data provider is
+                  unavailable.
                 </StaleNotice>
               </div>
             )}

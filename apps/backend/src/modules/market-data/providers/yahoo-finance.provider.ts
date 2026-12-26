@@ -27,7 +27,9 @@ import type {
 
 export const YAHOO_LIMITS = {
   MAX_CONCURRENT: 4,
+  /** First pause after a 429; each further 429 doubles it, up to the max. A success resets it. */
   RATE_LIMIT_COOLDOWN_MS: 15_000,
+  RATE_LIMIT_MAX_COOLDOWN_MS: 15 * 60_000,
   REQUEST_TIMEOUT_MS: 8_000,
   SEARCH_MAX_RESULTS: 10,
 } as const;
@@ -95,6 +97,8 @@ export class YahooFinanceProvider implements ExchangeMarketDataProvider {
   private readonly logger = new Logger(YahooFinanceProvider.name);
   private readonly limiter = new ConcurrencyLimiter(YAHOO_LIMITS.MAX_CONCURRENT);
   private rateLimitedUntil = 0;
+  /** 429s in a row, for the exponential back-off. */
+  private consecutiveRateLimits = 0;
 
   async getQuote(symbol: string): Promise<MarketQuote> {
     const result = await this.chart(symbol, '1d', '1d');
@@ -249,11 +253,21 @@ export class YahooFinanceProvider implements ExchangeMarketDataProvider {
     }
 
     if (response.status === 429) {
-      this.rateLimitedUntil = Date.now() + YAHOO_LIMITS.RATE_LIMIT_COOLDOWN_MS;
-      this.logger.warn(`Yahoo rate limit hit on ${url.pathname}`);
+      const pause = Math.min(
+        YAHOO_LIMITS.RATE_LIMIT_COOLDOWN_MS * 2 ** this.consecutiveRateLimits,
+        YAHOO_LIMITS.RATE_LIMIT_MAX_COOLDOWN_MS,
+      );
+
+      this.consecutiveRateLimits += 1;
+      this.rateLimitedUntil = Date.now() + pause;
+      this.logger.warn(
+        `Yahoo rate limit hit on ${url.pathname}; pausing ${Math.round(pause / 1000)} s`,
+      );
 
       throw this.rateLimitError();
     }
+
+    if (response.ok) this.consecutiveRateLimits = 0;
 
     if (response.status === 404 && symbol) {
       throw new NotFoundException(`No market data found for ${symbol}`);

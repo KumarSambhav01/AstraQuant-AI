@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 
+import { InfoTip } from "@/components/common/info-tip";
 import { PnlValue } from "@/components/portfolio/pnl-value";
+import { GLOSSARY } from "@/lib/glossary";
 import {
   Table,
   TableBody,
@@ -35,11 +37,23 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
         <TableRow>
           <TableHead className="pl-4">Symbol</TableHead>
           <TableHead className="text-right">Quantity</TableHead>
-          <TableHead className="text-right">Avg cost</TableHead>
+          <TableHead className="text-right">
+            <span className="inline-flex items-center gap-1">
+              Avg cost <InfoTip label="Average cost">{GLOSSARY.averageCost}</InfoTip>
+            </span>
+          </TableHead>
           <TableHead className="text-right">Price</TableHead>
           <TableHead className="text-right">Value</TableHead>
-          <TableHead className="text-right">Unrealised P/L</TableHead>
-          <TableHead className="pr-4 text-right">Allocation</TableHead>
+          <TableHead className="text-right">
+            <span className="inline-flex items-center gap-1">
+              Unrealised P/L <InfoTip label="Unrealised P/L">{GLOSSARY.unrealisedPnl}</InfoTip>
+            </span>
+          </TableHead>
+          <TableHead className="pr-4 text-right">
+            <span className="inline-flex items-center gap-1">
+              Allocation <InfoTip label="Allocation">{GLOSSARY.allocation}</InfoTip>
+            </span>
+          </TableHead>
         </TableRow>
       </TableHeader>
 
@@ -60,7 +74,7 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                   />
                   <Link
                     href={ROUTES.stock(holding.symbol)}
-                    className="font-medium underline-offset-4 hover:underline"
+                    className="font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
                   >
                     {holding.symbol}
                   </Link>

@@ -1,12 +1,16 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
+  IsBoolean,
+  IsIn,
   IsOptional,
   IsString,
   Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
+
+import { TOUR_STATUSES, type TourStatus } from '../../users/user.schema';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -36,6 +40,21 @@ export class UpdateProfileDto {
     message: 'displayCurrency must be a 3-letter currency code',
   })
   displayCurrency?: string;
+
+  @ApiPropertyOptional({
+    enum: TOUR_STATUSES,
+    description: 'Guided tour progress; pending shows the first-login offer again',
+  })
+  @IsOptional()
+  @IsIn(TOUR_STATUSES, {
+    message: `tourStatus must be one of ${TOUR_STATUSES.join(', ')}`,
+  })
+  tourStatus?: TourStatus;
+
+  @ApiPropertyOptional({ description: 'Hide the dashboard "Get started" checklist' })
+  @IsOptional()
+  @IsBoolean()
+  checklistHidden?: boolean;
 }
 
 /** newPassword follows the RegisterDto.password rules. */
@@ -58,6 +77,8 @@ export class UserProfileResponse {
   @ApiProperty() name!: string;
   @ApiProperty() email!: string;
   @ApiProperty({ example: 'USD' }) displayCurrency!: string;
+  @ApiProperty({ enum: TOUR_STATUSES, example: 'pending' }) tourStatus!: TourStatus;
+  @ApiProperty({ example: false }) checklistHidden!: boolean;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() createdAt!: Date;

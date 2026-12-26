@@ -3,12 +3,15 @@
 import Link from "next/link";
 import { AlertCircle, RotateCw, Trash2 } from "lucide-react";
 
+import { PriceFlash } from "@/components/common/price-flash";
 import { PriceChange } from "@/components/market/price-change";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { getErrorStatus, useStockQuote } from "@/hooks/use-stocks";
 import { useMoney } from "@/hooks/use-money";
+import { isIndianSymbol } from "@/lib/currency";
+import { formatDateTime } from "@/lib/format";
 
 interface WatchlistRowProps {
   symbol: string;
@@ -25,7 +28,7 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
     <li className="flex items-center gap-3 px-4 py-3">
       <Link
         href={ROUTES.stock(symbol)}
-        className="min-w-0 flex-1 truncate font-medium hover:underline underline-offset-4"
+        className="min-w-0 flex-1 truncate font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
       >
         {symbol}
       </Link>
@@ -39,7 +42,11 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
         ) : quote.isError ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <AlertCircle className="size-3.5 text-destructive" aria-hidden />
-            {getErrorStatus(quote.error) === 404 ? "No market data" : "Quote unavailable"}
+            {getErrorStatus(quote.error) === 404
+              ? "No market data"
+              : isIndianSymbol(symbol)
+                ? "Indian prices are temporarily unavailable"
+                : "Quote unavailable"}
             <Button
               variant="ghost"
               size="icon-xs"
@@ -52,8 +59,14 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
           </span>
         ) : (
           <>
-            <span className="font-semibold tabular-nums">
-              {money.format(quote.data.price, quote.data.currency ?? "USD", { precise: true })}
+            <span
+              className="font-semibold tabular-nums"
+              title={quote.data.stale && quote.data.fetchedAt ? `Last saved price, ${formatDateTime(quote.data.fetchedAt)}` : undefined}
+            >
+              <PriceFlash value={quote.data.price}>
+                {money.format(quote.data.price, quote.data.currency ?? "USD", { precise: true })}
+              </PriceFlash>
+              {quote.data.stale && <span className="ml-1 text-[10px] font-normal text-muted-foreground">saved</span>}
             </span>
             <PriceChange
               change={quote.data.change}

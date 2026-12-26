@@ -14,7 +14,7 @@ const STATUS: Record<DocumentStatus, { label: string; className: string }> = {
   },
   ready: {
     label: "Ready",
-    className: "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
+    className: "border-primary/30 bg-primary/10 text-primary",
   },
   failed: {
     label: "Failed",

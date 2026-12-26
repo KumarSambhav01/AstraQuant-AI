@@ -23,8 +23,8 @@ export function PriceChange({ change, changePercent, currency = "USD", className
     <span
       className={cn(
         "inline-flex items-center gap-1 font-medium tabular-nums",
-        change > 0 && "text-emerald-600 dark:text-emerald-400",
-        change < 0 && "text-red-600 dark:text-red-400",
+        change > 0 && "text-gain",
+        change < 0 && "text-loss",
         change === 0 && "text-muted-foreground",
         className,
       )}

@@ -52,7 +52,7 @@ export function WatchlistPreview() {
         ) : watchlist.data.length === 0 ? (
           <p className="px-4 py-6 text-center text-sm text-muted-foreground">
             No symbols yet.{" "}
-            <Link href={ROUTES.watchlist} className="font-medium text-foreground underline underline-offset-4">
+            <Link href={ROUTES.watchlist} className="font-medium text-primary underline underline-offset-4">
               Add your first one
             </Link>
           </p>

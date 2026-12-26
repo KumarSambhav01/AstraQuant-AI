@@ -9,7 +9,9 @@ import { OTHER_COLOR } from "@/components/portfolio/allocation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePortfolioRisk } from "@/hooks/use-portfolio";
+import { InfoTip } from "@/components/common/info-tip";
 import { useMoney } from "@/hooks/use-money";
+import { GLOSSARY } from "@/lib/glossary";
 import { formatPercent, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ConcentrationLevel, PortfolioRisk } from "@/types/risk";
@@ -18,9 +20,9 @@ const UNCLASSIFIED = "Unclassified";
 const BAR_COLOR = "var(--series-1, #257de0)";
 
 const LEVEL_STYLES: Record<ConcentrationLevel, string> = {
-  low: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-400",
-  medium: "bg-amber-500/15 text-amber-700 dark:text-amber-400",
-  high: "bg-red-500/15 text-red-700 dark:text-red-400",
+  low: "bg-primary/10 text-primary",
+  medium: "bg-highlight/20 text-highlight-text",
+  high: "bg-destructive/10 text-destructive",
 };
 
 const list = (symbols: string[]) => symbols.join(", ");
@@ -30,16 +32,22 @@ function RiskStat({
   value,
   badge,
   explanation,
+  tip,
 }: {
   label: string;
   value: ReactNode;
   badge?: ReactNode;
   explanation: ReactNode;
+  /** [term, plain-words explanation] for the "?" tip. */
+  tip?: [string, string];
 }) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardDescription>{label}</CardDescription>
+        <CardDescription className="flex items-center gap-1">
+          {label}
+          {tip && <InfoTip label={tip[0]}>{tip[1]}</InfoTip>}
+        </CardDescription>
         <CardTitle className="flex flex-wrap items-center gap-2 text-2xl font-semibold tabular-nums">
           {value}
           {badge}
@@ -189,6 +197,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         />
         <RiskStat
           label="Concentration (HHI)"
+          tip={["HHI", GLOSSARY.hhi]}
           value={concentration ? concentration.hhi.toLocaleString("en-US") : "—"}
           badge={
             concentration && (
@@ -205,6 +214,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         />
         <RiskStat
           label="Portfolio beta (estimate)"
+          tip={["Beta", GLOSSARY.beta]}
           value={beta ? beta.value : "—"}
           explanation={
             betaNumber !== null
@@ -216,7 +226,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           label="If the market falls 10% (estimate)"
           value={
             marketDrop ? (
-              <span className={Number(marketDrop.estimatedChangeValue) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}>
+              <span className={Number(marketDrop.estimatedChangeValue) < 0 ? "text-loss" : "text-gain"}>
                 {money.format(marketDrop.estimatedChangeValue, "USD", { signed: true })}
               </span>
             ) : (

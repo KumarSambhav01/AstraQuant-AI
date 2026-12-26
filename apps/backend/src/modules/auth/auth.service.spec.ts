@@ -35,7 +35,7 @@ function setup(passwordHash = 'hash:old-password') {
     findByIdWithPassword: jest.fn().mockResolvedValue(user),
     updatePassword: jest.fn().mockResolvedValue(undefined),
     updateProfile: jest.fn(
-      (_id: string, changes: { name?: string; displayCurrency?: string }) =>
+      (_id: string, changes: Record<string, unknown>) =>
         Promise.resolve({ ...user, ...changes }),
     ),
   };
@@ -151,6 +151,30 @@ describe('AuthService account settings', () => {
       /Nothing to update/,
     );
     expect(ctx.userService.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('saves tour progress and the checklist choice, defaulting old profiles to pending', async () => {
+    const ctx = setup();
+
+    const profile = await ctx.service.updateProfile(USER_ID, {
+      tourStatus: 'completed',
+      checklistHidden: true,
+    });
+
+    expect(ctx.userService.updateProfile).toHaveBeenCalledWith(USER_ID, {
+      tourStatus: 'completed',
+      checklistHidden: true,
+    });
+    expect(profile).toMatchObject({ tourStatus: 'completed', checklistHidden: true });
+    expect(ctx.exchangeRates.getRates).not.toHaveBeenCalled();
+
+    const legacy = ctx.service.toProfile({
+      _id: { toString: () => USER_ID },
+      name: 'Ada',
+      email: 'ada@example.com',
+    } as never);
+
+    expect(legacy).toMatchObject({ tourStatus: 'pending', checklistHidden: false, displayCurrency: 'USD' });
   });
 
   it('allows USD without asking the rate provider', async () => {

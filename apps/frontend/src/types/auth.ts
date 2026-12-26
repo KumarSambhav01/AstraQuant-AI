@@ -4,6 +4,8 @@ export interface AuthTokens {
   refreshToken: string;
 }
 
+export type TourStatus = "pending" | "completed" | "skipped";
+
 /** Returned by GET /auth/me. Dates arrive as ISO strings. */
 export interface AuthUser {
   id: string;
@@ -11,6 +13,10 @@ export interface AuthUser {
   email: string;
   /** ISO 4217 code amounts are shown in (default USD). */
   displayCurrency: string;
+  /** Guided tour: "pending" offers it on login; completed/skipped don't. */
+  tourStatus: TourStatus;
+  /** The dashboard "Get started" checklist was hidden. */
+  checklistHidden: boolean;
   isActive: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -34,6 +40,8 @@ export interface RegisterPayload {
 export interface UpdateProfilePayload {
   name?: string;
   displayCurrency?: string;
+  tourStatus?: TourStatus;
+  checklistHidden?: boolean;
 }
 
 /** Body of POST /auth/change-password (backend ChangePasswordDto). */

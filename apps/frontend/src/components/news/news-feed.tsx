@@ -56,11 +56,11 @@ export function NewsFeed({ feed }: { feed: NewsFeedKey }) {
         message={
           <>
             Add symbols to your{" "}
-            <Link href={ROUTES.watchlist} className="font-medium text-foreground underline underline-offset-4">
+            <Link href={ROUTES.watchlist} className="font-medium text-primary underline underline-offset-4">
               watchlist
             </Link>{" "}
             or record a{" "}
-            <Link href={ROUTES.portfolio} className="font-medium text-foreground underline underline-offset-4">
+            <Link href={ROUTES.portfolio} className="font-medium text-primary underline underline-offset-4">
               portfolio
             </Link>{" "}
             transaction to see their news here.

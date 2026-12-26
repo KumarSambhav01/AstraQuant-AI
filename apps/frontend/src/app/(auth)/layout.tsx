@@ -25,15 +25,15 @@ const highlights = [
 
 function BrandPanel() {
   return (
-    <aside className="relative hidden overflow-hidden bg-zinc-950 text-zinc-50 lg:flex lg:flex-col lg:justify-between lg:p-12">
+    <aside className="relative hidden overflow-hidden bg-brand-deep text-white lg:flex lg:flex-col lg:justify-between lg:p-12">
       {/* Decorative background: glow + market-style line, no real data. */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -top-32 -left-24 size-[28rem] rounded-full bg-emerald-500/20 blur-3xl"
+        className="pointer-events-none absolute -top-32 -left-24 size-[28rem] rounded-full bg-highlight/20 blur-3xl"
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-24 -bottom-40 size-[30rem] rounded-full bg-sky-500/15 blur-3xl"
+        className="pointer-events-none absolute -right-24 -bottom-40 size-[30rem] rounded-full bg-[oklch(0.6_0.17_256)]/30 blur-3xl"
       />
       <svg
         aria-hidden
@@ -43,8 +43,8 @@ function BrandPanel() {
       >
         <defs>
           <linearGradient id="auth-line-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="rgb(16 185 129)" stopOpacity="0.35" />
-            <stop offset="100%" stopColor="rgb(16 185 129)" stopOpacity="0" />
+            <stop offset="0%" stopColor="var(--highlight)" stopOpacity="0.3" />
+            <stop offset="100%" stopColor="var(--highlight)" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path
@@ -54,19 +54,19 @@ function BrandPanel() {
         <path
           d="M0 160 L50 150 L90 158 L140 120 L190 130 L240 95 L290 110 L340 70 L390 85 L440 50 L490 62 L540 30 L600 40"
           fill="none"
-          stroke="rgb(52 211 153)"
+          stroke="var(--highlight)"
           strokeWidth="2"
           vectorEffect="non-scaling-stroke"
         />
       </svg>
 
       <div className="relative flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-emerald-500 text-zinc-950">
-          <Sparkles className="size-5" />
+        <div className="flex size-10 items-center justify-center rounded-xl bg-highlight text-highlight-foreground">
+          <Sparkles className="size-5" aria-hidden />
         </div>
         <div>
           <p className="font-semibold tracking-tight">AstraQuant AI</p>
-          <p className="text-xs text-zinc-400">Financial Intelligence Platform</p>
+          <p className="text-xs text-white/75">Financial Intelligence Platform</p>
         </div>
       </div>
 
@@ -78,19 +78,19 @@ function BrandPanel() {
         <ul className="space-y-5">
           {highlights.map(({ icon: Icon, title, text }) => (
             <li key={title} className="flex gap-3">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/5 ring-1 ring-white/10">
-                <Icon className="size-4 text-emerald-400" />
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/15">
+                <Icon className="size-4 text-highlight" aria-hidden />
               </div>
               <div>
                 <p className="text-sm font-medium">{title}</p>
-                <p className="text-sm text-zinc-400">{text}</p>
+                <p className="text-sm text-white/75">{text}</p>
               </div>
             </li>
           ))}
         </ul>
       </div>
 
-      <p className="relative text-xs text-zinc-500">
+      <p className="relative text-xs text-white/70">
         Information only. Not investment advice.
       </p>
     </aside>
@@ -104,7 +104,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
         <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
           <BrandPanel />
 
-          <main className="relative flex flex-col px-4 py-6 sm:px-8">
+          <main className="relative flex flex-col bg-[radial-gradient(80%_60%_at_100%_0%,var(--brand-soft),transparent)] px-4 py-6 sm:px-8">
             <div className="flex items-center justify-between lg:justify-end">
               <div className="flex items-center gap-2 lg:hidden">
                 <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
@@ -118,7 +118,9 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
             </div>
 
             <div className="flex flex-1 items-center justify-center py-10">
-              <div className="w-full max-w-sm">{children}</div>
+              <div className="w-full max-w-sm animate-enter rounded-2xl border bg-card p-6 shadow-lg shadow-primary/5 sm:p-8">
+                {children}
+              </div>
             </div>
           </main>
         </div>

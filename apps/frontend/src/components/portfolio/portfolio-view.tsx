@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, BriefcaseBusiness, Info } from "lucide-react";
 
+import { InfoTip } from "@/components/common/info-tip";
 import { QueryError } from "@/components/common/query-error";
+import { GLOSSARY } from "@/lib/glossary";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { StaleNotice } from "@/components/markets/stale-notice";
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
@@ -123,7 +125,10 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
 
       <Card>
         <CardHeader>
-          <CardTitle>Allocation</CardTitle>
+          <CardTitle className="flex items-center gap-1.5">
+            Allocation
+            <InfoTip label="Allocation">{GLOSSARY.allocation}</InfoTip>
+          </CardTitle>
           <CardDescription>Share of the priced portfolio value.</CardDescription>
         </CardHeader>
         <CardContent>

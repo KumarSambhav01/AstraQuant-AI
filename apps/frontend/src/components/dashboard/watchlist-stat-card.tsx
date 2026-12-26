@@ -2,6 +2,7 @@
 
 import { TrendingUp } from "lucide-react";
 
+import { CountUp } from "@/components/common/count-up";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useWatchlist } from "@/hooks/use-stocks";
@@ -36,7 +37,7 @@ export function WatchlistStatCard() {
   return (
     <StatCard
       title="Watchlist"
-      value={String(count)}
+      value={<CountUp value={count} format={(n) => String(Math.round(n))} />}
       description={
         count === 0
           ? "No tracked companies yet"

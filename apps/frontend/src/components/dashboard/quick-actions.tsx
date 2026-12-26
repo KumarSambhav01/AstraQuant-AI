@@ -51,7 +51,7 @@ export function QuickActions() {
             <Link
               key={action.href}
               href={action.href}
-              className="group rounded-lg border p-4 transition-colors hover:bg-accent"
+              className="group interactive-card rounded-lg border p-4 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
             >
               <div className="flex items-start gap-3">
                 <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary/10">

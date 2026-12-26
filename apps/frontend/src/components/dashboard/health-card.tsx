@@ -67,7 +67,7 @@ export function HealthCard() {
       <CardContent className="space-y-4">
         <div className="flex items-center gap-2">
           {healthy ? (
-            <CheckCircle2 className="size-5 text-emerald-500" />
+            <CheckCircle2 className="size-5 text-primary" />
           ) : (
             <XCircle className="size-5 text-destructive" />
           )}

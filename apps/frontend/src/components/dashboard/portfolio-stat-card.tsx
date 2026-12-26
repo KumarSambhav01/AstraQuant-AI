@@ -2,6 +2,7 @@
 
 import { BriefcaseBusiness } from "lucide-react";
 
+import { CountUp } from "@/components/common/count-up";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { PnlValue } from "@/components/portfolio/pnl-value";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -51,7 +52,8 @@ export function PortfolioStatCard() {
   return (
     <StatCard
       title="Portfolio Value"
-      value={<span className="tabular-nums">{money.format(totals.currentValue)}</span>}
+      value={<CountUp value={Number(totals.currentValue)} format={(amount) => money.format(amount)} />}
+      tip="Today's value of everything you hold, converted to your display currency."
       description={
         <>
           <PnlValue amount={totals.totalPnl} percent={totals.totalReturnPercent} /> total P/L ·{" "}

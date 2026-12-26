@@ -78,6 +78,41 @@ describe('YahooFinanceProvider', () => {
     });
   });
 
+  it('backs off longer after each 429 and resets after a success', async () => {
+    jest.useFakeTimers({ now: new Date('2026-12-23T05:30:00Z') });
+
+    try {
+      const provider = new YahooFinanceProvider();
+      const fetchMock = jest.fn().mockResolvedValue(json(429, {}));
+
+      global.fetch = fetchMock;
+      await expect(provider.getQuote('TCS.NS')).rejects.toMatchObject({ status: 429 });
+
+      // Within the first 15 s pause: fails fast without calling Yahoo.
+      jest.advanceTimersByTime(14_000);
+      await expect(provider.getQuote('TCS.NS')).rejects.toMatchObject({ status: 429 });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+
+      // Second 429 doubles the pause to 30 s.
+      jest.advanceTimersByTime(2_000);
+      await expect(provider.getQuote('TCS.NS')).rejects.toMatchObject({ status: 429 });
+      jest.advanceTimersByTime(29_000);
+      await expect(provider.getQuote('TCS.NS')).rejects.toMatchObject({ status: 429 });
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+
+      // A success resets the back-off: the next 429 pauses 15 s again.
+      jest.advanceTimersByTime(2_000);
+      fetchMock.mockResolvedValueOnce(json(200, chart({ currency: 'INR', regularMarketPrice: 10, chartPreviousClose: 9 })));
+      await expect(provider.getQuote('TCS.NS')).resolves.toMatchObject({ price: 10 });
+      await expect(provider.getQuote('TCS.NS')).rejects.toMatchObject({ status: 429 });
+      jest.advanceTimersByTime(16_000);
+      await provider.getQuote('TCS.NS').catch(() => undefined);
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('turns a timeout into 504', async () => {
     const timeout = new Error('timed out');
 

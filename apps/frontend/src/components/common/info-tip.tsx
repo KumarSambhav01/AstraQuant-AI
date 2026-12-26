@@ -1,0 +1,41 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { CircleHelp } from "lucide-react";
+
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
+
+interface InfoTipProps {
+  /** What the tip explains, for the button's accessible name ("What is Beta?"). */
+  label: string;
+  children: ReactNode;
+  className?: string;
+}
+
+/** A small "?" that opens a plain-words explanation. Click/tap based, so it works on touch screens. */
+export function InfoTip({ label, children, className }: InfoTipProps) {
+  return (
+    <Popover>
+      <PopoverTrigger
+        render={
+          <button
+            type="button"
+            aria-label={`What is ${label}?`}
+            className={cn(
+              "inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition-colors duration-150 hover:text-primary focus-visible:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+              className,
+            )}
+            onClick={(event) => event.stopPropagation()}
+          />
+        }
+      >
+        <CircleHelp className="size-3.5" aria-hidden />
+      </PopoverTrigger>
+      <PopoverContent className="w-64 p-3 text-xs leading-relaxed font-normal normal-case tracking-normal">
+        <p className="mb-1 text-sm font-medium text-foreground">{label}</p>
+        <p className="text-muted-foreground">{children}</p>
+      </PopoverContent>
+    </Popover>
+  );
+}

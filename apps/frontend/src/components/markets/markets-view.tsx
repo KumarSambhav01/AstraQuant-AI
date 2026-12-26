@@ -1,6 +1,8 @@
 "use client";
 
+import { InfoTip } from "@/components/common/info-tip";
 import { QueryError } from "@/components/common/query-error";
+import { GLOSSARY } from "@/lib/glossary";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
 import { EtfCards } from "@/components/markets/etf-cards";
@@ -55,8 +57,9 @@ export function MarketsView() {
 
           <section aria-labelledby="etf-heading" className="space-y-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 id="etf-heading" className="text-lg font-semibold">
+              <h2 id="etf-heading" className="flex items-center gap-1.5 text-lg font-semibold">
                 Index ETFs
+                <InfoTip label="ETF">{GLOSSARY.etf}</InfoTip>
               </h2>
               <p className="text-xs text-muted-foreground">
                 Exchange-traded funds that track an index, not the index values.

@@ -46,32 +46,84 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
+  /* Brand extras: amber for small highlights; green/red only for gains and losses. */
+  --color-highlight: var(--highlight);
+  --color-highlight-foreground: var(--highlight-foreground);
+  --color-highlight-text: var(--highlight-text);
+  --color-gain: var(--gain);
+  --color-loss: var(--loss);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-deep: var(--brand-deep);
+  /* Motion: 150–250 ms, transform/opacity only (never moves layout). */
+  /* `backwards` fill: no transform lingers afterwards (fixed children keep the viewport). */
+  --animate-enter: enter-up 220ms cubic-bezier(0.2, 0.7, 0.2, 1) backwards;
+  --animate-page: enter-fade 200ms ease-out backwards;
+  --animate-flash-up: flash-up 250ms ease-out;
+  --animate-flash-down: flash-down 250ms ease-out;
+
+  @keyframes enter-up {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+  }
+
+  @keyframes enter-fade {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+  }
+
+  @keyframes flash-up {
+    from {
+      background-color: color-mix(in oklch, var(--gain) 25%, transparent);
+    }
+  }
+
+  @keyframes flash-down {
+    from {
+      background-color: color-mix(in oklch, var(--loss) 25%, transparent);
+    }
+  }
 }
 
+/*
+ * Brand theme: deep blue primary, amber highlights. Every foreground/background
+ * pair below meets WCAG AA (4.5:1 for text) in both themes.
+ */
 :root {
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
+  --background: oklch(0.99 0.004 262);
+  --foreground: oklch(0.19 0.03 262);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.19 0.03 262);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(0.205 0 0);
-  --primary-foreground: oklch(0.985 0 0);
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --popover-foreground: oklch(0.19 0.03 262);
+  --primary: oklch(0.46 0.17 262);
+  --primary-foreground: oklch(0.985 0.005 262);
+  --secondary: oklch(0.955 0.018 262);
+  --secondary-foreground: oklch(0.33 0.11 262);
+  --muted: oklch(0.965 0.008 262);
+  --muted-foreground: oklch(0.5 0.025 262);
+  --accent: oklch(0.95 0.025 262);
+  --accent-foreground: oklch(0.36 0.13 262);
+  --destructive: oklch(0.55 0.21 27);
+  --border: oklch(0.91 0.012 262);
+  --input: oklch(0.9 0.014 262);
+  --ring: oklch(0.56 0.17 262);
+  --brand-soft: oklch(0.95 0.03 262);
+  /* Deep-blue brand surface (login panel); white text on it in both themes. */
+  --brand-deep: oklch(0.3 0.12 262);
+  --highlight: oklch(0.8 0.15 75);
+  --highlight-foreground: oklch(0.3 0.07 60);
+  --highlight-text: oklch(0.52 0.13 60);
+  --gain: oklch(0.5 0.13 152);
+  --loss: oklch(0.52 0.19 27);
+  --chart-1: oklch(0.46 0.17 262);
+  --chart-2: oklch(0.6 0.15 255);
+  --chart-3: oklch(0.75 0.11 250);
+  --chart-4: oklch(0.78 0.15 75);
+  --chart-5: oklch(0.36 0.12 265);
   /* Categorical series (CVD-validated), assigned in fixed order. */
   --series-1: #257de0;
   --series-2: #f47230;
@@ -88,40 +140,47 @@
   --rating-sell: #f0806a;
   --rating-strong-sell: #b02a20;
   --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.205 0 0);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+  --sidebar: oklch(0.985 0.006 262);
+  --sidebar-foreground: oklch(0.19 0.03 262);
+  --sidebar-primary: oklch(0.46 0.17 262);
+  --sidebar-primary-foreground: oklch(0.985 0.005 262);
+  --sidebar-accent: oklch(0.94 0.035 262);
+  --sidebar-accent-foreground: oklch(0.36 0.15 262);
+  --sidebar-border: oklch(0.91 0.012 262);
+  --sidebar-ring: oklch(0.56 0.17 262);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.922 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
+  --background: oklch(0.155 0.02 264);
+  --foreground: oklch(0.96 0.008 262);
+  --card: oklch(0.2 0.025 264);
+  --card-foreground: oklch(0.96 0.008 262);
+  --popover: oklch(0.22 0.025 264);
+  --popover-foreground: oklch(0.96 0.008 262);
+  --primary: oklch(0.72 0.14 256);
+  --primary-foreground: oklch(0.17 0.04 264);
+  --secondary: oklch(0.28 0.035 264);
+  --secondary-foreground: oklch(0.9 0.03 256);
+  --muted: oklch(0.26 0.025 264);
+  --muted-foreground: oklch(0.72 0.02 262);
+  --accent: oklch(0.29 0.05 264);
+  --accent-foreground: oklch(0.92 0.03 256);
+  --destructive: oklch(0.7 0.19 22);
+  --border: oklch(1 0 0 / 11%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
+  --ring: oklch(0.68 0.14 256);
+  --brand-soft: oklch(0.27 0.06 262);
+  --brand-deep: oklch(0.24 0.09 264);
+  --highlight: oklch(0.8 0.15 75);
+  --highlight-foreground: oklch(0.22 0.05 60);
+  --highlight-text: oklch(0.82 0.14 80);
+  --gain: oklch(0.76 0.15 152);
+  --loss: oklch(0.72 0.17 22);
+  --chart-1: oklch(0.72 0.14 256);
+  --chart-2: oklch(0.58 0.16 260);
+  --chart-3: oklch(0.84 0.08 250);
+  --chart-4: oklch(0.8 0.15 75);
+  --chart-5: oklch(0.45 0.13 264);
   --series-1: #338ced;
   --series-2: #e76624;
   --series-3: #00a888;
@@ -135,14 +194,14 @@
   --rating-hold: #7a7a7a;
   --rating-sell: #a03a31;
   --rating-strong-sell: #f0675a;
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(0.488 0.243 264.376);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --sidebar: oklch(0.18 0.025 264);
+  --sidebar-foreground: oklch(0.96 0.008 262);
+  --sidebar-primary: oklch(0.72 0.14 256);
+  --sidebar-primary-foreground: oklch(0.17 0.04 264);
+  --sidebar-accent: oklch(0.3 0.07 262);
+  --sidebar-accent-foreground: oklch(0.93 0.04 256);
+  --sidebar-border: oklch(1 0 0 / 11%);
+  --sidebar-ring: oklch(0.68 0.14 256);
 }
 
 @layer base {
@@ -154,5 +213,49 @@
   }
   html {
     @apply font-sans;
+  }
+  ::selection {
+    background-color: color-mix(in oklch, var(--primary) 25%, transparent);
+  }
+}
+
+/* Cards that act as links or buttons: lift on hover, settle on press. */
+@utility interactive-card {
+  transition:
+    transform 180ms ease-out,
+    box-shadow 180ms ease-out,
+    background-color 180ms ease-out;
+
+  &:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px -8px color-mix(in oklch, var(--primary) 35%, transparent);
+  }
+
+  &:active {
+    transform: translateY(0) scale(0.995);
+  }
+}
+
+/* Spotlight ring around the control the guided tour points at. */
+@utility tour-spotlight {
+  box-shadow:
+    0 0 0 3px var(--ring),
+    0 0 0 9999px oklch(0.1 0.02 264 / 55%);
+  transition:
+    top 200ms ease-out,
+    left 200ms ease-out,
+    width 200ms ease-out,
+    height 200ms ease-out;
+}
+
+/* Users who ask for less motion get none: content simply appears. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

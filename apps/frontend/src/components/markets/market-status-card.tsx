@@ -35,12 +35,12 @@ export function MarketStatusCard({ status }: { status: MarketStatus | null }) {
         <div className="flex items-center gap-3">
           <span className="relative flex size-2.5" aria-hidden>
             {status.isOpen && (
-              <span className="absolute inline-flex size-full animate-ping rounded-full bg-emerald-500 opacity-60 motion-reduce:hidden" />
+              <span className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-60 motion-reduce:hidden" />
             )}
             <span
               className={cn(
                 "relative inline-flex size-2.5 rounded-full",
-                status.isOpen ? "bg-emerald-500" : "bg-muted-foreground/60",
+                status.isOpen ? "bg-primary" : "bg-muted-foreground/60",
               )}
             />
           </span>

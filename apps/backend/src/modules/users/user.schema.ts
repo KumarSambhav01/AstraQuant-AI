@@ -1,6 +1,11 @@
 import { Prop, Schema, SchemaFactory } from '@nestjs/mongoose';
 import { HydratedDocument } from 'mongoose';
 
+/** pending = not offered yet / not finished; completed or skipped = don't offer again. */
+export const TOUR_STATUSES = ['pending', 'completed', 'skipped'] as const;
+
+export type TourStatus = (typeof TOUR_STATUSES)[number];
+
 export type UserDocument = HydratedDocument<User>;
 
 @Schema({
@@ -46,6 +51,20 @@ export class User {
     match: /^[A-Z]{3}$/,
   })
   displayCurrency!: string;
+
+  /** Guided tour: offered on first login while `pending`. */
+  @Prop({
+    type: String,
+    enum: TOUR_STATUSES,
+    default: 'pending',
+  })
+  tourStatus!: TourStatus;
+
+  /** The dashboard "Get started" checklist was hidden. */
+  @Prop({
+    default: false,
+  })
+  checklistHidden!: boolean;
 
   @Prop({
     default: true,

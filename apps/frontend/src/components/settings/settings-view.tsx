@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Compass, ListChecks, Loader2, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { FormAlert } from "@/components/auth/form-alert";
@@ -26,6 +26,7 @@ import {
   type ProfileFormValues,
 } from "@/lib/validations/auth";
 import { useAuthStore } from "@/store/auth.store";
+import { useTourStore } from "@/store/tour.store";
 
 type Feedback = { tone: "error" | "info"; messages: string[] } | null;
 
@@ -259,18 +260,62 @@ function CurrencyCard() {
   );
 }
 
+function HelpCard() {
+  const startTour = useTourStore((s) => s.start);
+  const checklistHidden = useAuthStore((s) => s.user?.checklistHidden ?? false);
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string[]>([]);
+
+  const toggleChecklist = async () => {
+    setSaving(true);
+    setError([]);
+
+    try {
+      await updateProfile({ checklistHidden: !checklistHidden });
+    } catch (failure) {
+      setError(getApiErrorMessages(failure));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Help & tour</CardTitle>
+        <CardDescription>Take the 1-minute tour again, or show or hide the dashboard checklist.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={startTour}>
+            <Compass />
+            Replay tour
+          </Button>
+          <Button variant="outline" onClick={toggleChecklist} disabled={saving}>
+            {saving ? <Loader2 className="animate-spin" /> : <ListChecks />}
+            {checklistHidden ? "Show Get started checklist" : "Hide Get started checklist"}
+          </Button>
+        </div>
+        <FormAlert messages={error} />
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsView() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency and appearance.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency, appearance and help.</p>
       </div>
 
       <ProfileCard />
       <PasswordCard />
       <CurrencyCard />
       <AppearanceCard />
+      <HelpCard />
     </div>
   );
 }

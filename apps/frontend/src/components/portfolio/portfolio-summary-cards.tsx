@@ -2,7 +2,9 @@
 
 import type { ReactNode } from "react";
 
+import { InfoTip } from "@/components/common/info-tip";
 import { PnlValue } from "@/components/portfolio/pnl-value";
+import { GLOSSARY } from "@/lib/glossary";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/hooks/use-money";
@@ -13,14 +15,19 @@ import type { PortfolioTotals } from "@/types/portfolio";
 interface SummaryTileProps {
   title: string;
   hint: string;
+  /** Plain-words "?" explanation. */
+  tip?: string;
   children: ReactNode;
 }
 
-function SummaryTile({ title, hint, children }: SummaryTileProps) {
+function SummaryTile({ title, hint, tip, children }: SummaryTileProps) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+        <CardTitle className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+          {title}
+          {tip && <InfoTip label={title}>{tip}</InfoTip>}
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
@@ -68,11 +75,11 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
         {money.format(totals.currentValue)}
       </SummaryTile>
 
-      <SummaryTile title="Unrealised P/L" hint="On positions you still hold">
+      <SummaryTile title="Unrealised P/L" hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl}>
         <PnlValue amount={totals.unrealizedPnl} />
       </SummaryTile>
 
-      <SummaryTile title="Realised P/L" hint="Locked in by sells">
+      <SummaryTile title="Realised P/L" hint="Locked in by sells" tip={GLOSSARY.realisedPnl}>
         <PnlValue amount={totals.realizedPnl} />
       </SummaryTile>
 
@@ -86,8 +93,8 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
       >
         <span
           className={cn(
-            returnSign > 0 && "text-emerald-600 dark:text-emerald-400",
-            returnSign < 0 && "text-red-600 dark:text-red-400",
+            returnSign > 0 && "text-gain",
+            returnSign < 0 && "text-loss",
             returnSign === 0 && "text-muted-foreground",
           )}
         >

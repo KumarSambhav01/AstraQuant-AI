@@ -1,6 +1,6 @@
 "use client";
 
-import { LogOut, Search } from "lucide-react";
+import { LogOut, Menu } from "lucide-react";
 
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -9,6 +9,7 @@ import { ThemeToggle } from "@/components/common/theme-toggle";
 import { CurrencyPicker } from "@/components/currency/currency-picker";
 import { SymbolSearch } from "@/components/layout/symbol-search";
 import { NotificationBell } from "@/components/notifications/notification-bell";
+import { HelpMenu } from "@/components/tour/help-menu";
 import { useAuthStore } from "@/store/auth.store";
 
 function getInitials(name: string): string {
@@ -35,25 +36,35 @@ export function TopNavbar({ onMobileMenuClick }: TopNavbarProps) {
           className="lg:hidden"
           onClick={onMobileMenuClick}
           aria-label="Open navigation"
+          data-tour="menu"
         >
-          <Search className="size-4" />
+          <Menu className="size-4" />
         </Button>
 
-        <SymbolSearch />
+        <div data-tour="search" className="w-full max-w-md">
+          <SymbolSearch />
+        </div>
       </div>
 
       <div className="flex items-center gap-1">
-        <CurrencyPicker />
+        <span data-tour="currency" className="inline-flex">
+          <CurrencyPicker />
+        </span>
+
+        <HelpMenu />
 
         <NotificationBell />
 
-        <ThemeToggle />
+        {/* Theme also lives in Settings; hidden on phones to keep the bar from overflowing. */}
+        <span className="hidden sm:inline-flex">
+          <ThemeToggle />
+        </span>
 
-        <Separator orientation="vertical" className="mx-2 h-6" />
+        <Separator orientation="vertical" className="mx-2 hidden h-6 sm:block" />
 
-        <div className="flex items-center gap-2 px-1">
+        <div className="hidden items-center gap-2 px-1 sm:flex">
           <Avatar className="size-8">
-            <AvatarFallback>{getInitials(user?.name ?? "")}</AvatarFallback>
+            <AvatarFallback className="bg-primary/10 font-medium text-primary">{getInitials(user?.name ?? "")}</AvatarFallback>
           </Avatar>
 
           <div className="hidden max-w-40 text-left md:block">

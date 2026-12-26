@@ -126,6 +126,9 @@ export class AlertCheckerService {
     try {
       const quote = await this.marketDataService.getQuote(symbol);
 
+      // A saved (stale) Indian quote is an old price: never fire on it.
+      if (quote.stale) throw new Error('only a saved price is available');
+
       price = quotePrice(quote.price);
       currency = quote.currency ?? 'USD';
 

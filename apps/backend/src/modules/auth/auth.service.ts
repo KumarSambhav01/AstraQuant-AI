@@ -13,7 +13,7 @@ import { env } from '@astraquant/shared-config';
 
 import { ExchangeRatesService } from '../currency/exchange-rates.service';
 import { UserService } from '../users';
-import type { UserDocument } from '../users';
+import type { ProfileChanges, UserDocument } from '../users';
 import type { UserProfileResponse } from './dto/account.dto';
 import { RefreshSessionService } from './sessions';
 
@@ -196,6 +196,8 @@ export class AuthService {
       name: user.name,
       email: user.email,
       displayCurrency: user.displayCurrency ?? 'USD',
+      tourStatus: user.tourStatus ?? 'pending',
+      checklistHidden: user.checklistHidden ?? false,
       isActive: user.isActive,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
@@ -205,11 +207,15 @@ export class AuthService {
 
   async updateProfile(
     userId: string,
-    changes: { name?: string; displayCurrency?: string },
+    changes: ProfileChanges,
   ): Promise<UserProfileResponse> {
-    const update: { name?: string; displayCurrency?: string } = {};
+    const update: ProfileChanges = {};
 
     if (changes.name !== undefined) update.name = changes.name.trim();
+    if (changes.tourStatus !== undefined) update.tourStatus = changes.tourStatus;
+    if (changes.checklistHidden !== undefined) {
+      update.checklistHidden = changes.checklistHidden;
+    }
 
     if (changes.displayCurrency !== undefined) {
       update.displayCurrency = await this.assertSupportedCurrency(

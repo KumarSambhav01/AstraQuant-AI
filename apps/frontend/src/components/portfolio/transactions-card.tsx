@@ -264,8 +264,8 @@ export function TransactionsCard() {
                         variant={transaction.type === "BUY" ? "secondary" : "outline"}
                         className={cn(
                           transaction.type === "BUY"
-                            ? "text-emerald-700 dark:text-emerald-400"
-                            : "text-red-700 dark:text-red-400",
+                            ? "text-primary"
+                            : "text-highlight-text",
                         )}
                       >
                         {transaction.type}
@@ -274,7 +274,7 @@ export function TransactionsCard() {
                     <TableCell>
                       <Link
                         href={ROUTES.stock(transaction.symbol)}
-                        className="font-medium underline-offset-4 hover:underline"
+                        className="font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
                       >
                         {transaction.symbol}
                       </Link>

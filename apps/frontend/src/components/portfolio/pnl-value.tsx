@@ -30,8 +30,8 @@ export function PnlValue({ amount, currency = "USD", percent, className }: PnlVa
     <span
       className={cn(
         "inline-flex items-center gap-1 font-medium tabular-nums",
-        sign > 0 && "text-emerald-600 dark:text-emerald-400",
-        sign < 0 && "text-red-600 dark:text-red-400",
+        sign > 0 && "text-gain",
+        sign < 0 && "text-loss",
         sign === 0 && "text-muted-foreground",
         className,
       )}

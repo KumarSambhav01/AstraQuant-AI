@@ -101,6 +101,8 @@ export class AuthController {
     return this.authService.updateProfile(user._id.toString(), {
       name: dto.name,
       displayCurrency: dto.displayCurrency,
+      tourStatus: dto.tourStatus,
+      checklistHidden: dto.checklistHidden,
     });
   }
 

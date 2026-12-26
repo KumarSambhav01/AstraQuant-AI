@@ -107,7 +107,7 @@ export function RegisterForm() {
         Already have an account?{" "}
         <Link
           href={ROUTES.login}
-          className="font-medium text-foreground underline-offset-4 hover:underline"
+          className="font-medium text-primary underline-offset-4 hover:underline"
         >
           Log in
         </Link>

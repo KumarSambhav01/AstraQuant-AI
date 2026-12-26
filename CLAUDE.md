@@ -1,0 +1,49 @@
+# AstraQuant AI
+
+AI-powered financial intelligence platform (market data, watchlists, portfolio, news, research, risk, AI/RAG).
+
+## Golden rule
+Each feature ships backend + frontend together: API (DTOs, Swagger, tests) and the screen that consumes it, in the same milestone.
+
+## Stack
+- Monorepo: pnpm 11 workspaces + Turborepo. Node 22, TypeScript 5.9. Windows / PowerShell.
+- `apps/backend`: NestJS 11, Mongoose (MongoDB Atlas), ioredis (Redis), Finnhub, JWT + Argon2, Swagger.
+- `apps/frontend`: Next.js 16 (App Router), React 19, Tailwind 4, shadcn/ui on Base UI, TanStack Query, Zustand, axios, react-hook-form + Zod.
+- `packages/`: shared-config (Zod-validated env, must be built), shared-types, shared-validation, shared-eslint.
+
+## Commands (run from repo root)
+- Backend dev: `pnpm --filter backend start:dev` → http://localhost:5000/api, docs at /api/docs
+- Frontend dev: `pnpm --filter frontend dev` → http://localhost:3000
+- Backend checks: `pnpm --filter backend exec tsc --noEmit`, `pnpm --filter backend build`, `pnpm --filter backend test`
+- Frontend checks: `pnpm --filter frontend typecheck`, `pnpm --filter frontend lint`, `pnpm --filter frontend build`
+- After editing `packages/shared-config`: `pnpm --filter @astraquant/shared-config build`
+- Redis: `docker exec astraquant-redis redis-cli ping`
+
+## Backend conventions
+- One NestJS module per feature in `src/modules/<feature>` with controller, service, schema, DTOs, `index.ts` barrel.
+- Global `/api` prefix. Success: `{ success, statusCode, message, data, timestamp }`. Error: `{ success:false, statusCode, error, message: string|string[], timestamp, path }`. Don't change the wrapper.
+- Validate every input with class-validator DTOs (global ValidationPipe: whitelist + transform).
+- Protected routes: `@UseGuards(JwtAuthGuard)` + `@CurrentUser()`. Always scope data by the authenticated user id, never a body userId.
+- Reuse `MarketDataService` (Finnhub + Redis cache) and `CacheService`; never duplicate integrations.
+- Money: decimal strings in the API, Decimal128 in Mongo, decimal.js for maths. No float arithmetic.
+- Read env only through `env` from `@astraquant/shared-config`, never `process.env`.
+
+## Frontend conventions
+- Route groups: `app/(auth)` (login/register, GuestGuard) and `app/(app)` (AuthGuard + AppShell). All app pages go in `(app)`.
+- Paths live in `src/constants/routes.ts`. Unbuilt sidebar sections use `COMING_SOON_SECTIONS` + `app/(app)/[section]`; remove the entry when the real page lands.
+- API calls: `src/services/*.service.ts` using `apiClient` + `unwrap()` from `src/lib/api.ts`; types in `src/types`.
+- Auth: access token in memory, refresh token in localStorage (`src/lib/auth/token-storage.ts`), state in `src/store/auth.store.ts`. The axios interceptor refreshes once on 401 with a single shared refresh (tokens rotate).
+- Server state: TanStack Query. Client state: Zustand. Forms: react-hook-form + Zod schemas in `src/lib/validations`, mirroring backend DTO limits.
+- Show backend messages with `getApiErrorMessages()`. Every screen needs loading, empty and error states, plus light and dark themes.
+- Only `NEXT_PUBLIC_*` env vars reach the browser.
+
+## Working rules
+- Inspect existing code before changing it; folders existing does not mean features exist.
+- No new dependencies without asking. No unrelated changes. The user commits and pushes, Claude never does.
+- Verify (typecheck, build, tests, API checks) before calling anything done.
+
+## Milestone status
+- Done: foundation, infrastructure (Mongo, Redis), auth API, market data, stocks API, watchlists API, frontend auth.
+- In progress: M7 Portfolio — step 1 (schema, DTOs) and step 2 (WAC calculator + tests) done; next: transactions service/controller, summary, then the Portfolio page.
+- Planned: News, Market Pulse, Research, Risk, AI (Gemini), Documents/RAG (Qdrant), Notifications.
+- Empty placeholder dirs: backend modules ai, documents, market-pulse, news, notifications, research, risk; infrastructure ai, mail, vector.

@@ -5,6 +5,7 @@ import "./globals.css";
 
 import { ThemeProvider } from "@/components/providers/theme-provider";
 import { QueryProvider } from "@/components/providers/query-provider";
+import { AuthProvider } from "@/components/providers/auth-provider";
 import { AppTooltipProvider } from "@/components/providers/tooltip-provider";
 
 const geistSans = Geist({
@@ -18,7 +19,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AstraQuant AI",
+  title: {
+    default: "AstraQuant AI",
+    template: "%s · AstraQuant AI",
+  },
   description: "AI Powered Financial Intelligence Platform",
 };
 
@@ -36,9 +40,11 @@ export default function RootLayout({
       <body className="min-h-screen bg-background text-foreground antialiased">
         <ThemeProvider>
           <QueryProvider>
-            <AppTooltipProvider>
-              {children}
-            </AppTooltipProvider>
+            <AuthProvider>
+              <AppTooltipProvider>
+                {children}
+              </AppTooltipProvider>
+            </AuthProvider>
           </QueryProvider>
         </ThemeProvider>
       </body>

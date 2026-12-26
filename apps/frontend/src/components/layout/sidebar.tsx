@@ -19,6 +19,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/common/logo";
+import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -29,37 +30,37 @@ interface SidebarProps {
 const navigation = [
   {
     label: "Overview",
-    href: "/",
+    href: ROUTES.home,
     icon: LayoutDashboard,
   },
   {
     label: "Markets",
-    href: "/markets",
+    href: ROUTES.markets,
     icon: BarChart3,
   },
   {
     label: "Portfolio",
-    href: "/portfolio",
+    href: ROUTES.portfolio,
     icon: BriefcaseBusiness,
   },
   {
     label: "Watchlist",
-    href: "/watchlist",
+    href: ROUTES.watchlist,
     icon: Star,
   },
   {
     label: "News",
-    href: "/news",
+    href: ROUTES.news,
     icon: Newspaper,
   },
   {
     label: "Research",
-    href: "/research",
+    href: ROUTES.research,
     icon: Search,
   },
   {
     label: "Documents",
-    href: "/documents",
+    href: ROUTES.documents,
     icon: FileText,
   },
 ];
@@ -100,7 +101,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
             const Icon = item.icon;
 
             const isActive =
-              item.href === "/"
+              item.href === ROUTES.home
                 ? pathname === "/"
                 : pathname.startsWith(item.href);
 
@@ -131,7 +132,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
         <nav className="space-y-1">
           <Link
-            href="/ai"
+            href={ROUTES.ai}
             title={collapsed ? "AI Copilot" : undefined}
             className={cn(
               "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
@@ -144,7 +145,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </Link>
 
           <Link
-            href="/settings"
+            href={ROUTES.settings}
             title={collapsed ? "Settings" : undefined}
             className={cn(
               "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",

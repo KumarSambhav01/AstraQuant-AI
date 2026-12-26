@@ -1,0 +1,29 @@
+/** Returned by POST /auth/register, /auth/login and /auth/refresh. */
+export interface AuthTokens {
+  accessToken: string;
+  refreshToken: string;
+}
+
+/** Returned by GET /auth/me. Dates arrive as ISO strings. */
+export interface AuthUser {
+  id: string;
+  name: string;
+  email: string;
+  isActive: boolean;
+  emailVerified: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** Body of POST /auth/login (backend LoginDto). */
+export interface LoginPayload {
+  email: string;
+  password: string;
+}
+
+/** Body of POST /auth/register (backend RegisterDto). */
+export interface RegisterPayload {
+  name: string;
+  email: string;
+  password: string;
+}

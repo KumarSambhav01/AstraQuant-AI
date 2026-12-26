@@ -1,0 +1,258 @@
+"use client";
+
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { Loader2, Plus } from "lucide-react";
+
+import { FormAlert } from "@/components/auth/form-alert";
+import { FormField } from "@/components/auth/form-field";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { useCreateTransaction } from "@/hooks/use-portfolio";
+import { getApiErrorMessages } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import {
+  createTransactionSchema,
+  type CreateTransactionInput,
+  type CreateTransactionValues,
+} from "@/lib/validations/portfolio";
+import type { CreateTransactionPayload, TransactionType } from "@/types/portfolio";
+
+/** Local "YYYY-MM-DDTHH:mm" for a datetime-local input. */
+function toLocalInputValue(date: Date): string {
+  const pad = (value: number) => String(value).padStart(2, "0");
+
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+const emptyValues = (): CreateTransactionInput => ({
+  symbol: "",
+  type: "BUY",
+  quantity: "",
+  price: "",
+  fees: "",
+  executedAt: toLocalInputValue(new Date()),
+  notes: "",
+});
+
+type FieldName = keyof CreateTransactionInput;
+
+/** Backend validation messages start with the DTO property name; route them to that field. */
+function fieldForMessage(message: string): FieldName | null {
+  if (/^unknown stock symbol/i.test(message)) return "symbol";
+  if (/^cannot sell|insufficient|only .* held/i.test(message)) return "quantity";
+
+  const field = /^(symbol|type|quantity|price|fees|executedAt|notes)\b/.exec(message)?.[1];
+
+  return (field as FieldName | undefined) ?? null;
+}
+
+const TYPES: { value: TransactionType; label: string }[] = [
+  { value: "BUY", label: "Buy" },
+  { value: "SELL", label: "Sell" },
+];
+
+export function AddTransactionDialog() {
+  const [open, setOpen] = useState(false);
+  const createMutation = useCreateTransaction();
+  const [serverErrors, setServerErrors] = useState<string[]>([]);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    reset,
+    setError,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateTransactionInput, unknown, CreateTransactionValues>({
+    resolver: zodResolver(createTransactionSchema),
+    defaultValues: emptyValues(),
+  });
+
+  const openDialog = () => {
+    reset(emptyValues());
+    setServerErrors([]);
+    setOpen(true);
+  };
+
+  const onSubmit = async (values: CreateTransactionValues) => {
+    setServerErrors([]);
+
+    // Amounts stay strings; the local date/time becomes an ISO instant.
+    const payload: CreateTransactionPayload = {
+      symbol: values.symbol,
+      type: values.type,
+      quantity: values.quantity,
+      price: values.price,
+      executedAt: new Date(values.executedAt).toISOString(),
+      ...(values.fees ? { fees: values.fees } : {}),
+      ...(values.notes ? { notes: values.notes } : {}),
+    };
+
+    try {
+      await createMutation.mutateAsync(payload);
+      setOpen(false);
+    } catch (error) {
+      const unmatched: string[] = [];
+
+      for (const message of getApiErrorMessages(error)) {
+        const field = fieldForMessage(message);
+
+        if (field) setError(field, { message });
+        else unmatched.push(message);
+      }
+
+      setServerErrors(unmatched);
+    }
+  };
+
+  const inputProps = (name: FieldName) => ({
+    id: `tx-${name}`,
+    "aria-invalid": Boolean(errors[name]),
+    "aria-describedby": errors[name] ? `tx-${name}-error` : undefined,
+    disabled: isSubmitting,
+  });
+
+  return (
+    <>
+      <Button onClick={openDialog}>
+        <Plus />
+        Add transaction
+      </Button>
+
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next && !isSubmitting) setOpen(false);
+        }}
+      >
+        <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Add transaction</DialogTitle>
+            <DialogDescription>Record a buy or sell. Prices and fees are in USD.</DialogDescription>
+          </DialogHeader>
+
+          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            <Controller
+              control={control}
+              name="type"
+              render={({ field }) => (
+                <div role="radiogroup" aria-label="Transaction type" className="grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+                  {TYPES.map((option) => {
+                    const selected = field.value === option.value;
+
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        disabled={isSubmitting}
+                        onClick={() => field.onChange(option.value)}
+                        className={cn(
+                          "h-8 rounded-md text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                          selected
+                            ? "bg-background text-foreground shadow-sm dark:bg-input/50"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {option.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField id="tx-symbol" label="Symbol" error={errors.symbol?.message}>
+                <Input
+                  {...inputProps("symbol")}
+                  placeholder="AAPL"
+                  autoComplete="off"
+                  autoCapitalize="characters"
+                  spellCheck={false}
+                  maxLength={20}
+                  className="uppercase placeholder:normal-case"
+                  {...register("symbol")}
+                />
+              </FormField>
+
+              <FormField id="tx-executedAt" label="Date and time" error={errors.executedAt?.message}>
+                <Input
+                  {...inputProps("executedAt")}
+                  type="datetime-local"
+                  max={toLocalInputValue(new Date())}
+                  {...register("executedAt")}
+                />
+              </FormField>
+
+              <FormField id="tx-quantity" label="Quantity" error={errors.quantity?.message}>
+                <Input
+                  {...inputProps("quantity")}
+                  inputMode="decimal"
+                  placeholder="10"
+                  autoComplete="off"
+                  {...register("quantity")}
+                />
+              </FormField>
+
+              <FormField id="tx-price" label="Price per share" error={errors.price?.message}>
+                <Input
+                  {...inputProps("price")}
+                  inputMode="decimal"
+                  placeholder="187.25"
+                  autoComplete="off"
+                  {...register("price")}
+                />
+              </FormField>
+
+              <FormField id="tx-fees" label="Fees (optional)" error={errors.fees?.message}>
+                <Input
+                  {...inputProps("fees")}
+                  inputMode="decimal"
+                  placeholder="0"
+                  autoComplete="off"
+                  {...register("fees")}
+                />
+              </FormField>
+            </div>
+
+            <FormField id="tx-notes" label="Notes (optional)" error={errors.notes?.message}>
+              <Textarea
+                {...inputProps("notes")}
+                rows={2}
+                maxLength={500}
+                placeholder="Why you made this trade"
+                {...register("notes")}
+              />
+            </FormField>
+
+            <FormAlert messages={serverErrors} />
+
+            <DialogFooter>
+              <DialogClose render={<Button type="button" variant="outline" disabled={isSubmitting} />}>
+                Cancel
+              </DialogClose>
+              <Button type="submit" disabled={isSubmitting}>
+                {isSubmitting && <Loader2 className="animate-spin" />}
+                Save transaction
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

@@ -1,0 +1,92 @@
+import type { ReactNode } from "react";
+
+import { PnlValue } from "@/components/portfolio/pnl-value";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { formatMoney, formatSignedPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
+import type { PortfolioTotals } from "@/types/portfolio";
+
+interface SummaryTileProps {
+  title: string;
+  hint: string;
+  children: ReactNode;
+}
+
+function SummaryTile({ title, hint, children }: SummaryTileProps) {
+  return (
+    <Card size="sm">
+      <CardHeader>
+        <CardTitle className="text-sm font-medium text-muted-foreground">{title}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
+          {children}
+        </div>
+        <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6";
+
+export function PortfolioSummaryCardsSkeleton() {
+  return (
+    <section className={GRID} aria-busy>
+      {Array.from({ length: 6 }, (_, index) => (
+        <Card key={index} size="sm">
+          <CardContent className="space-y-3">
+            <Skeleton className="h-4 w-24" />
+            <Skeleton className="h-7 w-32" />
+            <Skeleton className="h-3 w-28" />
+          </CardContent>
+        </Card>
+      ))}
+    </section>
+  );
+}
+
+/** The six headline figures, exactly as the backend computed them. */
+export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
+  const returnSign = Math.sign(Number(totals.totalReturnPercent));
+
+  return (
+    <section className={GRID} aria-label="Portfolio totals">
+      <SummaryTile title="Invested" hint="Cost basis of open positions">
+        {formatMoney(totals.investedAmount)}
+      </SummaryTile>
+
+      <SummaryTile title="Current value" hint="Open positions at current prices">
+        {formatMoney(totals.currentValue)}
+      </SummaryTile>
+
+      <SummaryTile title="Unrealised P/L" hint="On positions you still hold">
+        <PnlValue amount={totals.unrealizedPnl} />
+      </SummaryTile>
+
+      <SummaryTile title="Realised P/L" hint="Locked in by sells">
+        <PnlValue amount={totals.realizedPnl} />
+      </SummaryTile>
+
+      <SummaryTile title="Total P/L" hint="Realised plus unrealised">
+        <PnlValue amount={totals.totalPnl} />
+      </SummaryTile>
+
+      <SummaryTile
+        title="Return"
+        hint={`On ${formatMoney(totals.capitalDeployed)} deployed in total`}
+      >
+        <span
+          className={cn(
+            returnSign > 0 && "text-emerald-600 dark:text-emerald-400",
+            returnSign < 0 && "text-red-600 dark:text-red-400",
+            returnSign === 0 && "text-muted-foreground",
+          )}
+        >
+          {formatSignedPercent(totals.totalReturnPercent)}
+        </span>
+      </SummaryTile>
+    </section>
+  );
+}

@@ -2,7 +2,6 @@ import Link from "next/link";
 import {
   ArrowLeft,
   BarChart3,
-  BriefcaseBusiness,
   Clock,
   FileText,
   Newspaper,
@@ -21,7 +20,6 @@ import {
 
 const ICONS: Record<ComingSoonSection, LucideIcon> = {
   markets: BarChart3,
-  portfolio: BriefcaseBusiness,
   news: Newspaper,
   research: Search,
   documents: FileText,

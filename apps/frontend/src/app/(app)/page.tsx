@@ -1,6 +1,7 @@
-import { BarChart3, BriefcaseBusiness } from "lucide-react";
+import { BarChart3 } from "lucide-react";
 
 import { HealthCard } from "@/components/dashboard/health-card";
+import { PortfolioStatCard } from "@/components/dashboard/portfolio-stat-card";
 import { QuickActions } from "@/components/dashboard/quick-actions";
 import { StatCard } from "@/components/dashboard/stat-card";
 import { WatchlistPreview } from "@/components/dashboard/watchlist-preview";
@@ -13,12 +14,7 @@ export default function HomePage() {
       <WelcomeCard />
 
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          title="Portfolio Value"
-          description="Holdings and P/L in USD"
-          icon={BriefcaseBusiness}
-          comingSoon
-        />
+        <PortfolioStatCard />
 
         <WatchlistStatCard />
 

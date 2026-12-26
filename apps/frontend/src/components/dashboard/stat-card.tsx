@@ -6,7 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 interface StatCardProps {
   title: string;
   value?: ReactNode;
-  description: string;
+  description: ReactNode;
   icon: LucideIcon;
   /** Marks a card whose feature isn't built yet. */
   comingSoon?: boolean;
@@ -40,9 +40,9 @@ export function StatCard({
           </div>
         )}
 
-        <p className="mt-1 text-xs text-muted-foreground">
+        <div className="mt-1 text-xs text-muted-foreground">
           {description}
-        </p>
+        </div>
       </CardContent>
     </Card>
   );

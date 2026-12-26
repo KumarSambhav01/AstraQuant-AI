@@ -25,10 +25,6 @@ export const COMING_SOON_SECTIONS = {
     title: "Markets",
     description: "Indices, top gainers and losers, and live market movement.",
   },
-  portfolio: {
-    title: "Portfolio",
-    description: "Holdings, transactions, and realised and unrealised P/L.",
-  },
   news: {
     title: "News",
     description: "Financial news for markets, companies and your holdings.",

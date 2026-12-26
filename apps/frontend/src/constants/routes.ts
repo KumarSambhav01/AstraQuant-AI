@@ -14,6 +14,9 @@ export const ROUTES = {
   copilotForDocument: (documentId: string) =>
     `/copilot?document=${encodeURIComponent(documentId)}`,
   settings: "/settings",
+  notifications: "/notifications",
+  /** /notifications opened on the Alerts tab. */
+  alerts: "/notifications?tab=alerts",
   stock: (symbol: string) => `/stocks/${encodeURIComponent(symbol.toUpperCase())}`,
 } as const;
 

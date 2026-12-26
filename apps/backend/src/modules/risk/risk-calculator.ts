@@ -5,6 +5,7 @@ import { toDecimal } from '../portfolio/portfolio-decimal';
 import {
   ConcentrationLevel,
   RISK_CONCENTRATION_THRESHOLDS,
+  RISK_HOLDING_DROP_PERCENT,
   RISK_MARKET_DROP_PERCENT,
   UNCLASSIFIED_INDUSTRY,
 } from './risk.constants';
@@ -42,7 +43,15 @@ export interface RiskAnalysis {
   unpricedSymbols: string[];
   missingBetaSymbols: string[];
   missingIndustrySymbols: string[];
-  largestHolding: { symbol: string; value: Decimal; percent: Decimal } | null;
+  largestHolding: {
+    symbol: string;
+    value: Decimal;
+    percent: Decimal;
+    /** Scenario: this holding alone moves by dropPercent… */
+    dropPercent: Decimal;
+    /** …so the priced portfolio moves by weight × dropPercent. */
+    portfolioChangePercent: Decimal;
+  } | null;
   /** Herfindahl-Hirschman index on a 0–10,000 scale. */
   concentration: {
     hhi: Decimal;
@@ -123,10 +132,14 @@ export function analyzeRisk(
     (a, b) => b.value.comparedTo(a.value) || a.symbol.localeCompare(b.symbol),
   )[0];
 
+  const largestDrop = toDecimal(RISK_HOLDING_DROP_PERCENT);
+
   result.largestHolding = {
     symbol: largest.symbol,
     value: largest.value,
     percent: weight(largest.value).times(HUNDRED),
+    dropPercent: largestDrop,
+    portfolioChangePercent: weight(largest.value).times(largestDrop),
   };
 
   // HHI = Σ (weight in %)², 10,000 for a single holding.

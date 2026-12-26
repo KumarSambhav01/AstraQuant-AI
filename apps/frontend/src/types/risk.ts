@@ -13,7 +13,15 @@ export interface PortfolioRisk {
   currency: string;
   /** Value of holdings with a live price. */
   pricedValue: string;
-  largestHolding: { symbol: string; marketValue: string; percent: string } | null;
+  largestHolding: {
+    symbol: string;
+    marketValue: string;
+    percent: string;
+    /** Scenario: this holding alone moves by this percent (e.g. "-10.00"). */
+    dropPercent: string;
+    /** Resulting move of the priced portfolio, from the exact weight. */
+    portfolioChangePercent: string;
+  } | null;
   /** HHI on a 0–10,000 scale. */
   concentration: { hhi: number; level: ConcentrationLevel; effectiveHoldings: string } | null;
   industries: IndustryExposure[];

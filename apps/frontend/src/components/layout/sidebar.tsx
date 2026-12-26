@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  Bell,
   BriefcaseBusiness,
   ChevronLeft,
   ChevronRight,
@@ -62,6 +63,11 @@ const navigation = [
     label: "Documents",
     href: ROUTES.documents,
     icon: FileText,
+  },
+  {
+    label: "Alerts",
+    href: ROUTES.notifications,
+    icon: Bell,
   },
 ];
 

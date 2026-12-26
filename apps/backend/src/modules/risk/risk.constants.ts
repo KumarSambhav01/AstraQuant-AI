@@ -16,6 +16,9 @@ export const RISK_CONCENTRATION_THRESHOLDS = {
 /** Stress scenario: the whole market (S&P 500) falls 10 %. */
 export const RISK_MARKET_DROP_PERCENT = -10;
 
+/** Single-stock scenario: the largest holding alone falls 10 %. */
+export const RISK_HOLDING_DROP_PERCENT = -10;
+
 /** Holdings whose profile has no industry. */
 export const UNCLASSIFIED_INDUSTRY = 'Unclassified';
 

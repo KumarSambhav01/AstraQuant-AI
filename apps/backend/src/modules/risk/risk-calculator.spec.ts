@@ -38,6 +38,9 @@ describe('analyzeRisk', () => {
     expect(result.pricedValue.toFixed()).toBe('10000');
     expect(result.largestHolding).toMatchObject({ symbol: 'AAPL' });
     expect(result.largestHolding?.percent.toFixed()).toBe('60');
+    // AAPL alone falls 10 % → a 60 % holding moves the portfolio −6 %.
+    expect(result.largestHolding?.dropPercent.toFixed()).toBe('-10');
+    expect(result.largestHolding?.portfolioChangePercent.toFixed()).toBe('-6');
     // 60² + 30² + 10² = 4600
     expect(result.concentration?.hhi.toFixed()).toBe('4600');
     expect(result.concentration?.level).toBe(ConcentrationLevel.HIGH);

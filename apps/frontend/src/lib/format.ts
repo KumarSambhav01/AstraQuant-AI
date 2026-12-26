@@ -18,6 +18,20 @@ export function formatMoney(value: number | string): string {
   return Number.isFinite(amount) ? usd.format(amount) : "—";
 }
 
+const usdPrice = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 6,
+});
+
+/** A price target as entered (up to 6 decimals), e.g. "199.5" → "$199.50", "0.123456" → "$0.123456". */
+export function formatPrice(value: number | string): string {
+  const amount = typeof value === "string" ? Number(value) : value;
+
+  return Number.isFinite(amount) ? usdPrice.format(amount) : "—";
+}
+
 /** Signed USD change, e.g. "+$1.20" / "-$0.85". Accepts the API's decimal strings too. */
 export function formatSignedMoney(input: number | string): string {
   const value = typeof input === "string" ? Number(input) : input;

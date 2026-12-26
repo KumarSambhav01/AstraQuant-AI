@@ -50,6 +50,10 @@ export class RiskService {
         symbol: analysis.largestHolding.symbol,
         marketValue: money(analysis.largestHolding.value),
         percent: pct(analysis.largestHolding.percent),
+        dropPercent: pct(analysis.largestHolding.dropPercent),
+        portfolioChangePercent: pct(
+          analysis.largestHolding.portfolioChangePercent,
+        ),
       },
       concentration: analysis.concentration && {
         hhi: Number(

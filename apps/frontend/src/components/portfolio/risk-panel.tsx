@@ -174,7 +174,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           badge={largestHolding && <span className="text-base font-medium text-muted-foreground">{largestHolding.symbol}</span>}
           explanation={
             largestHolding
-              ? `${formatMoney(largestHolding.marketValue)} of your priced value sits in one company, so its news alone can move your portfolio by that share.`
+              ? `If ${largestHolding.symbol} falls ${Math.abs(Number(largestHolding.dropPercent))}%, your portfolio falls about ${formatPercent(Math.abs(Number(largestHolding.portfolioChangePercent)))}.`
               : "—"
           }
         />

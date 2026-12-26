@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ScheduleModule } from '@nestjs/schedule';
 
 import { LoggerModule } from './common/logger';
 import { DatabaseModule } from './infrastructure/database';
@@ -16,10 +17,13 @@ import { DocumentsModule } from './modules/documents';
 import { MarketsModule } from './modules/markets';
 import { ResearchModule } from './modules/research';
 import { RiskModule } from './modules/risk';
+import { NotificationsModule } from './modules/notifications';
+import { AlertsModule } from './modules/alerts';
 
 @Module({
   imports: [
     LoggerModule,
+    ScheduleModule.forRoot(),
     DatabaseModule,
     CacheModule,
     HealthModule,
@@ -35,6 +39,8 @@ import { RiskModule } from './modules/risk';
     MarketsModule,
     ResearchModule,
     RiskModule,
+    NotificationsModule,
+    AlertsModule,
   ],
 })
 export class AppModule {}

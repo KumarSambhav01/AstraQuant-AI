@@ -7,6 +7,7 @@ import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 import { QueryError } from "@/components/common/query-error";
 import { CompanyNews } from "@/components/news/company-news";
 import { PriceChange } from "@/components/market/price-change";
+import { SetAlertDialog } from "@/components/notifications/set-alert-dialog";
 import { TradingViewChart } from "@/components/stocks/tradingview-chart";
 import { WatchlistToggleButton } from "@/components/stocks/watchlist-toggle-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -61,6 +62,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
             <FileSearch />
             Research
           </Link>
+          <SetAlertDialog symbol={valid.data} />
           <WatchlistToggleButton symbol={valid.data} />
         </div>
       )}

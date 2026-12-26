@@ -13,6 +13,18 @@ export class LargestHoldingResponse {
 
   @ApiProperty({ example: '41.67', description: 'Percent of priced value' })
   percent!: string;
+
+  @ApiProperty({
+    example: '-10.00',
+    description: 'Scenario: this holding alone moves by this percent',
+  })
+  dropPercent!: string;
+
+  @ApiProperty({
+    example: '-4.17',
+    description: 'Resulting move of the priced portfolio (weight × dropPercent)',
+  })
+  portfolioChangePercent!: string;
 }
 
 export class ConcentrationResponse {

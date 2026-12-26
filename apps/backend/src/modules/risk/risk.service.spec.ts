@@ -61,6 +61,8 @@ describe('RiskService', () => {
         symbol: 'AAPL',
         marketValue: '3000.00',
         percent: '75.00',
+        dropPercent: '-10.00',
+        portfolioChangePercent: '-7.50',
       },
       concentration: { hhi: 6250, level: 'high', effectiveHoldings: '1.6' },
       beta: { value: '1.50', coveragePercent: '100.00' },

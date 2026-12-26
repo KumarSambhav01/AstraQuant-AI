@@ -10,7 +10,10 @@ export interface IndustryExposure {
 }
 
 export interface PortfolioRisk {
+  /** Always USD: every holding is converted before weights are computed. */
   currency: string;
+  currencyNote: string | null;
+  unconvertedSymbols: string[];
   /** Value of holdings with a live price. */
   pricedValue: string;
   largestHolding: {

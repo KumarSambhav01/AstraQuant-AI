@@ -20,7 +20,10 @@ export const NEWS_LIMITS = {
   MAX_ITEMS_PER_FEED: 100,
 } as const;
 
-export const NEWS_SYMBOL_PATTERN = /^[A-Z0-9.-]+$/;
+export const NEWS_SYMBOL_PATTERN = /^[A-Z0-9.&-]+$/;
+
+export const INDIAN_NEWS_UNAVAILABLE =
+  'News is not available for Indian stocks yet.';
 
 export const newsCacheKey = {
   market: (category: NewsCategory) => `news:market:${category}`,

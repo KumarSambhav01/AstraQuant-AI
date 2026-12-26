@@ -118,6 +118,41 @@ describe('AlertsService.create', () => {
     expect(String(notifications.rows[0].userId)).toBe(USER_A);
   });
 
+  it("stores an Indian stock's alert in INR and writes the message in rupees", async () => {
+    const { service, marketData, notifications } = setup();
+
+    marketData.getQuoteWithFallback.mockResolvedValueOnce({
+      data: { symbol: 'TCS.NS', price: 125000.5, currency: 'INR' },
+      stale: false,
+      fetchedAt: new Date().toISOString(),
+    } as never);
+
+    const created = await service.create(USER_A, {
+      symbol: 'TCS.NS',
+      direction: AlertDirection.ABOVE,
+      targetPrice: '120000',
+    });
+
+    expect(created).toMatchObject({
+      currency: 'INR',
+      status: AlertStatus.TRIGGERED,
+    });
+    expect(notifications.rows[0].message).toBe(
+      'TCS.NS is at ₹1,25,000.50, at or above your target of ₹1,20,000.00.',
+    );
+  });
+
+  it('labels alerts saved before currencies as USD and never compares across currencies', async () => {
+    const { service, alerts } = setup();
+    const legacy = seedAlert(alerts, USER_A);
+
+    expect((await service.list(USER_A, {})).items[0].currency).toBe('USD');
+    // An INR price never fires a USD target.
+    await expect(
+      service.evaluate([legacy], toDecimal('500'), 'INR'),
+    ).resolves.toBe(0);
+  });
+
   it('does not fire on a stale (cached fallback) quote', async () => {
     const { service, notifications } = setup(250, true);
 

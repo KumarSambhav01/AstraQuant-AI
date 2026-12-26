@@ -1,4 +1,7 @@
-export const RESEARCH_SYMBOL_PATTERN = /^[A-Z0-9.-]{1,20}$/;
+export const RESEARCH_SYMBOL_PATTERN = /^[A-Z0-9.&-]{1,20}$/;
+
+export const INDIAN_RESEARCH_UNAVAILABLE =
+  'Research is not available for Indian stocks yet.';
 
 /** Letters (any script), digits, spaces and . & ' - */
 export const RESEARCH_QUERY_PATTERN = /^[\p{L}\p{N} .&'-]+$/u;
@@ -28,7 +31,10 @@ export enum ReportPart {
 }
 
 export const researchCacheKey = {
-  search: (query: string) => `research:search:${query}`,
+  /** US results (Finnhub); v2 added the exchange label. */
+  search: (query: string) => `research:search:v2:${query}`,
+  /** NSE/BSE results (Indian provider). */
+  searchIndia: (query: string) => `research:search:in:${query}`,
   profile: (symbol: string) => `research:profile:${symbol}`,
   metrics: (symbol: string) => `research:metrics:${symbol}`,
   recommendations: (symbol: string) => `research:recommendations:${symbol}`,

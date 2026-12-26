@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AuthModule } from '../auth';
 import { JwtAuthGuard } from '../auth/guards';
+import { ExchangeRatesModule } from '../currency/exchange-rates.module';
 import { MarketDataModule } from '../market-data';
 import { UserModule } from '../users';
 
@@ -22,6 +23,7 @@ import {
     AuthModule,
     UserModule,
     MarketDataModule,
+    ExchangeRatesModule,
     MongooseModule.forFeature([
       { name: PortfolioTransaction.name, schema: PortfolioTransactionSchema },
       { name: PortfolioState.name, schema: PortfolioStateSchema },

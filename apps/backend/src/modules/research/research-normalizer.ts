@@ -206,7 +206,13 @@ export function normalizeSearchResults(
     if (!RESEARCH_SYMBOL_PATTERN.test(symbol)) continue;
 
     seen.add(symbol);
-    results.push({ symbol, name, type: textOrNull(item.type) });
+    results.push({
+      symbol,
+      name,
+      type: textOrNull(item.type),
+      exchange: 'US',
+      currency: 'USD',
+    });
   }
 
   const exact = query.toUpperCase();
@@ -217,4 +223,33 @@ export function normalizeSearchResults(
   }
 
   return results.slice(0, RESEARCH_LIMITS.SEARCH_MAX_RESULTS);
+}
+
+/**
+ * US and Indian results in one list: an exact ticker match first, then the
+ * two markets alternating so both stay visible, at most SEARCH_MAX_RESULTS.
+ */
+export function mergeSearchResults(
+  us: readonly SymbolSearchResultResponse[],
+  india: readonly SymbolSearchResultResponse[],
+  query: string,
+): SymbolSearchResultResponse[] {
+  const merged: SymbolSearchResultResponse[] = [];
+  const seen = new Set<string>();
+  const push = (item: SymbolSearchResultResponse | undefined) => {
+    if (item && !seen.has(item.symbol)) {
+      seen.add(item.symbol);
+      merged.push(item);
+    }
+  };
+  const exact = query.toUpperCase();
+
+  push([...us, ...india].find((r) => r.symbol === exact));
+
+  for (let i = 0; i < Math.max(us.length, india.length); i += 1) {
+    push(us[i]);
+    push(india[i]);
+  }
+
+  return merged.slice(0, RESEARCH_LIMITS.SEARCH_MAX_RESULTS);
 }

@@ -1,18 +1,41 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsOptional,
+  IsString,
+  Matches,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
 
-/** Same limits as RegisterDto.name. */
+const upper = ({ value }: { value: unknown }) =>
+  typeof value === 'string' ? value.trim().toUpperCase() : value;
+
+/** Send at least one field. name has the RegisterDto.name limits. */
 export class UpdateProfileDto {
-  @ApiProperty({ example: 'Ada Lovelace', minLength: 2, maxLength: 100 })
+  @ApiPropertyOptional({ example: 'Ada Lovelace', minLength: 2, maxLength: 100 })
+  @IsOptional()
   @Transform(trim)
   @IsString()
   @MinLength(2)
   @MaxLength(100)
-  name!: string;
+  name?: string;
+
+  @ApiPropertyOptional({
+    example: 'INR',
+    description:
+      'ISO 4217 code amounts are shown in; must be one of GET /currency/rates',
+  })
+  @IsOptional()
+  @Transform(upper)
+  @IsString()
+  @Matches(/^[A-Z]{3}$/, {
+    message: 'displayCurrency must be a 3-letter currency code',
+  })
+  displayCurrency?: string;
 }
 
 /** newPassword follows the RegisterDto.password rules. */
@@ -34,6 +57,7 @@ export class UserProfileResponse {
   @ApiProperty() id!: string;
   @ApiProperty() name!: string;
   @ApiProperty() email!: string;
+  @ApiProperty({ example: 'USD' }) displayCurrency!: string;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() createdAt!: Date;

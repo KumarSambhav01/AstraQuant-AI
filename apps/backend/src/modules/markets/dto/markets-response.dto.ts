@@ -61,6 +61,12 @@ export class InstrumentQuoteResponse {
   changePercent!: number | null;
 
   @ApiProperty({
+    example: 'USD',
+    description: 'Currency of price and change (index levels: the index currency)',
+  })
+  currency!: string;
+
+  @ApiProperty({
     type: String,
     nullable: true,
     example: '2026-12-26T21:00:00.000Z',
@@ -116,6 +122,12 @@ export class MarketOverviewResponse {
     description: 'SPY, QQQ, DIA and IWM. These are ETFs, not indices.',
   })
   etfs!: InstrumentQuoteResponse[];
+
+  @ApiProperty({
+    type: [InstrumentQuoteResponse],
+    description: 'Indian indices NIFTY 50 (^NSEI) and SENSEX (^BSESN), in points',
+  })
+  indices!: InstrumentQuoteResponse[];
 
   @ApiProperty({ type: MarketMoversResponse })
   movers!: MarketMoversResponse;

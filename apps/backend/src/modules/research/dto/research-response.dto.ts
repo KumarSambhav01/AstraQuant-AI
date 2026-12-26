@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+import type { StockExchange } from '../../market-data/market-symbols';
 import { ReportPart } from '../research.constants';
 
 export class SymbolSearchResultResponse {
@@ -11,17 +12,33 @@ export class SymbolSearchResultResponse {
 
   @ApiProperty({ type: String, nullable: true, example: 'Common Stock' })
   type!: string | null;
+
+  @ApiProperty({ enum: ['US', 'NSE', 'BSE'], example: 'US' })
+  exchange!: StockExchange;
+
+  @ApiProperty({ example: 'USD', description: 'Currency the listing trades in' })
+  currency!: string;
 }
 
 export class SymbolSearchResponse {
   @ApiProperty({ example: 'apple' })
   query!: string;
 
-  @ApiProperty({ type: [SymbolSearchResultResponse] })
+  @ApiProperty({
+    type: [SymbolSearchResultResponse],
+    description: 'US and NSE/BSE listings merged',
+  })
   results!: SymbolSearchResultResponse[];
 
   @ApiProperty()
   stale!: boolean;
+
+  @ApiProperty({
+    type: [String],
+    example: [],
+    description: 'Markets whose search failed: "US" and/or "IN"',
+  })
+  unavailableMarkets!: string[];
 }
 
 export class CompanyProfileResponse {

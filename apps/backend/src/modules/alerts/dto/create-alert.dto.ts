@@ -7,7 +7,10 @@ import { IsDecimalString } from '../../portfolio/validators/is-decimal-string.va
 import { ALERT_LIMITS, AlertDirection } from '../alerts.constants';
 
 export class CreateAlertDto {
-  @ApiProperty({ example: 'AAPL', description: 'US stock ticker' })
+  @ApiProperty({
+    example: 'AAPL',
+    description: 'Ticker: US (AAPL), NSE (RELIANCE.NS) or BSE (500325.BO)',
+  })
   @Transform(({ value }: { value: unknown }) =>
     typeof value === 'string' ? value.trim().toUpperCase() : value,
   )
@@ -25,7 +28,7 @@ export class CreateAlertDto {
 
   @ApiProperty({
     example: '200.00',
-    description: `Positive decimal string, at most ${ALERT_LIMITS.TARGET_PRICE_DECIMALS} decimals (USD)`,
+    description: `Positive decimal string, at most ${ALERT_LIMITS.TARGET_PRICE_DECIMALS} decimals, in the stock's own currency (USD for US, INR for NSE/BSE)`,
   })
   @IsDecimalString({ maxDecimals: ALERT_LIMITS.TARGET_PRICE_DECIMALS })
   targetPrice!: string;

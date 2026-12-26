@@ -9,7 +9,8 @@ import { OTHER_COLOR } from "@/components/portfolio/allocation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePortfolioRisk } from "@/hooks/use-portfolio";
-import { formatMoney, formatPercent, formatSignedMoney, formatSignedPercent } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatPercent, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ConcentrationLevel, PortfolioRisk } from "@/types/risk";
 
@@ -68,6 +69,9 @@ function CoverageNotice({ risk }: { risk: PortfolioRisk }) {
   if (coverage.missingIndustrySymbols.length > 0) {
     lines.push(`No industry for ${list(coverage.missingIndustrySymbols)}: shown as “${UNCLASSIFIED}”.`);
   }
+  if ((risk.unconvertedSymbols?.length ?? 0) > 0) {
+    lines.push(`No exchange rate for ${list(risk.unconvertedSymbols)}: left out until rates are back.`);
+  }
 
   if (lines.length === 0) return null;
 
@@ -90,6 +94,8 @@ function CoverageNotice({ risk }: { risk: PortfolioRisk }) {
 }
 
 function IndustryExposureCard({ risk }: { risk: PortfolioRisk }) {
+  const money = useMoney();
+
   return (
     <Card>
       <CardHeader>
@@ -104,7 +110,7 @@ function IndustryExposureCard({ risk }: { risk: PortfolioRisk }) {
                 <span className="font-medium">{row.industry}</span>
                 <span className="tabular-nums">
                   {formatPercent(row.percent)}
-                  <span className="ml-2 text-muted-foreground">{formatMoney(row.marketValue)}</span>
+                  <span className="ml-2 text-muted-foreground">{money.format(row.marketValue)}</span>
                 </span>
               </div>
               <div
@@ -130,6 +136,9 @@ function IndustryExposureCard({ risk }: { risk: PortfolioRisk }) {
 }
 
 function RiskContent({ risk }: { risk: PortfolioRisk }) {
+  // Risk amounts come back in USD (each holding converted first).
+  const money = useMoney();
+
   if (risk.coverage.holdingsCount === 0) {
     return (
       <Card>
@@ -208,7 +217,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           value={
             marketDrop ? (
               <span className={Number(marketDrop.estimatedChangeValue) < 0 ? "text-red-600 dark:text-red-400" : "text-emerald-600 dark:text-emerald-400"}>
-                {formatSignedMoney(marketDrop.estimatedChangeValue)}
+                {money.format(marketDrop.estimatedChangeValue, "USD", { signed: true })}
               </span>
             ) : (
               "—"
@@ -216,7 +225,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           }
           explanation={
             marketDrop
-              ? `Estimate: about ${formatSignedPercent(marketDrop.estimatedChangePercent)} on ${formatMoney(marketDrop.coveredValue)} of holdings, from beta × the market move. Real losses can differ.`
+              ? `Estimate: about ${formatSignedPercent(marketDrop.estimatedChangePercent)} on ${money.format(marketDrop.coveredValue)} of holdings, from beta × the market move. Real losses can differ.`
               : "Needs a beta for at least one holding."
           }
         />
@@ -228,7 +237,9 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
         <span>
           Based on live prices and Finnhub company data (beta is measured against the S&amp;P 500). There is no volatility
-          figure because price history isn&apos;t available. Estimates, not investment advice.
+          figure because price history isn&apos;t available. Indian stocks have no industry or beta yet. Estimates, not
+          investment advice.
+          {risk.currencyNote && ` ${risk.currencyNote}`}
         </span>
       </p>
     </div>

@@ -4,6 +4,7 @@ import { QueryError } from "@/components/common/query-error";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
 import { EtfCards } from "@/components/markets/etf-cards";
+import { IndexCards } from "@/components/markets/index-cards";
 import { MarketStatusCard } from "@/components/markets/market-status-card";
 import { MoversCard } from "@/components/markets/movers-card";
 import { StaleNotice } from "@/components/markets/stale-notice";
@@ -33,7 +34,8 @@ export function MarketsView() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Markets</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          US market snapshot from Finnhub. Prices in USD; quotes refresh every minute.
+          US market snapshot from Finnhub plus NIFTY 50 and SENSEX. Prices shown in your display currency; quotes
+          refresh every minute.
         </p>
       </div>
 
@@ -64,6 +66,20 @@ export function MarketsView() {
               <EtfCards etfs={overview.data.etfs} />
             </SectionBoundary>
           </section>
+
+          {(overview.data.indices?.length ?? 0) > 0 && (
+            <section aria-labelledby="india-heading" className="space-y-3">
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="india-heading" className="text-lg font-semibold">
+                  Indian indices
+                </h2>
+                <p className="text-xs text-muted-foreground">NSE and BSE benchmark levels, in points.</p>
+              </div>
+              <SectionBoundary label="Indian indices">
+                <IndexCards indices={overview.data.indices} />
+              </SectionBoundary>
+            </section>
+          )}
 
           <SectionBoundary label="Top movers">
             <MoversCard movers={overview.data.movers} marketOpen={overview.data.status?.isOpen ?? null} />

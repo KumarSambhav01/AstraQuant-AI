@@ -35,8 +35,10 @@ export interface PriceAlert {
   id: string;
   symbol: string;
   direction: AlertDirection;
-  /** Decimal string (USD). */
+  /** Decimal string in `currency`. */
   targetPrice: string;
+  /** The stock's own currency (target and triggered price). */
+  currency: string;
   status: AlertStatus;
   triggeredAt: string | null;
   triggeredPrice: string | null;

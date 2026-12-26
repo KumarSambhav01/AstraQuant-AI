@@ -1,7 +1,16 @@
-import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { CACHE_TTL } from '../../infrastructure/cache';
 import { MarketDataService, type CachedResult } from '../market-data';
+import {
+  currencyForSymbol,
+  isIndianSymbol,
+} from '../market-data/market-symbols';
 
 import {
   CompanyProfileResponse,
@@ -9,8 +18,10 @@ import {
   KeyMetricsResponse,
   NextEarningsResponse,
   SymbolSearchResponse,
+  SymbolSearchResultResponse,
 } from './dto/research-response.dto';
 import {
+  mergeSearchResults,
   normalizeMetrics,
   normalizePeers,
   normalizeProfile,
@@ -19,12 +30,20 @@ import {
   normalizeUpcomingEarnings,
 } from './research-normalizer';
 import {
+  INDIAN_RESEARCH_UNAVAILABLE,
   RESEARCH_LIMITS,
   ReportPart,
   researchCacheKey,
 } from './research.constants';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** "Nothing known" without asking a provider (no NSE/BSE company data yet). */
+const noData = <T>(): CachedResult<T | null> => ({
+  data: null,
+  stale: false,
+  fetchedAt: new Date().toISOString(),
+});
 
 /** YYYY-MM-DD in UTC, as Finnhub expects. */
 const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
@@ -43,26 +62,68 @@ export class ResearchService {
 
   constructor(private readonly marketDataService: MarketDataService) {}
 
+  /**
+   * US (Finnhub) and NSE/BSE (Indian provider) listings, each cached 24 h
+   * and loaded on its own: one market failing leaves the other's results.
+   * Both failing throws the US error.
+   */
   async search(query: string): Promise<SymbolSearchResponse> {
     const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
-    const result = await this.marketDataService.cached(
-      researchCacheKey.search(normalized),
-      CACHE_TTL.SYMBOL_SEARCH,
-      async () =>
-        normalizeSearchResults(
-          await this.marketDataService.searchSymbols(normalized),
-          normalized,
-        ),
-    );
+    const md = this.marketDataService;
+    const [us, india] = await Promise.allSettled([
+      md.cached(researchCacheKey.search(normalized), CACHE_TTL.SYMBOL_SEARCH, async () =>
+        normalizeSearchResults(await md.searchSymbols(normalized), normalized),
+      ),
+      md.cached(
+        researchCacheKey.searchIndia(normalized),
+        CACHE_TTL.SYMBOL_SEARCH,
+        async (): Promise<SymbolSearchResultResponse[]> =>
+          (await md.searchIndianSymbols(normalized)).map((hit) => ({
+            ...hit,
+            currency: currencyForSymbol(hit.symbol),
+          })),
+      ),
+    ]);
 
-    return { query: normalized, results: result.data, stale: result.stale };
+    if (us.status === 'rejected' && india.status === 'rejected') {
+      throw us.reason;
+    }
+
+    const unavailableMarkets: string[] = [];
+
+    for (const [market, result] of [
+      ['US', us],
+      ['IN', india],
+    ] as const) {
+      if (result.status === 'rejected') {
+        unavailableMarkets.push(market);
+        this.logger.warn(
+          `Symbol search (${market}) failed: ${errorMessage(result.reason)}`,
+        );
+      }
+    }
+
+    const ok = (r: typeof us) => (r.status === 'fulfilled' ? r.value : null);
+
+    return {
+      query: normalized,
+      results: mergeSearchResults(
+        ok(us)?.data ?? [],
+        ok(india)?.data ?? [],
+        normalized,
+      ),
+      stale: Boolean(ok(us)?.stale || ok(india)?.stale),
+      unavailableMarkets,
+    };
   }
 
-  /** Company profile from the shared cache (null for an unknown symbol). */
+  /** Company profile from the shared cache (null for an unknown symbol, and for NSE/BSE). */
   getProfile(
     symbol: string,
   ): Promise<CachedResult<CompanyProfileResponse | null>> {
     const md = this.marketDataService;
+
+    if (isIndianSymbol(symbol)) return Promise.resolve(noData());
 
     return md.cached(
       researchCacheKey.profile(symbol),
@@ -74,6 +135,8 @@ export class ResearchService {
   /** Key metrics (incl. beta) from the shared cache. */
   getMetrics(symbol: string): Promise<CachedResult<KeyMetricsResponse | null>> {
     const md = this.marketDataService;
+
+    if (isIndianSymbol(symbol)) return Promise.resolve(noData());
 
     return md.cached(
       researchCacheKey.metrics(symbol),
@@ -89,6 +152,11 @@ export class ResearchService {
   async getReport(rawSymbol: string): Promise<CompanyReportResponse> {
     const symbol = rawSymbol.trim().toUpperCase();
     const md = this.marketDataService;
+
+    // Company data comes from Finnhub, which covers US listings only.
+    if (isIndianSymbol(symbol)) {
+      throw new BadRequestException(INDIAN_RESEARCH_UNAVAILABLE);
+    }
 
     const parts = await Promise.allSettled([
       this.getProfile(symbol),

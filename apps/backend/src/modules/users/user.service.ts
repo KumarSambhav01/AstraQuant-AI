@@ -41,10 +41,17 @@ export class UserService {
   }
 
   async updateName(id: string, name: string): Promise<UserDocument | null> {
+    return this.updateProfile(id, { name });
+  }
+
+  async updateProfile(
+    id: string,
+    changes: { name?: string; displayCurrency?: string },
+  ): Promise<UserDocument | null> {
     return this.userModel
       .findByIdAndUpdate(
         id,
-        { $set: { name } },
+        { $set: changes },
         { new: true, runValidators: true },
       )
       .exec();

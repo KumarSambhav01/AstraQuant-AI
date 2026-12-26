@@ -7,6 +7,9 @@ import { Loader2, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { FormAlert } from "@/components/auth/form-alert";
+import { CurrencyPicker } from "@/components/currency/currency-picker";
+import { RatesAttribution } from "@/components/currency/rates-attribution";
+import { useDisplayCurrency, useExchangeRates } from "@/hooks/use-money";
 import { FormField } from "@/components/auth/form-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
@@ -229,16 +232,44 @@ function AppearanceCard() {
   );
 }
 
+function CurrencyCard() {
+  const currency = useDisplayCurrency();
+  const rates = useExchangeRates();
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Display currency</CardTitle>
+        <CardDescription>
+          Every amount is shown in this currency, converted at today&apos;s rate. Stocks keep their own currency
+          (USD for US, INR for NSE/BSE) in forms and records.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-3">
+        <CurrencyPicker variant="full" />
+        {rates.isPending ? (
+          <p className="text-xs text-muted-foreground">Loading exchange rates…</p>
+        ) : rates.isError ? (
+          <FormAlert messages={getApiErrorMessages(rates.error)} />
+        ) : (
+          <RatesAttribution currency={currency} rates={rates.data} />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 export function SettingsView() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-        <p className="mt-1 text-sm text-muted-foreground">Profile, password and appearance.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency and appearance.</p>
       </div>
 
       <ProfileCard />
       <PasswordCard />
+      <CurrencyCard />
       <AppearanceCard />
     </div>
   );

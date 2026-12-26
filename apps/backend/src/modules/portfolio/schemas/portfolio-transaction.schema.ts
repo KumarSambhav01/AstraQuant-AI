@@ -55,6 +55,10 @@ export class PortfolioTransaction {
   @Prop({ required: true, type: Date })
   executedAt!: Date;
 
+  /** The stock's own currency for price and fees (ISO 4217). Older records: USD. */
+  @Prop({ type: String, default: 'USD', uppercase: true, match: /^[A-Z]{3}$/ })
+  currency!: string;
+
   @Prop({ trim: true, maxlength: 500 })
   notes?: string;
 

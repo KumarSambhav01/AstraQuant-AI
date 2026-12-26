@@ -13,6 +13,12 @@ import { symbolSchema } from "@/lib/validations/watchlist";
 
 const DEBOUNCE_MS = 300;
 
+/** Result exchanges, plus the market codes in `unavailableMarkets` (US, IN). */
+const EXCHANGE_LABELS: Record<string, string> = { US: "US", NSE: "NSE", BSE: "BSE", IN: "Indian (NSE/BSE)" };
+
+const NO_MATCH_MESSAGE =
+  "No matches. Only companies listed on a stock exchange (US, NSE or BSE) appear here; private companies can't be searched.";
+
 interface SymbolComboboxProps {
   /** Called with an upper-case ticker. */
   onSelect: (symbol: string) => void;
@@ -83,7 +89,7 @@ export function SymbolCombobox({
 
     if (looksLikeTicker && ticker.success) return choose(ticker.data);
 
-    setError(parsed.success ? "No matching company found" : (parsed.error.issues[0]?.message ?? "Invalid search"));
+    setError(parsed.success ? NO_MATCH_MESSAGE : (parsed.error.issues[0]?.message ?? "Invalid search"));
     setOpen(false);
   };
 
@@ -128,7 +134,9 @@ export function SymbolCombobox({
   } else if (search.isError) {
     status = getApiErrorMessages(search.error)[0];
   } else if (resultsAreCurrent && results.length === 0) {
-    status = "No matching US companies";
+    status = NO_MATCH_MESSAGE;
+  } else if (resultsAreCurrent && (search.data?.unavailableMarkets?.length ?? 0) > 0) {
+    status = `${search.data?.unavailableMarkets?.map((m) => EXCHANGE_LABELS[m] ?? m).join(", ")} search is unavailable right now.`;
   }
 
   const activeId = activeIndex >= 0 && results[activeIndex] ? `${id}-option-${activeIndex}` : undefined;
@@ -194,11 +202,11 @@ export function SymbolCombobox({
                   index === activeIndex && "bg-accent text-accent-foreground",
                 )}
               >
-                <span className="w-16 shrink-0 font-semibold">{result.symbol}</span>
+                <span className="w-24 shrink-0 truncate font-semibold">{result.symbol}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">{result.name}</span>
-                {result.type && (
-                  <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">{result.type}</span>
-                )}
+                <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  {EXCHANGE_LABELS[result.exchange] ?? result.exchange ?? "US"}
+                </span>
               </li>
             ))}
           </ul>

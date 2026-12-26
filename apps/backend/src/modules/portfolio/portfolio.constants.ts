@@ -3,7 +3,11 @@ export enum TransactionType {
   SELL = 'SELL',
 }
 
-/** Portfolio is USD-only for now (Finnhub quotes US listings in USD). */
+/**
+ * Currency of portfolio totals. Each transaction and holding keeps its
+ * stock's own currency (USD for US listings, INR for NSE/BSE); totals,
+ * allocation and risk convert every holding to USD first.
+ */
 export const PORTFOLIO_CURRENCY = 'USD';
 
 /**
@@ -26,4 +30,5 @@ export const TRANSACTIONS_PAGINATION = {
   MAX_LIMIT: 100,
 } as const;
 
-export const SYMBOL_PATTERN = /^[A-Z0-9.-]+$/;
+/** Letters, digits, ".", "-" and "&" (e.g. M&M.NS). */
+export const SYMBOL_PATTERN = /^[A-Z0-9.&-]+$/;

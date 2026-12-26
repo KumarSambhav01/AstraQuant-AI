@@ -123,10 +123,26 @@ export class RiskCoverageResponse {
 }
 
 export class PortfolioRiskResponse {
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({
+    example: 'USD',
+    description: 'Every holding is converted to USD before weights are computed',
+  })
   currency!: string;
 
-  @ApiProperty({ example: '30000.00', description: 'Value of priced holdings' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set when non-USD holdings were converted (currency gains not included)',
+  })
+  currencyNote!: string | null;
+
+  @ApiProperty({
+    type: [String],
+    description: 'Holdings left out because no exchange rate was available',
+  })
+  unconvertedSymbols!: string[];
+
+  @ApiProperty({ example: '30000.00', description: 'USD value of priced holdings' })
   pricedValue!: string;
 
   @ApiProperty({ type: LargestHoldingResponse, nullable: true })

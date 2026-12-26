@@ -22,11 +22,43 @@ function setup() {
       return Promise.resolve();
     }),
   };
+  const indianProvider = {
+    name: 'test',
+    getQuote: jest.fn((symbol: string) =>
+      Promise.resolve({
+        symbol,
+        price: 1228.8,
+        change: -6.2,
+        changePercent: -0.5,
+        high: 1235.6,
+        low: 1223,
+        open: 1235,
+        previousClose: 1235,
+        timestamp: 1798106887,
+        currency: 'INR',
+        exchange: 'NSE',
+      }),
+    ),
+    getHistory: jest.fn((symbol: string, range: string) =>
+      Promise.resolve({
+        symbol,
+        currency: 'INR',
+        range,
+        interval: '1d',
+        points: [{ time: 1, close: 1200 }],
+      }),
+    ),
+    search: jest.fn().mockResolvedValue([]),
+  };
 
   return {
     store,
     cacheService,
-    service: new MarketDataService(cacheService as never),
+    indianProvider,
+    service: new MarketDataService(
+      cacheService as never,
+      indianProvider as never,
+    ),
   };
 }
 
@@ -203,6 +235,73 @@ describe('MarketDataService', () => {
       await expect(
         service.getEarningsCalendar('2026-12-26', '2027-01-08', 'AAPL'),
       ).rejects.toMatchObject({ status: 502 });
+    });
+  });
+
+  describe('market routing', () => {
+    it('sends NSE/BSE symbols and Indian indices to the Indian provider, never to Finnhub', async () => {
+      const { service, indianProvider } = setup();
+      const fetchMock = jest.fn();
+
+      global.fetch = fetchMock;
+
+      const quote = await service.getQuote('reliance.ns');
+
+      expect(quote).toMatchObject({ symbol: 'RELIANCE.NS', currency: 'INR' });
+      await service.getQuote('M&M.BO');
+      await service.getQuote('^NSEI');
+      expect(indianProvider.getQuote.mock.calls.map(([s]) => s)).toEqual([
+        'RELIANCE.NS',
+        'M&M.BO',
+        '^NSEI',
+      ]);
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('labels Finnhub quotes USD, also for quotes cached before currencies', async () => {
+      const { service, store } = setup();
+
+      global.fetch = jest.fn().mockResolvedValue(
+        jsonResponse(200, { c: 10, d: 1, dp: 10, h: 11, l: 9, o: 9, pc: 9, t: 1 }),
+      );
+
+      await expect(service.getQuote('AAPL')).resolves.toMatchObject({
+        currency: 'USD',
+        exchange: 'US',
+      });
+
+      store.set('market:quote:MSFT', { symbol: 'MSFT', price: 5 });
+      await expect(service.getQuote('MSFT')).resolves.toMatchObject({
+        currency: 'USD',
+      });
+    });
+
+    it('rejects unknown index symbols', async () => {
+      const { service } = setup();
+
+      await expect(service.getQuote('^GSPC')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('serves price history for Indian stocks only, with a stale fallback', async () => {
+      const { service, indianProvider } = setup();
+
+      await expect(
+        service.getPriceHistory('TCS.NS', '1M'),
+      ).resolves.toMatchObject({ stale: false, data: { currency: 'INR' } });
+      await expect(service.getPriceHistory('AAPL', '1M')).rejects.toMatchObject(
+        { status: 400 },
+      );
+
+      jest.useFakeTimers({ now: Date.now() + 60 * 60 * 1000 });
+      indianProvider.getHistory.mockRejectedValueOnce(
+        new HttpException('busy', 503),
+      );
+
+      await expect(
+        service.getPriceHistory('TCS.NS', '1M'),
+      ).resolves.toMatchObject({ stale: true });
     });
   });
 });

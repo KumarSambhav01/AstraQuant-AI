@@ -32,7 +32,10 @@ export class TransactionResponse {
   })
   netAmount!: string;
 
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({
+    example: 'USD',
+    description: "The stock's own currency (price, fees and amounts)",
+  })
   currency!: string;
 
   @ApiProperty({ example: '2026-12-01T14:30:00.000Z' })
@@ -80,6 +83,12 @@ export class HoldingResponse {
   @ApiProperty({ example: 'AAPL' })
   symbol!: string;
 
+  @ApiProperty({
+    example: 'USD',
+    description: 'Currency of averageCost, costBasis, price, marketValue and P/L',
+  })
+  currency!: string;
+
   @ApiProperty({ example: '10' })
   quantity!: string;
 
@@ -104,8 +113,42 @@ export class HoldingResponse {
   @ApiProperty({ example: '0.00' })
   realizedPnl!: string;
 
-  @ApiProperty({ type: String, nullable: true, example: '62.50', description: 'Percent of the priced portfolio value' })
+  @ApiProperty({ type: String, nullable: true, example: '62.50', description: 'Percent of the priced portfolio value in USD' })
   allocationPercent!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '1', description: 'Units of `currency` per 1 USD used for the USD figures; null when no rate is available' })
+  usdRate!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '1873.50', description: 'costBasis in USD at the current rate' })
+  costBasisUsd!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '1951.00', description: 'marketValue in USD at the current rate' })
+  marketValueUsd!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '77.50' })
+  unrealizedPnlUsd!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '0.00' })
+  realizedPnlUsd!: string | null;
+}
+
+export class PortfolioExchangeRatesResponse {
+  @ApiProperty({ example: 'USD' })
+  base!: string;
+
+  @ApiProperty({
+    type: 'object',
+    additionalProperties: { type: 'string' },
+    example: { INR: '85.45' },
+    description: 'Rates used (units per 1 USD), only for currencies held',
+  })
+  rates!: Record<string, string>;
+
+  @ApiProperty({ example: '2026-12-26T00:02:31.000Z' })
+  updatedAt!: string;
+
+  @ApiProperty()
+  stale!: boolean;
 }
 
 export class PortfolioTotalsResponse {
@@ -132,7 +175,7 @@ export class PortfolioTotalsResponse {
 }
 
 export class HoldingsResponse {
-  @ApiProperty({ example: 'USD' })
+  @ApiProperty({ example: 'USD', description: 'Currency of totals and of every *Usd field' })
   currency!: string;
 
   @ApiProperty({ type: [HoldingResponse] })
@@ -149,6 +192,26 @@ export class HoldingsResponse {
     description: 'Priced with the last saved quote because the provider failed',
   })
   stalePriceSymbols!: string[];
+
+  @ApiProperty({
+    type: [String],
+    description: 'Holdings left out of USD totals because no exchange rate was available',
+  })
+  unconvertedSymbols!: string[];
+
+  @ApiProperty({
+    type: PortfolioExchangeRatesResponse,
+    nullable: true,
+    description: 'Rates used for non-USD holdings; null when every holding is USD',
+  })
+  exchangeRates!: PortfolioExchangeRatesResponse | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Set when non-USD holdings were converted: currency gains are not included',
+  })
+  currencyNote!: string | null;
 
   @ApiProperty({ example: '2026-12-26T10:00:00.000Z' })
   asOf!: string;

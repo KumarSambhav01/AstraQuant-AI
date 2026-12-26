@@ -1,10 +1,12 @@
+"use client";
+
 import Link from "next/link";
 import { TrendingDown, TrendingUp } from "lucide-react";
 
 import { QuoteChange } from "@/components/markets/quote-change";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
-import { formatOptionalMoney } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
 import type { InstrumentQuote, MarketMovers } from "@/types/markets";
 
 function MoverList({
@@ -18,6 +20,8 @@ function MoverList({
   items: InstrumentQuote[];
   empty: string;
 }) {
+  const money = useMoney();
+
   return (
     <section aria-label={title}>
       <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium">
@@ -39,8 +43,13 @@ function MoverList({
                   <p className="truncate text-xs text-muted-foreground">{item.name}</p>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="text-sm font-medium tabular-nums">{formatOptionalMoney(item.price)}</p>
-                  <QuoteChange change={item.change} changePercent={item.changePercent} className="text-xs" />
+                  <p className="text-sm font-medium tabular-nums">{money.format(item.price, item.currency)}</p>
+                  <QuoteChange
+                    change={item.change}
+                    changePercent={item.changePercent}
+                    currency={item.currency}
+                    className="text-xs"
+                  />
                 </div>
               </Link>
             </li>

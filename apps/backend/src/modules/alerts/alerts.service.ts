@@ -10,6 +10,7 @@ import type { Decimal } from 'decimal.js';
 import { Connection, Model, Types } from 'mongoose';
 
 import { MarketDataService } from '../market-data';
+import { currencyForSymbol } from '../market-data/market-symbols';
 import { NotificationsService, NotificationType } from '../notifications';
 import { toDecimal } from '../portfolio/portfolio-decimal';
 
@@ -40,6 +41,8 @@ export interface StoredAlert {
   symbol: string;
   direction: AlertDirection;
   targetPrice: Types.Decimal128;
+  /** Missing on alerts saved before currencies: USD. */
+  currency?: string;
   status: AlertStatus;
   triggeredAt?: Date | null;
   triggeredPrice?: Types.Decimal128 | null;
@@ -92,11 +95,12 @@ export class AlertsService {
     await this.assertBelowLimit(ownerId);
 
     const quote = await this.quoteForNewAlert(symbol);
+    const currency = quote.data.currency ?? currencyForSymbol(symbol);
 
     let created: PriceAlertDocument;
 
     try {
-      created = await this.alertModel.create(key);
+      created = await this.alertModel.create({ ...key, currency });
     } catch (error: unknown) {
       if (isDuplicateKeyError(error)) throw duplicateError();
 
@@ -122,7 +126,7 @@ export class AlertsService {
     const price = quote && !quote.stale ? quotePrice(quote.data.price) : null;
 
     // A failure here is logged by evaluate(); the scheduled check retries.
-    if (price) await this.evaluate([alert], price);
+    if (price) await this.evaluate([alert], price, currency);
 
     return this.getOwned(ownerId, alert._id);
   }
@@ -173,11 +177,14 @@ export class AlertsService {
   async evaluate(
     alerts: readonly StoredAlert[],
     price: Decimal,
+    priceCurrency = 'USD',
   ): Promise<number> {
     let fired = 0;
 
     for (const alert of alerts) {
       if (alert.status !== AlertStatus.ACTIVE) continue;
+      // A target is only compared with a price in the same currency.
+      if ((alert.currency ?? 'USD') !== priceCurrency) continue;
 
       const target = toDecimal(alert.targetPrice.toString());
 
@@ -237,6 +244,7 @@ export class AlertsService {
               updated.direction,
               toDecimal(updated.targetPrice.toString()),
               price,
+              updated.currency ?? 'USD',
             ),
             symbol: updated.symbol,
             alertId: updated._id,
@@ -310,6 +318,7 @@ export class AlertsService {
       symbol: alert.symbol,
       direction: alert.direction,
       targetPrice: alert.targetPrice.toString(),
+      currency: alert.currency ?? 'USD',
       status: alert.status,
       triggeredAt: alert.triggeredAt ? alert.triggeredAt.toISOString() : null,
       triggeredPrice: alert.triggeredPrice

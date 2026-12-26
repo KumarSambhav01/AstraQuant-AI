@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
 
@@ -21,6 +21,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreateTransaction } from "@/hooks/use-portfolio";
 import { getApiErrorMessages } from "@/lib/api";
+import { currencyForSymbol } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import {
   createTransactionSchema,
@@ -79,6 +80,10 @@ export function AddTransactionDialog() {
     resolver: zodResolver(createTransactionSchema),
     defaultValues: emptyValues(),
   });
+
+  // The stock's own currency: INR for NSE (.NS) / BSE (.BO), USD for US. The backend stores the same.
+  const typedSymbol = useWatch({ control, name: "symbol" });
+  const currency = currencyForSymbol(typedSymbol.trim().toUpperCase());
 
   const openDialog = () => {
     reset(emptyValues());
@@ -140,7 +145,10 @@ export function AddTransactionDialog() {
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Add transaction</DialogTitle>
-            <DialogDescription>Record a buy or sell. Prices and fees are in USD.</DialogDescription>
+            <DialogDescription>
+              Record a buy or sell. Enter price and fees in the stock&apos;s own currency (USD for US stocks, INR for
+              NSE .NS and BSE .BO).
+            </DialogDescription>
           </DialogHeader>
 
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
@@ -179,7 +187,7 @@ export function AddTransactionDialog() {
               <FormField id="tx-symbol" label="Symbol" error={errors.symbol?.message}>
                 <Input
                   {...inputProps("symbol")}
-                  placeholder="AAPL"
+                  placeholder="AAPL or RELIANCE.NS"
                   autoComplete="off"
                   autoCapitalize="characters"
                   spellCheck={false}
@@ -208,7 +216,7 @@ export function AddTransactionDialog() {
                 />
               </FormField>
 
-              <FormField id="tx-price" label="Price per share" error={errors.price?.message}>
+              <FormField id="tx-price" label={`Price per share (${currency})`} error={errors.price?.message}>
                 <Input
                   {...inputProps("price")}
                   inputMode="decimal"
@@ -218,7 +226,7 @@ export function AddTransactionDialog() {
                 />
               </FormField>
 
-              <FormField id="tx-fees" label="Fees (optional)" error={errors.fees?.message}>
+              <FormField id="tx-fees" label={`Fees (${currency}, optional)`} error={errors.fees?.message}>
                 <Input
                   {...inputProps("fees")}
                   inputMode="decimal"

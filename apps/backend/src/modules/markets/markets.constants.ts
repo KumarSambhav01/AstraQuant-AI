@@ -18,6 +18,12 @@ export const MARKET_ETFS: readonly (MarketInstrument & { tracks: string })[] = [
   { symbol: 'IWM', name: 'iShares Russell 2000 ETF', tracks: 'Russell 2000' },
 ];
 
+/** Indian indices (the index itself, quoted in points by the Indian provider). */
+export const INDIAN_INDICES: readonly MarketInstrument[] = [
+  { symbol: '^NSEI', name: 'NIFTY 50' },
+  { symbol: '^BSESN', name: 'SENSEX' },
+];
+
 /**
  * Fixed list of 20 large US companies. Movers are computed among these only
  * (the free data plan has no market-wide screener).

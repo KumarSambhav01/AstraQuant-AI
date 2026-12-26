@@ -19,6 +19,7 @@ import { ResearchModule } from './modules/research';
 import { RiskModule } from './modules/risk';
 import { NotificationsModule } from './modules/notifications';
 import { AlertsModule } from './modules/alerts';
+import { CurrencyModule } from './modules/currency';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { AlertsModule } from './modules/alerts';
     RiskModule,
     NotificationsModule,
     AlertsModule,
+    CurrencyModule,
   ],
 })
 export class AppModule {}

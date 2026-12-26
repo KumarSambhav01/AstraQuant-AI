@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
-import { AlertTriangle, BriefcaseBusiness } from "lucide-react";
+import { AlertTriangle, BriefcaseBusiness, Info } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
 import { SectionBoundary } from "@/components/common/section-boundary";
@@ -19,6 +19,7 @@ import { TransactionsCard } from "@/components/portfolio/transactions-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useMoney } from "@/hooks/use-money";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
 import type { PortfolioSummary } from "@/types/portfolio";
 
@@ -44,7 +45,39 @@ function UnpricedNotice({ symbols }: { symbols: string[] }) {
   );
 }
 
+/** Shown when the portfolio holds non-USD stocks: how totals were converted. */
+function CurrencyNote({ summary }: { summary: PortfolioSummary }) {
+  const money = useMoney();
+
+  if (!summary.currencyNote) return null;
+
+  const rates = summary.exchangeRates;
+
+  return (
+    <div
+      role="note"
+      className="flex gap-2.5 rounded-lg border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground"
+    >
+      <Info className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <p>
+        {summary.currencyNote}
+        {rates && Object.keys(rates.rates).length > 0 && (
+          <>
+            {" "}
+            Rates used:{" "}
+            {Object.entries(rates.rates)
+              .map(([code, rate]) => `1 USD = ${money.formatIn(rate, code, { precise: true })}`)
+              .join(", ")}
+            {rates.stale && " (saved copy)"}.
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
 function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
+  const money = useMoney();
   const { slices, colorBySymbol } = useMemo(
     () => buildAllocation(summary.holdings),
     [summary.holdings],
@@ -77,7 +110,8 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
             </span>
           </CardTitle>
           <CardDescription>
-            Valued at {new Date(summary.asOf).toLocaleTimeString("en-US", { timeStyle: "short" })} prices (USD).
+            Valued at {new Date(summary.asOf).toLocaleTimeString("en-US", { timeStyle: "short" })} prices, shown in{" "}
+            {money.displayCurrency}.
           </CardDescription>
         </CardHeader>
         <CardContent className="px-0">
@@ -114,7 +148,7 @@ export function PortfolioView() {
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Holdings, profit and loss, and every trade you&apos;ve recorded (USD).
+            Holdings, profit and loss, and every trade you&apos;ve recorded, shown in your display currency.
           </p>
         </div>
         <AddTransactionDialog />
@@ -157,6 +191,12 @@ export function PortfolioView() {
                   {`Last saved prices for ${summary.data.stalePriceSymbols?.join(", ")}: the market data provider is unavailable.`}
                 </StaleNotice>
               )}
+              {(summary.data.unconvertedSymbols?.length ?? 0) > 0 && (
+                <StaleNotice>
+                  {`No exchange rate right now for ${summary.data.unconvertedSymbols.join(", ")}: left out of the totals and allocation until rates are back.`}
+                </StaleNotice>
+              )}
+              <CurrencyNote summary={summary.data} />
               <SectionBoundary label="Portfolio summary">
                 <PortfolioSummaryCards totals={summary.data.totals} />
               </SectionBoundary>

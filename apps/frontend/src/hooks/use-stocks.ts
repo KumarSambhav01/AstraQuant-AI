@@ -2,6 +2,7 @@
 
 import axios from "axios";
 import {
+  keepPreviousData,
   queryOptions,
   useMutation,
   useQuery,
@@ -9,10 +10,12 @@ import {
 } from "@tanstack/react-query";
 
 import { stocksService } from "@/services/stocks.service";
+import type { PriceHistoryRange } from "@/types/market";
 import { watchlistService } from "@/services/watchlist.service";
 
 export const stockKeys = {
   quote: (symbol: string) => ["stocks", "quote", symbol] as const,
+  history: (symbol: string, range: PriceHistoryRange) => ["stocks", "history", symbol, range] as const,
 };
 
 export const watchlistKeys = {
@@ -43,6 +46,18 @@ export const quoteQueryOptions = (symbol: string) =>
 
 export function useStockQuote(symbol: string) {
   return useQuery({ ...quoteQueryOptions(symbol), enabled: symbol.length > 0 });
+}
+
+/** Price history for NSE/BSE symbols (the backend caches it for 30 minutes). */
+export function usePriceHistory(symbol: string, range: PriceHistoryRange) {
+  return useQuery({
+    queryKey: stockKeys.history(symbol, range),
+    queryFn: () => stocksService.getHistory(symbol, range),
+    enabled: symbol.length > 0,
+    staleTime: 15 * 60_000,
+    placeholderData: keepPreviousData,
+    retry: retryUnlessClientError,
+  });
 }
 
 export function useWatchlist() {

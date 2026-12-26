@@ -13,6 +13,7 @@ export interface PortfolioTransaction {
   grossAmount: string;
   /** BUY: gross + fees, SELL: gross - fees */
   netAmount: string;
+  /** The stock's own currency (price, fees, amounts). */
   currency: string;
   executedAt: string;
   notes: string | null;
@@ -34,8 +35,10 @@ export interface PaginatedTransactions {
   pagination: PaginationInfo;
 }
 
+/** Native fields are in `currency`; *Usd fields are converted at the current rate. */
 export interface Holding {
   symbol: string;
+  currency: string;
   quantity: string;
   averageCost: string;
   costBasis: string;
@@ -45,8 +48,14 @@ export interface Holding {
   unrealizedPnl: string | null;
   unrealizedPnlPercent: string | null;
   realizedPnl: string;
-  /** Percent of the priced portfolio value. */
+  /** Percent of the priced portfolio value (in USD). */
   allocationPercent: string | null;
+  /** Units of `currency` per 1 USD; null without a rate. */
+  usdRate: string | null;
+  costBasisUsd: string | null;
+  marketValueUsd: string | null;
+  unrealizedPnlUsd: string | null;
+  realizedPnlUsd: string | null;
 }
 
 export interface PortfolioTotals {
@@ -60,12 +69,19 @@ export interface PortfolioTotals {
 }
 
 export interface PortfolioHoldings {
+  /** Currency of the totals: always USD. */
   currency: string;
   holdings: Holding[];
   pricesComplete: boolean;
   unpricedSymbols: string[];
   /** Priced with the last saved quote because the provider failed. */
   stalePriceSymbols?: string[];
+  /** Left out of the USD totals: no exchange rate was available. */
+  unconvertedSymbols: string[];
+  /** Rates used for non-USD holdings (units per 1 USD); null when all holdings are USD. */
+  exchangeRates: { base: string; rates: Record<string, string>; updatedAt: string; stale: boolean } | null;
+  /** Set when non-USD holdings were converted: currency gains are not included. */
+  currencyNote: string | null;
   asOf: string;
 }
 

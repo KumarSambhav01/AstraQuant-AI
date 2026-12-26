@@ -9,6 +9,8 @@ export interface AuthUser {
   id: string;
   name: string;
   email: string;
+  /** ISO 4217 code amounts are shown in (default USD). */
+  displayCurrency: string;
   isActive: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -30,7 +32,8 @@ export interface RegisterPayload {
 
 /** Body of PATCH /auth/me (backend UpdateProfileDto). Email cannot change. */
 export interface UpdateProfilePayload {
-  name: string;
+  name?: string;
+  displayCurrency?: string;
 }
 
 /** Body of POST /auth/change-password (backend ChangePasswordDto). */

@@ -85,16 +85,23 @@ export class AuthController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT')
   @ApiOperation({
-    summary: "Update the signed-in user's name (email cannot change)",
+    summary:
+      "Update the signed-in user's name and/or display currency (email cannot change)",
   })
   @ApiOkResponse({ type: UserProfileResponse })
-  @ApiBadRequestResponse({ description: 'Name must be 2–100 characters' })
+  @ApiBadRequestResponse({
+    description:
+      'Name must be 2–100 characters, currency must be supported, at least one field',
+  })
   @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
   updateProfile(
     @CurrentUser() user: UserDocument,
     @Body() dto: UpdateProfileDto,
   ): Promise<UserProfileResponse> {
-    return this.authService.updateProfile(user._id.toString(), dto.name);
+    return this.authService.updateProfile(user._id.toString(), {
+      name: dto.name,
+      displayCurrency: dto.displayCurrency,
+    });
   }
 
   @Post('change-password')

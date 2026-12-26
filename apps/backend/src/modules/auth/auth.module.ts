@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { JwtModule } from '@nestjs/jwt';
 import { MongooseModule } from '@nestjs/mongoose';
 
+import { ExchangeRatesModule } from '../currency/exchange-rates.module';
 import { UserModule } from '../users';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
@@ -14,6 +15,7 @@ import {
 @Module({
   imports: [
     UserModule,
+    ExchangeRatesModule,
     JwtModule.register({}),
     MongooseModule.forFeature([
       {

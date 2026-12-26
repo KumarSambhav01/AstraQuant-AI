@@ -1,8 +1,10 @@
 import {
   BadGatewayException,
+  BadRequestException,
   GatewayTimeoutException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   Logger,
   NotFoundException,
@@ -22,6 +24,17 @@ import type {
   FinnhubRecommendation,
   FinnhubSymbolSearchItem,
 } from './finnhub.types';
+import { isIndianSymbol, normalizeSymbol } from './market-symbols';
+import {
+  INDIAN_MARKET_PROVIDER,
+  type ExchangeMarketDataProvider,
+  type MarketQuote,
+  type PriceHistory,
+  type PriceHistoryRange,
+  type ProviderSearchHit,
+} from './providers/market-data-provider';
+
+export type { MarketQuote } from './providers/market-data-provider';
 
 export const FINNHUB_LIMITS = {
   /** Finnhub calls in flight at once (the free plan has a low per-minute quota). */
@@ -53,26 +66,17 @@ const isProviderFailure = (error: unknown): boolean => {
   return status === 429 || status >= 500;
 };
 
+/** Quotes cached before currencies were added are Finnhub (US, USD) quotes. */
+const withCurrency = (quote: MarketQuote): MarketQuote => ({
+  ...quote,
+  currency: quote.currency ?? 'USD',
+  exchange: quote.exchange ?? 'US',
+});
+
 /** fetch aborted by AbortSignal.timeout(). */
 const isTimeout = (error: unknown): boolean =>
   error instanceof Error &&
   (error.name === 'TimeoutError' || error.name === 'AbortError');
-
-export interface MarketQuote {
-  symbol: string;
-  price: number;
-  change: number;
-  changePercent: number;
-  high: number;
-  low: number;
-  open: number;
-  previousClose: number;
-  timestamp: number;
-  /** Set by getLatestQuote when the provider failed and this is the last saved quote. */
-  stale?: boolean;
-  /** With `stale`: when that quote was fetched (ISO). */
-  fetchedAt?: string;
-}
 
 interface FinnhubQuoteResponse {
   c: number;
@@ -110,7 +114,11 @@ export class MarketDataService {
   );
   private rateLimitedUntil = 0;
 
-  constructor(private readonly cacheService: CacheService) {}
+  constructor(
+    private readonly cacheService: CacheService,
+    @Inject(INDIAN_MARKET_PROVIDER)
+    private readonly indianProvider: ExchangeMarketDataProvider,
+  ) {}
 
   /**
    * Shared read-through cache for provider data. Fresh for `ttlSeconds`; the
@@ -168,13 +176,15 @@ export class MarketDataService {
   async getQuoteWithFallback(
     symbol: string,
   ): Promise<CachedResult<MarketQuote>> {
-    const normalized = symbol.trim().toUpperCase();
+    const normalized = normalizeSymbol(symbol) ?? symbol.trim().toUpperCase();
 
-    return this.cached(
+    const result = await this.cached(
       `market:quote:last:${normalized}`,
       CACHE_TTL.MARKET_QUOTE,
       () => this.getQuote(normalized),
     );
+
+    return { ...result, data: withCurrency(result.data) };
   }
 
   /**
@@ -187,20 +197,32 @@ export class MarketDataService {
     return stale ? { ...data, stale: true, fetchedAt } : data;
   }
 
+  /**
+   * Live quote in the listing's currency, cached 5 minutes. NSE/BSE symbols
+   * and Indian indices go to the Indian provider, everything else to Finnhub.
+   */
   async getQuote(symbol: string): Promise<MarketQuote> {
-    const normalizedSymbol = symbol.trim().toUpperCase();
+    const normalizedSymbol = normalizeSymbol(symbol);
 
-    if (!normalizedSymbol || !/^[A-Z0-9.-]+$/.test(normalizedSymbol)) {
+    if (!normalizedSymbol) {
       throw new NotFoundException('Invalid stock symbol');
     }
 
     const cacheKey = `market:quote:${normalizedSymbol}`;
 
-    // Check Redis first.
+    // Check Redis first (quotes saved before currencies existed are USD).
     const cachedQuote = await this.cacheService.get<MarketQuote>(cacheKey);
 
     if (cachedQuote) {
-      return cachedQuote;
+      return withCurrency(cachedQuote);
+    }
+
+    if (isIndianSymbol(normalizedSymbol)) {
+      const quote = await this.indianProvider.getQuote(normalizedSymbol);
+
+      await this.cacheService.set(cacheKey, quote, CACHE_TTL.MARKET_QUOTE);
+
+      return quote;
     }
 
     // Redis miss — fetch fresh data from Finnhub.
@@ -230,12 +252,46 @@ export class MarketDataService {
       open: data.o,
       previousClose: data.pc,
       timestamp: data.t,
+      currency: 'USD',
+      exchange: 'US',
     };
 
     // Cache successful quote for 5 minutes.
     await this.cacheService.set(cacheKey, quote, CACHE_TTL.MARKET_QUOTE);
 
     return quote;
+  }
+
+  /**
+   * Daily (weekly for 5Y) closes for an NSE/BSE symbol, cached 30 minutes
+   * with the usual stale fallback. US symbols use the TradingView widget.
+   */
+  async getPriceHistory(
+    symbol: string,
+    range: PriceHistoryRange,
+  ): Promise<CachedResult<PriceHistory>> {
+    const normalized = normalizeSymbol(symbol);
+
+    if (!normalized) {
+      throw new NotFoundException('Invalid stock symbol');
+    }
+
+    if (!isIndianSymbol(normalized)) {
+      throw new BadRequestException(
+        'Price history is only available for NSE and BSE stocks',
+      );
+    }
+
+    return this.cached(
+      `market:history:${normalized}:${range}`,
+      CACHE_TTL.PRICE_HISTORY,
+      () => this.indianProvider.getHistory(normalized, range),
+    );
+  }
+
+  /** NSE/BSE equities matching a name or ticker. Uncached. */
+  async searchIndianSymbols(query: string): Promise<ProviderSearchHit[]> {
+    return this.indianProvider.search(query);
   }
 
   /**

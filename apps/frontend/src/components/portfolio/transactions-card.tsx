@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/table";
 import { ROUTES } from "@/constants/routes";
 import { usePortfolioTransactions } from "@/hooks/use-portfolio";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatDateTime, formatQuantity } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { SYMBOL_PATTERN } from "@/lib/validations/watchlist";
 import type { PortfolioTransaction, TransactionType } from "@/types/portfolio";
@@ -51,6 +52,7 @@ const TYPE_OPTIONS: { value: TypeFilter; label: string }[] = [
 ];
 
 export function TransactionsCard() {
+  const money = useMoney();
   const [filters, setFilters] = useState<Filters>(NO_FILTERS);
   const [symbolDraft, setSymbolDraft] = useState("");
   const [symbolError, setSymbolError] = useState<string | null>(null);
@@ -281,13 +283,14 @@ export function TransactionsCard() {
                       {formatQuantity(transaction.quantity)}
                     </TableCell>
                     <TableCell className="text-right tabular-nums">
-                      {formatMoney(transaction.price)}
+                      {/* Recorded in the stock's own currency; converted for display, original alongside. */}
+                      {money.format(transaction.price, transaction.currency, { precise: true, withOriginal: true })}
                     </TableCell>
                     <TableCell className="text-right tabular-nums text-muted-foreground">
-                      {formatMoney(transaction.fees)}
+                      {money.format(transaction.fees, transaction.currency, { precise: true })}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
-                      {formatMoney(transaction.netAmount)}
+                      {money.format(transaction.netAmount, transaction.currency, { withOriginal: true })}
                     </TableCell>
                     <TableCell className="pr-4">
                       <Button

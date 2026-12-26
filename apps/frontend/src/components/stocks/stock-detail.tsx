@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 
@@ -17,9 +18,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { getErrorStatus, useStockQuote } from "@/hooks/use-stocks";
+import { useMoney } from "@/hooks/use-money";
 import { getApiErrorMessages } from "@/lib/api";
-import { formatMoney } from "@/lib/format";
+import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
 import { symbolSchema } from "@/lib/validations/watchlist";
+
+/** recharts loads only for NSE/BSE stocks, which use our own chart instead of TradingView. */
+const PriceHistoryChart = dynamic(
+  () => import("@/components/stocks/price-history-chart").then((m) => m.PriceHistoryChart),
+  { ssr: false, loading: () => <Skeleton className="h-96 w-full rounded-xl" /> },
+);
 
 function NotFoundState({ title, message }: { title: string; message: string }) {
   return (
@@ -45,6 +53,8 @@ const STATS = [
 export function StockDetail({ symbol }: { symbol: string }) {
   const valid = symbolSchema.safeParse(symbol);
   const quote = useStockQuote(valid.success ? valid.data : "");
+  const money = useMoney();
+  const indian = valid.success && isIndianSymbol(valid.data);
 
   const header = (
     <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
@@ -60,10 +70,12 @@ export function StockDetail({ symbol }: { symbol: string }) {
       </div>
       {valid.success && quote.isSuccess && (
         <div className="flex flex-wrap gap-2">
-          <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
-            <FileSearch />
-            Research
-          </Link>
+          {!indian && (
+            <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
+              <FileSearch />
+              Research
+            </Link>
+          )}
           <SetAlertDialog symbol={valid.data} />
           <WatchlistToggleButton symbol={valid.data} />
         </div>
@@ -112,17 +124,24 @@ export function StockDetail({ symbol }: { symbol: string }) {
       );
   } else {
     const data = quote.data;
+    const currency = data.currency ?? "USD";
 
     body = (
       <div className="space-y-4">
         <Card>
           <CardContent className="py-2">
             <p className="text-4xl font-semibold tracking-tight tabular-nums">
-              {formatMoney(data.price)}
+              {money.format(data.price, currency, { precise: true })}
             </p>
+            {money.displayCurrency !== currency && (
+              <p className="mt-1 text-sm text-muted-foreground tabular-nums">
+                {money.formatIn(data.price, currency, { precise: true })} in {currency}
+              </p>
+            )}
             <PriceChange
               change={data.change}
               changePercent={data.changePercent}
+              currency={currency}
               className="mt-2 text-sm"
             />
             {data.stale && (
@@ -134,7 +153,8 @@ export function StockDetail({ symbol }: { symbol: string }) {
             )}
             {data.timestamp > 0 && (
               <p className="mt-3 text-xs text-muted-foreground">
-                As of {new Date(data.timestamp * 1000).toLocaleString()} · USD
+                As of {new Date(data.timestamp * 1000).toLocaleString()} · Trades in {currency}
+                {indian && ` on ${data.exchange === "BSE" ? "BSE" : "NSE"}`}
               </p>
             )}
           </CardContent>
@@ -149,7 +169,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
               {STATS.map((stat) => (
                 <div key={stat.key} className="rounded-lg border p-3">
                   <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-                  <dd className="mt-1 font-semibold tabular-nums">{formatMoney(data[stat.key])}</dd>
+                  <dd className="mt-1 font-semibold tabular-nums">
+                    {money.format(data[stat.key], currency, { precise: true })}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -166,11 +188,24 @@ export function StockDetail({ symbol }: { symbol: string }) {
       {valid.success && !(quote.isError && getErrorStatus(quote.error) === 404) && (
         <>
           <SectionBoundary label="Chart">
-            <TradingViewChart symbol={valid.data} />
+            {indian ? <PriceHistoryChart symbol={valid.data} /> : <TradingViewChart symbol={valid.data} />}
           </SectionBoundary>
-          <SectionBoundary label="Company news">
-            <CompanyNews symbol={valid.data} />
-          </SectionBoundary>
+          {indian ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Research and news</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-muted-foreground">
+                  {INDIAN_DATA_UNAVAILABLE}: company research and news cover US-listed companies only for now.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <SectionBoundary label="Company news">
+              <CompanyNews symbol={valid.data} />
+            </SectionBoundary>
+          )}
         </>
       )}
     </div>

@@ -17,7 +17,8 @@ import {
 import { getErrorStatus } from "@/hooks/use-stocks";
 import { useDeleteTransaction } from "@/hooks/use-portfolio";
 import { getApiErrorMessages } from "@/lib/api";
-import { formatDateTime, formatMoney, formatQuantity } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatDateTime, formatQuantity } from "@/lib/format";
 import type { PortfolioTransaction } from "@/types/portfolio";
 
 interface DeleteTransactionDialogProps {
@@ -33,6 +34,7 @@ interface DeleteError {
 
 export function DeleteTransactionDialog({ transaction, onClose }: DeleteTransactionDialogProps) {
   const deleteMutation = useDeleteTransaction();
+  const money = useMoney();
   const [error, setError] = useState<DeleteError | null>(null);
   // Keep the last transaction so the text doesn't blank out during the close animation.
   const [shown, setShown] = useState(transaction);
@@ -70,7 +72,7 @@ export function DeleteTransactionDialog({ transaction, onClose }: DeleteTransact
           <DialogTitle>Delete this transaction?</DialogTitle>
           <DialogDescription>
             {shown
-              ? `${shown.type} ${formatQuantity(shown.quantity)} ${shown.symbol} at ${formatMoney(shown.price)} on ${formatDateTime(shown.executedAt)}. Holdings and P/L will be recalculated. This can't be undone.`
+              ? `${shown.type} ${formatQuantity(shown.quantity)} ${shown.symbol} at ${money.format(shown.price, shown.currency, { precise: true, withOriginal: true })} on ${formatDateTime(shown.executedAt)}. Holdings and P/L will be recalculated. This can't be undone.`
               : null}
           </DialogDescription>
         </DialogHeader>

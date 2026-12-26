@@ -11,6 +11,7 @@ import { randomUUID } from 'crypto';
 
 import { env } from '@astraquant/shared-config';
 
+import { ExchangeRatesService } from '../currency/exchange-rates.service';
 import { UserService } from '../users';
 import type { UserDocument } from '../users';
 import type { UserProfileResponse } from './dto/account.dto';
@@ -32,7 +33,23 @@ export class AuthService {
     private readonly userService: UserService,
     private readonly jwtService: JwtService,
     private readonly refreshSessionService: RefreshSessionService,
+    private readonly exchangeRates: ExchangeRatesService,
   ) {}
+
+  /** USD is always allowed; any other code must be in the provider's list. */
+  private async assertSupportedCurrency(code: string): Promise<string> {
+    const currency = code.trim().toUpperCase();
+
+    if (currency === 'USD') return currency;
+
+    const { rates } = await this.exchangeRates.getRates();
+
+    if (!Object.prototype.hasOwnProperty.call(rates, currency)) {
+      throw new BadRequestException(`Unsupported currency: ${currency}`);
+    }
+
+    return currency;
+  }
 
   async register(
     name: string,
@@ -178,6 +195,7 @@ export class AuthService {
       id: user._id.toString(),
       name: user.name,
       email: user.email,
+      displayCurrency: user.displayCurrency ?? 'USD',
       isActive: user.isActive,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
@@ -187,9 +205,23 @@ export class AuthService {
 
   async updateProfile(
     userId: string,
-    name: string,
+    changes: { name?: string; displayCurrency?: string },
   ): Promise<UserProfileResponse> {
-    const user = await this.userService.updateName(userId, name.trim());
+    const update: { name?: string; displayCurrency?: string } = {};
+
+    if (changes.name !== undefined) update.name = changes.name.trim();
+
+    if (changes.displayCurrency !== undefined) {
+      update.displayCurrency = await this.assertSupportedCurrency(
+        changes.displayCurrency,
+      );
+    }
+
+    if (Object.keys(update).length === 0) {
+      throw new BadRequestException('Nothing to update');
+    }
+
+    const user = await this.userService.updateProfile(userId, update);
 
     if (!user) {
       throw new NotFoundException('User not found');

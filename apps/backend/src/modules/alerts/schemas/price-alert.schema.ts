@@ -27,6 +27,10 @@ export class PriceAlert {
   @Prop({ required: true, type: String, enum: Object.values(AlertDirection) })
   direction!: AlertDirection;
 
+  /** Currency of targetPrice and triggeredPrice: the stock's own. Older alerts: USD. */
+  @Prop({ type: String, default: 'USD', uppercase: true, match: /^[A-Z]{3}$/ })
+  currency!: string;
+
   /** Stored normalised ("200", not "200.00") so duplicates compare equal. */
   @Prop({ required: true, type: MongooseSchema.Types.Decimal128 })
   targetPrice!: Types.Decimal128;

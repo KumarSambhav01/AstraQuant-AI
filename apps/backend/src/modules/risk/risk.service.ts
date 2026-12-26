@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import type { Decimal } from 'decimal.js';
 
 import { PORTFOLIO_CURRENCY } from '../portfolio/portfolio.constants';
+import { isIndianSymbol } from '../market-data/market-symbols';
 import { formatDecimal } from '../portfolio/portfolio-decimal';
 import { PortfolioService } from '../portfolio/portfolio.service';
 import { ResearchService } from '../research/research.service';
@@ -32,19 +33,23 @@ export class RiskService {
   ) {}
 
   async getRisk(userId: string): Promise<PortfolioRiskResponse> {
-    const { holdings, asOf } = await this.portfolioService.getHoldings(userId);
+    const { holdings, asOf, currencyNote, unconvertedSymbols } =
+      await this.portfolioService.getHoldings(userId);
     const pricedSymbols = holdings
-      .filter((h) => h.marketValue !== null)
+      .filter((h) => h.marketValueUsd !== null)
       .map((h) => h.symbol);
     const { info, stale } = await this.loadSymbolInfo(pricedSymbols);
 
+    // Every weight uses the USD value, so INR and USD holdings compare fairly.
     const analysis = analyzeRisk(
-      holdings.map((h) => ({ symbol: h.symbol, marketValue: h.marketValue })),
+      holdings.map((h) => ({ symbol: h.symbol, marketValue: h.marketValueUsd })),
       info,
     );
 
     return {
       currency: PORTFOLIO_CURRENCY,
+      currencyNote,
+      unconvertedSymbols,
       pricedValue: money(analysis.pricedValue),
       largestHolding: analysis.largestHolding && {
         symbol: analysis.largestHolding.symbol,
@@ -101,6 +106,11 @@ export class RiskService {
     const entries = await Promise.all(
       [...new Set(symbols)].map(
         async (symbol): Promise<[string, RiskSymbolInfo]> => {
+          // No industry or beta source for NSE/BSE yet.
+          if (isIndianSymbol(symbol)) {
+            return [symbol, { industry: null, beta: null }];
+          }
+
           const [profile, metrics] = await Promise.allSettled([
             this.researchService.getProfile(symbol),
             this.researchService.getMetrics(symbol),

@@ -32,7 +32,8 @@ export interface AllocationSlice {
 const toHundredths = (value: string): number => Math.round(Number(value) * 100);
 
 /**
- * Donut slices from the backend's allocationPercent. The largest seven priced holdings
+ * Donut slices from the backend's allocationPercent (USD-based, so INR and USD holdings
+ * compare fairly). The largest seven priced holdings
  * get their own colour; the rest share "Other". Unpriced holdings have no allocation.
  */
 export function buildAllocation(holdings: Holding[]): {

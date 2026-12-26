@@ -6,10 +6,12 @@ import { StatCard } from "@/components/dashboard/stat-card";
 import { PnlValue } from "@/components/portfolio/pnl-value";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
-import { formatMoney } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
 
 export function PortfolioStatCard() {
   const portfolio = usePortfolioSummary();
+  // Totals are USD from the backend (each holding converted first).
+  const money = useMoney();
 
   if (portfolio.isPending) {
     return (
@@ -39,7 +41,7 @@ export function PortfolioStatCard() {
     return (
       <StatCard
         title="Portfolio Value"
-        value={formatMoney(totals.currentValue)}
+        value={money.format(totals.currentValue)}
         description="No open positions yet"
         icon={BriefcaseBusiness}
       />
@@ -49,7 +51,7 @@ export function PortfolioStatCard() {
   return (
     <StatCard
       title="Portfolio Value"
-      value={<span className="tabular-nums">{formatMoney(totals.currentValue)}</span>}
+      value={<span className="tabular-nums">{money.format(totals.currentValue)}</span>}
       description={
         <>
           <PnlValue amount={totals.totalPnl} percent={totals.totalReturnPercent} /> total P/L ·{" "}

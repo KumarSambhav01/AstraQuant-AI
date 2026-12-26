@@ -22,7 +22,7 @@ export function WatchlistView() {
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Watchlist</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Track the companies you follow with live quotes (USD).
+          Track the companies you follow (US, NSE and BSE) with live quotes in your display currency.
         </p>
       </div>
 

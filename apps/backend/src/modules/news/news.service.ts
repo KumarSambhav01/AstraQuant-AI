@@ -1,7 +1,13 @@
-import { HttpException, Injectable, Logger } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  Injectable,
+  Logger,
+} from '@nestjs/common';
 
 import { CacheService, CACHE_TTL } from '../../infrastructure/cache';
 import { MarketDataService } from '../market-data';
+import { isIndianSymbol } from '../market-data/market-symbols';
 import { PortfolioService } from '../portfolio';
 import { WatchlistService } from '../watchlists';
 
@@ -17,6 +23,7 @@ import {
   normalizeFeed,
 } from './news-normalizer';
 import {
+  INDIAN_NEWS_UNAVAILABLE,
   NEWS_LIMITS,
   NEWS_PAGINATION,
   NewsCategory,
@@ -71,9 +78,14 @@ export class NewsService {
     symbol: string,
     query: NewsPaginationQueryDto,
   ): Promise<NewsFeedResponse> {
-    const { articles, stale } = await this.loadCompanyFeed(
-      symbol.trim().toUpperCase(),
-    );
+    const normalized = symbol.trim().toUpperCase();
+
+    // The news provider covers US companies only.
+    if (isIndianSymbol(normalized)) {
+      throw new BadRequestException(INDIAN_NEWS_UNAVAILABLE);
+    }
+
+    const { articles, stale } = await this.loadCompanyFeed(normalized);
 
     return { ...paginate(articles, query), stale };
   }
@@ -131,7 +143,8 @@ export class NewsService {
     for (const symbol of [...held, ...watched.map((item) => item.symbol)]) {
       const normalized = symbol.trim().toUpperCase();
 
-      if (normalized) unique.add(normalized);
+      // No news source for NSE/BSE yet: those symbols are skipped.
+      if (normalized && !isIndianSymbol(normalized)) unique.add(normalized);
     }
 
     return [...unique].slice(0, NEWS_LIMITS.FOR_YOU_MAX_SYMBOLS);

@@ -121,11 +121,13 @@ export class AlertCheckerService {
     summary: AlertCheckSummary,
   ): Promise<void> {
     let price;
+    let currency = 'USD';
 
     try {
       const quote = await this.marketDataService.getQuote(symbol);
 
       price = quotePrice(quote.price);
+      currency = quote.currency ?? 'USD';
 
       if (!price) throw new Error('no usable price');
     } catch (error: unknown) {
@@ -151,7 +153,11 @@ export class AlertCheckerService {
         .lean<StoredAlert[]>()
         .exec();
 
-      summary.fired += await this.alertsService.evaluate(alerts, price);
+      summary.fired += await this.alertsService.evaluate(
+        alerts,
+        price,
+        currency,
+      );
     } catch (error: unknown) {
       this.logger.error(`Alert check for ${symbol} failed: ${describe(error)}`);
     }

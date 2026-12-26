@@ -7,6 +7,7 @@ import {
   textOrNull,
   type FinnhubEarningsItem,
 } from '../market-data';
+import { currencyForSymbol } from '../market-data/market-symbols';
 import { PortfolioService } from '../portfolio';
 import { WatchlistService } from '../watchlists';
 
@@ -19,6 +20,7 @@ import {
 } from './dto/markets-response.dto';
 import {
   EarningsReason,
+  INDIAN_INDICES,
   LARGE_CAP_UNIVERSE,
   MARKET_ETFS,
   MARKETS_LIMITS,
@@ -52,9 +54,10 @@ export class MarketsService {
   ) {}
 
   async getOverview(): Promise<MarketOverviewResponse> {
-    const [status, etfs, stocks] = await Promise.all([
+    const [status, etfs, indices, stocks] = await Promise.all([
       this.loadStatus(),
       Promise.all(MARKET_ETFS.map((etf) => this.loadQuote(etf, etf.tracks))),
+      Promise.all(INDIAN_INDICES.map((index) => this.loadQuote(index))),
       Promise.all(LARGE_CAP_UNIVERSE.map((stock) => this.loadQuote(stock))),
     ]);
 
@@ -74,6 +77,7 @@ export class MarketsService {
     return {
       status,
       etfs,
+      indices,
       movers: {
         universeLabel: `Among ${LARGE_CAP_UNIVERSE.length} large US companies`,
         universe: LARGE_CAP_UNIVERSE.map((s) => s.symbol),
@@ -84,7 +88,8 @@ export class MarketsService {
           .map((s) => s.symbol),
       },
       stale:
-        (status?.stale ?? false) || [...etfs, ...stocks].some((q) => q.stale),
+        (status?.stale ?? false) ||
+        [...etfs, ...indices, ...stocks].some((q) => q.stale),
     };
   }
 
@@ -206,6 +211,7 @@ export class MarketsService {
         price: finiteOrNull(data.price),
         change: finiteOrNull(data.change),
         changePercent: finiteOrNull(data.changePercent),
+        currency: data.currency,
         asOf:
           data.timestamp > 0
             ? new Date(data.timestamp * 1000).toISOString()
@@ -222,6 +228,7 @@ export class MarketsService {
         price: null,
         change: null,
         changePercent: null,
+        currency: currencyForSymbol(instrument.symbol),
         asOf: null,
         stale: false,
       };

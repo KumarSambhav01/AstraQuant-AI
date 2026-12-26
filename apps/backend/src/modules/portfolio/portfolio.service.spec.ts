@@ -8,6 +8,9 @@ import { Types } from 'mongoose';
 
 // The real MarketDataService pulls in env validation; the service only needs getQuote.
 jest.mock('../market-data', () => ({ MarketDataService: class {} }));
+jest.mock('../currency/exchange-rates.service', () => ({
+  ExchangeRatesService: class {},
+}));
 
 import { TransactionType } from './portfolio.constants';
 import {
@@ -29,6 +32,7 @@ interface StoredTx {
   fees: Types.Decimal128;
   executedAt: Date;
   notes?: string;
+  currency?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -40,7 +44,9 @@ const tx = (
   price: string,
   executedAt: string,
   fees = '0',
+  currency?: string,
 ): StoredTx => ({
+  ...(currency && { currency }),
   _id: new Types.ObjectId(),
   userId: new Types.ObjectId(USER_ID),
   symbol,
@@ -57,6 +63,7 @@ const tx = (
 function query<T>(result: T) {
   const q = {
     session: jest.fn(),
+    select: jest.fn(),
     sort: jest.fn(),
     skip: jest.fn(),
     limit: jest.fn(),
@@ -65,6 +72,7 @@ function query<T>(result: T) {
   };
 
   q.session.mockReturnValue(q);
+  q.select.mockReturnValue(q);
   q.sort.mockReturnValue(q);
   q.skip.mockReturnValue(q);
   q.limit.mockReturnValue(q);
@@ -81,7 +89,8 @@ function setup() {
 
   const transactionModel = {
     find: jest.fn(),
-    findOne: jest.fn(),
+    // Default: the user has never traded the symbol.
+    findOne: jest.fn(() => query<unknown>(null)),
     exists: jest.fn(() => query(null)),
     create: jest.fn(async (docs: Record<string, unknown>[]) =>
       docs.map((doc) => ({
@@ -105,12 +114,32 @@ function setup() {
   };
 
   const marketData = {
-    getQuote: jest.fn(async (symbol: string) => ({ symbol, price: 100 })),
+    getQuote: jest.fn(
+      async (
+        symbol: string,
+      ): Promise<{ symbol: string; price: number; currency?: string }> => ({
+        symbol,
+        price: 100,
+        currency: symbol.endsWith('.NS') ? 'INR' : 'USD',
+      }),
+    ),
     // The real getLatestQuote wraps getQuote with a stale fallback.
     getLatestQuote: jest.fn(
-      (symbol: string): Promise<{ symbol: string; price: number; stale?: boolean }> =>
+      (
+        symbol: string,
+      ): Promise<{ symbol: string; price: number; currency?: string; stale?: boolean }> =>
         marketData.getQuote(symbol),
     ),
+  };
+
+  const exchangeRates = {
+    getRatesOrNull: jest.fn(async () => ({
+      base: 'USD',
+      rates: { USD: '1', INR: '80', EUR: '0.9' },
+      updatedAt: '2026-12-26T00:00:00.000Z',
+      nextUpdateAt: '2026-12-27T00:00:00.000Z',
+      stale: false,
+    })),
   };
 
   const service = new PortfolioService(
@@ -118,9 +147,18 @@ function setup() {
     stateModel as never,
     connection as never,
     marketData as never,
+    exchangeRates as never,
   );
 
-  return { service, session, transactionModel, stateModel, connection, marketData };
+  return {
+    service,
+    session,
+    transactionModel,
+    stateModel,
+    connection,
+    marketData,
+    exchangeRates,
+  };
 }
 
 const buyDto = (overrides: Record<string, unknown> = {}) => ({
@@ -168,17 +206,32 @@ describe('PortfolioService', () => {
 
     it('skips the quote check for a symbol the user already trades', async () => {
       const { service, marketData, transactionModel } = setup();
-      transactionModel.exists.mockReturnValueOnce(
-        query({ _id: new Types.ObjectId() }),
-      );
+      // An old record without a currency field counts as USD.
+      transactionModel.findOne.mockReturnValueOnce(query({}));
 
-      await service.createTransaction(USER_ID, buyDto());
+      const result = await service.createTransaction(USER_ID, buyDto());
 
-      expect(transactionModel.exists).toHaveBeenCalledWith({
+      expect(transactionModel.findOne).toHaveBeenCalledWith({
         userId: new Types.ObjectId(USER_ID),
         symbol: 'AAPL',
       });
       expect(marketData.getQuote).not.toHaveBeenCalled();
+      expect(result.currency).toBe('USD');
+    });
+
+    it("saves a new Indian stock's transaction in its quote currency (INR)", async () => {
+      const { service, transactionModel } = setup();
+
+      const result = await service.createTransaction(
+        USER_ID,
+        buyDto({ symbol: 'reliance.ns', price: '2900' }),
+      );
+
+      expect(transactionModel.create).toHaveBeenCalledWith(
+        [expect.objectContaining({ symbol: 'RELIANCE.NS', currency: 'INR' })],
+        expect.anything(),
+      );
+      expect(result).toMatchObject({ currency: 'INR', netAmount: '29000.00' });
     });
 
     it('bumps the user version and inserts in the same transaction, returning decimal strings', async () => {
@@ -213,7 +266,7 @@ describe('PortfolioService', () => {
 
     it('replays the full symbol history and rejects a SELL that oversells at its date with 400', async () => {
       const { service, transactionModel } = setup();
-      transactionModel.exists.mockReturnValue(query({ _id: 1 }));
+      transactionModel.findOne.mockReturnValueOnce(query({ currency: 'USD' }));
       // 10 bought on Mar 1; selling 5 on Feb 1 is an oversell even though 10 are held today.
       transactionModel.find.mockReturnValue(
         query([tx('AAPL', TransactionType.BUY, '10', '100', '2026-03-01T00:00:00Z')]),
@@ -239,7 +292,7 @@ describe('PortfolioService', () => {
 
     it('rejects a backdated SELL that would break a later SELL', async () => {
       const { service, transactionModel } = setup();
-      transactionModel.exists.mockReturnValue(query({ _id: 1 }));
+      transactionModel.findOne.mockReturnValueOnce(query({ currency: 'USD' }));
       transactionModel.find.mockReturnValue(
         query([
           tx('AAPL', TransactionType.BUY, '10', '100', '2026-01-01T00:00:00Z'),
@@ -261,7 +314,7 @@ describe('PortfolioService', () => {
 
     it('saves a SELL that the history covers', async () => {
       const { service, transactionModel } = setup();
-      transactionModel.exists.mockReturnValue(query({ _id: 1 }));
+      transactionModel.findOne.mockReturnValueOnce(query({ currency: 'USD' }));
       transactionModel.find.mockReturnValue(
         query([tx('AAPL', TransactionType.BUY, '10', '100', '2026-01-01T00:00:00Z')]),
       );
@@ -566,6 +619,102 @@ describe('PortfolioService', () => {
       expect(result.holdings[0].unrealizedPnl).toBe('0.00');
       expect(result.pricesComplete).toBe(true);
       expect(result.asOf).toEqual(expect.any(String));
+      expect(result.currencyNote).toBeNull();
+      expect(result.exchangeRates).toBeNull();
+    });
+
+    it('converts a mixed USD + INR portfolio to USD before adding anything up', async () => {
+      const { service, transactionModel, marketData, exchangeRates } = setup();
+      transactionModel.find.mockReturnValue(
+        query([
+          // 10 AAPL bought at $100, now $120 → cost $1,000, value $1,200.
+          tx('AAPL', TransactionType.BUY, '10', '100', '2026-01-01T00:00:00Z'),
+          // 10 TCS bought at ₹2,000, now ₹2,400 → cost ₹20,000, value ₹24,000.
+          tx('TCS.NS', TransactionType.BUY, '10', '2000', '2026-01-02T00:00:00Z', '0', 'INR'),
+        ]),
+      );
+      marketData.getQuote.mockImplementation(async (symbol: string) =>
+        symbol === 'TCS.NS'
+          ? { symbol, price: 2400, currency: 'INR' }
+          : { symbol, price: 120, currency: 'USD' },
+      );
+
+      const summary = await service.getSummary(USER_ID);
+
+      // ₹20,000 / 80 = $250 cost, ₹24,000 / 80 = $300 value; never 21,000 + 25,200.
+      expect(summary.currency).toBe('USD');
+      expect(summary.totals).toMatchObject({
+        investedAmount: '1250.00',
+        currentValue: '1500.00',
+        unrealizedPnl: '250.00',
+        totalPnl: '250.00',
+        capitalDeployed: '1250.00',
+        totalReturnPercent: '20.00',
+      });
+
+      const tcs = summary.holdings.find((h) => h.symbol === 'TCS.NS');
+      const aapl = summary.holdings.find((h) => h.symbol === 'AAPL');
+
+      expect(tcs).toMatchObject({
+        currency: 'INR',
+        averageCost: '2000.00',
+        marketValue: '24000.00',
+        unrealizedPnl: '4000.00',
+        usdRate: '80',
+        costBasisUsd: '250.00',
+        marketValueUsd: '300.00',
+        unrealizedPnlUsd: '50.00',
+        allocationPercent: '20.00',
+      });
+      expect(aapl).toMatchObject({
+        currency: 'USD',
+        marketValueUsd: '1200.00',
+        allocationPercent: '80.00',
+      });
+      expect(summary.exchangeRates).toMatchObject({
+        base: 'USD',
+        rates: { INR: '80' },
+      });
+      expect(summary.currencyNote).toMatch(/currency gains/i);
+      expect(summary.unconvertedSymbols).toEqual([]);
+      expect(exchangeRates.getRatesOrNull).toHaveBeenCalledTimes(1);
+    });
+
+    it('leaves INR holdings out of USD totals when no exchange rate is available', async () => {
+      const { service, transactionModel, marketData, exchangeRates } = setup();
+      exchangeRates.getRatesOrNull.mockResolvedValueOnce(null as never);
+      transactionModel.find.mockReturnValue(
+        query([
+          tx('AAPL', TransactionType.BUY, '1', '100', '2026-01-01T00:00:00Z'),
+          tx('TCS.NS', TransactionType.BUY, '1', '2000', '2026-01-02T00:00:00Z', '0', 'INR'),
+        ]),
+      );
+      marketData.getQuote.mockImplementation(async (symbol: string) =>
+        symbol === 'TCS.NS'
+          ? { symbol, price: 2400, currency: 'INR' }
+          : { symbol, price: 100, currency: 'USD' },
+      );
+
+      const summary = await service.getSummary(USER_ID);
+
+      expect(summary.unconvertedSymbols).toEqual(['TCS.NS']);
+      expect(summary.totals.currentValue).toBe('100.00');
+      expect(summary.holdings.find((h) => h.symbol === 'TCS.NS')).toMatchObject({
+        marketValue: '2400.00',
+        marketValueUsd: null,
+        allocationPercent: null,
+      });
+    });
+
+    it('does not ask for exchange rates when every holding is USD', async () => {
+      const { service, transactionModel, exchangeRates } = setup();
+      transactionModel.find.mockReturnValue(
+        query([tx('AAPL', TransactionType.BUY, '1', '100', '2026-01-01T00:00:00Z')]),
+      );
+
+      await service.getSummary(USER_ID);
+
+      expect(exchangeRates.getRatesOrNull).not.toHaveBeenCalled();
     });
   });
 });

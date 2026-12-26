@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/common/theme-toggle";
+import { CurrencyPicker } from "@/components/currency/currency-picker";
 import { SymbolSearch } from "@/components/layout/symbol-search";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { useAuthStore } from "@/store/auth.store";
@@ -42,6 +43,8 @@ export function TopNavbar({ onMobileMenuClick }: TopNavbarProps) {
       </div>
 
       <div className="flex items-center gap-1">
+        <CurrencyPicker />
+
         <NotificationBell />
 
         <ThemeToggle />

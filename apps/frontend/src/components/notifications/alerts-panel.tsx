@@ -23,11 +23,15 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { useAlerts, useDeleteAlert } from "@/hooks/use-notifications";
 import { getApiErrorMessages } from "@/lib/api";
-import { formatDateTime, formatPrice, formatRelativeTime } from "@/lib/format";
+import { formatDateTime, formatMoney, formatRelativeTime } from "@/lib/format";
 import type { PriceAlert } from "@/types/notifications";
 
+/** Alert prices stay in the stock's own currency (the price the alert compares against). */
+const alertPrice = (alert: PriceAlert, value: string | null) =>
+  formatMoney(value, alert.currency ?? "USD", { precise: true });
+
 const describe = (alert: PriceAlert) =>
-  `${alert.direction === "above" ? "At or above" : "At or below"} ${formatPrice(alert.targetPrice)}`;
+  `${alert.direction === "above" ? "At or above" : "At or below"} ${alertPrice(alert, alert.targetPrice)}`;
 
 function DeleteAlertDialog({ alert, onClose }: { alert: PriceAlert | null; onClose: () => void }) {
   const deleteMutation = useDeleteAlert();
@@ -100,7 +104,7 @@ function AlertRow({ alert, onDelete }: { alert: PriceAlert; onDelete: () => void
         <p className="mt-0.5 text-xs text-muted-foreground">
           {triggered && alert.triggeredAt ? (
             <>
-              Fired at {formatPrice(alert.triggeredPrice ?? "")} ·{" "}
+              Fired at {alertPrice(alert, alert.triggeredPrice)} ·{" "}
               <time dateTime={alert.triggeredAt} title={formatDateTime(alert.triggeredAt)}>
                 {formatRelativeTime(alert.triggeredAt)}
               </time>

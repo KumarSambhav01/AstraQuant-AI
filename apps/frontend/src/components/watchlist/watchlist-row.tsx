@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { getErrorStatus, useStockQuote } from "@/hooks/use-stocks";
-import { formatMoney } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
 
 interface WatchlistRowProps {
   symbol: string;
@@ -19,6 +19,7 @@ interface WatchlistRowProps {
 /** One watchlist entry. Each row loads its own quote, so one failure never breaks the list. */
 export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
   const quote = useStockQuote(symbol);
+  const money = useMoney();
 
   return (
     <li className="flex items-center gap-3 px-4 py-3">
@@ -51,10 +52,13 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
           </span>
         ) : (
           <>
-            <span className="font-semibold tabular-nums">{formatMoney(quote.data.price)}</span>
+            <span className="font-semibold tabular-nums">
+              {money.format(quote.data.price, quote.data.currency ?? "USD", { precise: true })}
+            </span>
             <PriceChange
               change={quote.data.change}
               changePercent={quote.data.changePercent}
+              currency={quote.data.currency ?? "USD"}
               className="text-xs sm:min-w-36 sm:justify-end"
             />
           </>

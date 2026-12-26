@@ -1,3 +1,5 @@
+"use client";
+
 import Link from "next/link";
 
 import { PnlValue } from "@/components/portfolio/pnl-value";
@@ -10,7 +12,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ROUTES } from "@/constants/routes";
-import { formatMoney, formatPercent, formatQuantity } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatPercent, formatQuantity } from "@/lib/format";
 import type { Holding } from "@/types/portfolio";
 
 interface HoldingsTableProps {
@@ -19,10 +22,13 @@ interface HoldingsTableProps {
   colorBySymbol: Map<string, string>;
 }
 
-/** Shows "—" for values the backend couldn't price. */
-const moneyOrDash = (value: string | null) => (value === null ? "—" : formatMoney(value));
-
+/**
+ * Amounts are shown in the display currency; per-share prices also show the
+ * stock's own currency when it differs. "—" for values the backend couldn't price.
+ */
 export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
+  const money = useMoney();
+
   return (
     <Table className="min-w-[760px]">
       <TableHeader>
@@ -40,6 +46,8 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
       <TableBody>
         {holdings.map((holding) => {
           const color = colorBySymbol.get(holding.symbol);
+          const unitPrice = (value: string | null) =>
+            money.format(value, holding.currency, { precise: true, withOriginal: true });
 
           return (
             <TableRow key={holding.symbol}>
@@ -56,23 +64,25 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                   >
                     {holding.symbol}
                   </Link>
+                  {holding.currency !== "USD" && (
+                    <span className="rounded bg-muted px-1 text-[10px] font-medium text-muted-foreground">
+                      {holding.currency}
+                    </span>
+                  )}
                 </span>
               </TableCell>
               <TableCell className="text-right tabular-nums">
                 {formatQuantity(holding.quantity)}
               </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {formatMoney(holding.averageCost)}
-              </TableCell>
-              <TableCell className="text-right tabular-nums">
-                {moneyOrDash(holding.price)}
-              </TableCell>
+              <TableCell className="text-right tabular-nums">{unitPrice(holding.averageCost)}</TableCell>
+              <TableCell className="text-right tabular-nums">{unitPrice(holding.price)}</TableCell>
               <TableCell className="text-right font-medium tabular-nums">
-                {moneyOrDash(holding.marketValue)}
+                {money.format(holding.marketValue, holding.currency)}
               </TableCell>
               <TableCell className="text-right">
                 <PnlValue
                   amount={holding.unrealizedPnl}
+                  currency={holding.currency}
                   percent={holding.unrealizedPnlPercent}
                   className="justify-end"
                 />

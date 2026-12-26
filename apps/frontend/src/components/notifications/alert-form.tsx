@@ -13,7 +13,8 @@ import { useCreateAlert } from "@/hooks/use-notifications";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useStockQuote } from "@/hooks/use-stocks";
 import { getApiErrorMessages } from "@/lib/api";
-import { formatMoney, formatPrice } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { currencyForSymbol } from "@/lib/currency";
 import { cn } from "@/lib/utils";
 import {
   createAlertSchema,
@@ -76,6 +77,10 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
   const parsedSymbol = symbolSchema.safeParse(symbol ?? debouncedSymbol);
   const quote = useStockQuote(parsedSymbol.success ? parsedSymbol.data : "");
   const price = quote.data?.price;
+  // Targets are in the stock's own currency (INR for .NS/.BO), like the quote.
+  const stockCurrency =
+    quote.data?.currency ?? currencyForSymbol(parsedSymbol.success ? parsedSymbol.data : "");
+  const money = useMoney();
   const target = Number(targetText);
   const alreadyMet =
     typeof price === "number" &&
@@ -127,7 +132,7 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
           <FormField id={`${idPrefix}-symbol`} label="Symbol" error={errors.symbol?.message}>
             <Input
               {...inputProps("symbol")}
-              placeholder="AAPL"
+              placeholder="AAPL or TCS.NS"
               autoComplete="off"
               autoCapitalize="characters"
               spellCheck={false}
@@ -148,7 +153,9 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
             ) : quote.isError ? (
               <span className="text-muted-foreground">Unavailable</span>
             ) : (
-              <span className="font-semibold">{formatMoney(quote.data.price)}</span>
+              <span className="font-semibold">
+                {money.formatIn(quote.data.price, quote.data.currency ?? "USD", { precise: true })}
+              </span>
             )}
           </p>
         </div>
@@ -191,7 +198,7 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
 
       <FormField
         id={`${idPrefix}-targetPrice`}
-        label="Target price (USD)"
+        label={`Target price (${stockCurrency})`}
         error={errors.targetPrice?.message}
       >
         <Input
@@ -217,8 +224,8 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
       {result && !isSubmitting && (
         <p role="status" className="text-sm text-muted-foreground">
           {result.status === "triggered"
-            ? `Alert for ${result.symbol} fired right away at ${formatPrice(result.triggeredPrice ?? "")}. See your notifications.`
-            : `Alert saved: ${result.symbol} ${result.direction === "above" ? "at or above" : "at or below"} ${formatPrice(result.targetPrice)}.`}
+            ? `Alert for ${result.symbol} fired right away at ${money.formatIn(result.triggeredPrice, result.currency ?? "USD", { precise: true })}. See your notifications.`
+            : `Alert saved: ${result.symbol} ${result.direction === "above" ? "at or above" : "at or below"} ${money.formatIn(result.targetPrice, result.currency ?? "USD", { precise: true })}.`}
         </p>
       )}
 

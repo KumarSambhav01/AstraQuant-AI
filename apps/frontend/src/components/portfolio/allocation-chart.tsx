@@ -5,11 +5,12 @@ import { Pie, PieChart, Tooltip, type TooltipContentProps } from "recharts";
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 
 import type { AllocationSlice } from "@/components/portfolio/allocation";
-import { formatMoney, formatPercent } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatPercent } from "@/lib/format";
 
 interface AllocationChartProps {
   slices: AllocationSlice[];
-  /** Backend currentValue, shown in the hole. */
+  /** Backend currentValue (USD, every holding converted first), shown in the hole. */
   currentValue: string;
 }
 
@@ -31,6 +32,8 @@ function SliceTooltip({ active, payload }: TooltipContentProps<ValueType, NameTy
 
 /** Donut of allocationPercent with an HTML legend (the holdings table is the full table view). */
 export function AllocationChart({ slices, currentValue }: AllocationChartProps) {
+  const money = useMoney();
+
   if (slices.length === 0) {
     return (
       <div className="flex flex-col items-center py-10 text-center">
@@ -73,7 +76,7 @@ export function AllocationChart({ slices, currentValue }: AllocationChartProps) 
 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-xs text-muted-foreground">Value</span>
-          <span className="text-base font-semibold tabular-nums">{formatMoney(currentValue)}</span>
+          <span className="text-base font-semibold tabular-nums">{money.format(currentValue)}</span>
         </div>
       </div>
 

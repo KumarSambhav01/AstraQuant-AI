@@ -130,9 +130,35 @@ describe('MarketsService', () => {
           'QQQ',
           'DIA',
           'IWM',
+          '^NSEI',
+          '^BSESN',
           ...LARGE_CAP_UNIVERSE.map((s) => s.symbol),
         ]),
       );
+      expect(result.indices.map((i) => i.name)).toEqual(['NIFTY 50', 'SENSEX']);
+      // Indian indices never join the US movers.
+      expect(result.movers.universe).not.toContain('^NSEI');
+    });
+
+    it('labels every quote with its currency, INR for the Indian indices', async () => {
+      const ctx = setup();
+
+      ctx.marketDataService.getQuoteWithFallback.mockImplementation(
+        (symbol: string) =>
+          Promise.resolve({
+            data: {
+              ...quote(symbol, 0.5),
+              currency: symbol.startsWith('^') ? 'INR' : 'USD',
+            },
+            stale: false,
+            fetchedAt: '2026-12-26T00:00:00.000Z',
+          }),
+      );
+
+      const result = await ctx.service.getOverview();
+
+      expect(result.indices.map((i) => i.currency)).toEqual(['INR', 'INR']);
+      expect(result.etfs.every((e) => e.currency === 'USD')).toBe(true);
     });
 
     it('returns a null status instead of failing', async () => {

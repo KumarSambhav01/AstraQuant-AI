@@ -10,6 +10,9 @@ jest.mock('@astraquant/shared-config', () => ({
 }));
 jest.mock('../users', () => ({ UserService: class {} }));
 jest.mock('./sessions', () => ({ RefreshSessionService: class {} }));
+jest.mock('../currency/exchange-rates.service', () => ({
+  ExchangeRatesService: class {},
+}));
 
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 
@@ -31,9 +34,16 @@ function setup(passwordHash = 'hash:old-password') {
   const userService = {
     findByIdWithPassword: jest.fn().mockResolvedValue(user),
     updatePassword: jest.fn().mockResolvedValue(undefined),
-    updateName: jest.fn((_id: string, name: string) =>
-      Promise.resolve({ ...user, name }),
+    updateProfile: jest.fn(
+      (_id: string, changes: { name?: string; displayCurrency?: string }) =>
+        Promise.resolve({ ...user, ...changes }),
     ),
+  };
+  const exchangeRates = {
+    getRates: jest.fn().mockResolvedValue({
+      base: 'USD',
+      rates: { USD: '1', INR: '85.5', EUR: '0.92' },
+    }),
   };
   const jwtService = {
     signAsync: jest.fn((payload: object) =>
@@ -48,10 +58,12 @@ function setup(passwordHash = 'hash:old-password') {
   return {
     userService,
     sessions,
+    exchangeRates,
     service: new AuthService(
       userService as never,
       jwtService as never,
       sessions as never,
+      exchangeRates as never,
     ),
   };
 }
@@ -101,20 +113,61 @@ describe('AuthService account settings', () => {
   it('updates the trimmed name only', async () => {
     const ctx = setup();
 
-    const profile = await ctx.service.updateProfile(USER_ID, '  Ada L  ');
+    const profile = await ctx.service.updateProfile(USER_ID, {
+      name: '  Ada L  ',
+    });
 
-    expect(ctx.userService.updateName).toHaveBeenCalledWith(USER_ID, 'Ada L');
-    expect(profile).toMatchObject({ name: 'Ada L', email: 'ada@example.com' });
+    expect(ctx.userService.updateProfile).toHaveBeenCalledWith(USER_ID, {
+      name: 'Ada L',
+    });
+    expect(profile).toMatchObject({
+      name: 'Ada L',
+      email: 'ada@example.com',
+      displayCurrency: 'USD',
+    });
     expect(profile).not.toHaveProperty('passwordHash');
+  });
+
+  it('saves a display currency the rate provider lists', async () => {
+    const ctx = setup();
+
+    const profile = await ctx.service.updateProfile(USER_ID, {
+      displayCurrency: 'inr',
+    });
+
+    expect(ctx.userService.updateProfile).toHaveBeenCalledWith(USER_ID, {
+      displayCurrency: 'INR',
+    });
+    expect(profile.displayCurrency).toBe('INR');
+  });
+
+  it('rejects an unknown currency and an empty update', async () => {
+    const ctx = setup();
+
+    await expect(
+      ctx.service.updateProfile(USER_ID, { displayCurrency: 'XYZ' }),
+    ).rejects.toThrow(/Unsupported currency/);
+    await expect(ctx.service.updateProfile(USER_ID, {})).rejects.toThrow(
+      /Nothing to update/,
+    );
+    expect(ctx.userService.updateProfile).not.toHaveBeenCalled();
+  });
+
+  it('allows USD without asking the rate provider', async () => {
+    const ctx = setup();
+
+    await ctx.service.updateProfile(USER_ID, { displayCurrency: 'USD' });
+
+    expect(ctx.exchangeRates.getRates).not.toHaveBeenCalled();
   });
 
   it('404s when the user no longer exists', async () => {
     const ctx = setup();
 
-    ctx.userService.updateName.mockResolvedValueOnce(null as never);
+    ctx.userService.updateProfile.mockResolvedValueOnce(null as never);
 
     await expect(
-      ctx.service.updateProfile(USER_ID, 'Ada'),
+      ctx.service.updateProfile(USER_ID, { name: 'Ada' }),
     ).rejects.toBeInstanceOf(NotFoundException);
   });
 });

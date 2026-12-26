@@ -38,6 +38,15 @@ export class User {
   })
   passwordChangedAt!: Date | null;
 
+  /** ISO 4217 code amounts are shown in; amounts are stored in their own currency. */
+  @Prop({
+    default: 'USD',
+    uppercase: true,
+    trim: true,
+    match: /^[A-Z]{3}$/,
+  })
+  displayCurrency!: string;
+
   @Prop({
     default: true,
   })

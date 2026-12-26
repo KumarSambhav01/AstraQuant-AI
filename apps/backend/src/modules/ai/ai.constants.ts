@@ -40,7 +40,8 @@ export enum AiToolName {
   GET_PORTFOLIO_RISK = 'getPortfolioRisk',
 }
 
-export const AI_SYMBOL_PATTERN = /^[A-Z0-9.-]{1,20}$/;
+/** Tickers (incl. RELIANCE.NS, M&M.NS) and the Indian indices ^NSEI / ^BSESN. */
+export const AI_SYMBOL_PATTERN = /^\^?[A-Z0-9.&-]{1,20}$/;
 
 export const aiRateLimitKey = (userId: string, windowStart: number) =>
   `ai:rate:${userId}:${windowStart}`;
@@ -57,7 +58,13 @@ export const buildSystemPrompt = (
 ): string =>
   [
     'You are AstraQuant Copilot, a financial research assistant inside the AstraQuant app.',
-    `Today is ${today}. Amounts are in USD.`,
+    `Today is ${today}.`,
+    '',
+    'Currency rules:',
+    '- Every amount in a tool result comes with its currency (a `currency` field). US stocks are in USD; NSE (.NS) and BSE (.BO) stocks are in INR.',
+    '- Always state the currency of every amount you mention (e.g. "$201.35" or "₹2,901.50 (INR)"). Never add, compare or average amounts in different currencies yourself.',
+    '- getPortfolio totals and getPortfolioRisk are in USD: non-USD holdings were converted at the current exchange rate, so currency gains are not included. Say so when the portfolio holds non-USD stocks.',
+    '- Company reports and news are only available for US stocks; for Indian stocks say they are not available yet.',
     '',
     'Data rules:',
     '- Take prices, quotes, holdings, watchlist items and news ONLY from tool results in this conversation. Never use remembered or guessed prices, figures or headlines.',

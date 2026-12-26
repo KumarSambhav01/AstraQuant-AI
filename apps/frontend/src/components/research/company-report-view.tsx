@@ -16,7 +16,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { useCompanyReport } from "@/hooks/use-research";
 import { getErrorStatus } from "@/hooks/use-stocks";
+import { useMoney } from "@/hooks/use-money";
 import { getApiErrorMessages } from "@/lib/api";
+import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
 import {
   formatDateOnly,
   formatMillions,
@@ -91,9 +93,12 @@ function ReportSkeleton() {
 function ReportBody({ report }: { report: CompanyReport }) {
   const { profile, metrics, recommendations, peers, nextEarnings } = report;
   const failed = (part: ReportPart) => report.unavailable.includes(part);
-  const currency = profile?.currency ?? null;
-  const price = (value: number | null) =>
-    value === null ? "—" : currency && currency !== "USD" ? `${formatNumber(value)} ${currency}` : formatNumber(value);
+  const money = useMoney();
+  // Finnhub reports figures in the company's reporting currency (USD for most US listings).
+  const currency = profile?.currency ?? "USD";
+  const price = (value: number | null) => money.format(value, currency, { precise: true });
+  const moneyInMillions = (value: number | null) =>
+    money.format(value === null ? null : value * 1_000_000, currency, { compact: true });
 
   return (
     <div className="space-y-4">
@@ -119,7 +124,7 @@ function ReportBody({ report }: { report: CompanyReport }) {
               <Stat label="Exchange" value={profile.exchange ?? "—"} />
               <Stat label="Country" value={profile.country ?? "—"} />
               <Stat label="Currency" value={profile.currency ?? "—"} />
-              <Stat label="Market cap" value={formatMillions(profile.marketCapitalization, currency)} />
+              <Stat label="Market cap" value={moneyInMillions(profile.marketCapitalization)} />
               <Stat label="Shares outstanding" value={formatMillions(profile.shareOutstanding)} />
               <Stat label="IPO" value={formatDateOnly(profile.ipo)} />
               <Stat
@@ -227,11 +232,7 @@ function ReportBody({ report }: { report: CompanyReport }) {
                   <Stat label="EPS estimate" value={price(nextEarnings.epsEstimate)} />
                   <Stat
                     label="Revenue estimate"
-                    value={
-                      nextEarnings.revenueEstimate === null
-                        ? "—"
-                        : formatMillions(nextEarnings.revenueEstimate / 1_000_000, currency)
-                    }
+                    value={money.format(nextEarnings.revenueEstimate, currency, { compact: true })}
                   />
                 </dl>
               ) : (
@@ -279,13 +280,22 @@ function ReportBody({ report }: { report: CompanyReport }) {
 
 export function CompanyReportView({ symbol }: { symbol: string }) {
   const valid = symbolSchema.safeParse(symbol);
-  const report = useCompanyReport(valid.success ? valid.data : "");
+  // No research provider for NSE/BSE yet: don't call the API, say so instead.
+  const indian = valid.success && isIndianSymbol(valid.data);
+  const report = useCompanyReport(valid.success && !indian ? valid.data : "");
   const profile = report.data?.profile;
 
   let body: ReactNode;
 
   if (!valid.success) {
     body = <StateCard title="Invalid symbol" message={valid.error.issues[0]?.message ?? "Check the symbol and try again."} />;
+  } else if (indian) {
+    body = (
+      <StateCard
+        title={INDIAN_DATA_UNAVAILABLE}
+        message="Company research covers US-listed companies only for now. The stock page has the live price and a price-history chart."
+      />
+    );
   } else if (report.isPending) {
     body = <ReportSkeleton />;
   } else if (report.isError) {

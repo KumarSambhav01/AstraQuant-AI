@@ -1,45 +1,105 @@
-/** All prices in the app are USD (Finnhub quotes). Display-only: never do maths on the output. */
-const usd = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
+/** Display-only formatting: never do maths on the output. */
+
+/** Units of each currency per 1 USD, as the API's decimal strings. */
+export type UsdRates = Readonly<Record<string, string>>;
+
+export interface MoneyOptions {
+  /** Currency to show; defaults to the source currency (no conversion). */
+  to?: string;
+  /** Rates for converting `from` → `to`. Without a needed rate the amount stays in `from`. */
+  rates?: UsdRates | null;
+  /** "+$1.20" / "-$0.85". */
+  signed?: boolean;
+  /** Up to 6 decimals, for per-share prices and price targets. */
+  precise?: boolean;
+  /** "$5.02T", for market caps and revenue. */
+  compact?: boolean;
+  /** When converted, append the original amount: "$34.80 (₹2,900.00)". */
+  withOriginal?: boolean;
+}
+
+const moneyFormats = new Map<string, Intl.NumberFormat>();
+
+/** en-IN for INR gives lakh/crore grouping (₹12,34,567.00); en-US otherwise. */
+function moneyFormat(currency: string, precise: boolean, compact: boolean): Intl.NumberFormat {
+  const key = `${currency}|${precise}|${compact}`;
+  let format = moneyFormats.get(key);
+
+  if (!format) {
+    const locale = currency === "INR" ? "en-IN" : "en-US";
+    const base = new Intl.NumberFormat(locale, { style: "currency", currency });
+    const digits = base.resolvedOptions().minimumFractionDigits ?? 2;
+
+    format = new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      ...(compact
+        ? { notation: "compact", maximumFractionDigits: 2 }
+        : {
+            minimumFractionDigits: digits,
+            maximumFractionDigits: precise ? Math.max(digits, 6) : digits,
+          }),
+    });
+    moneyFormats.set(key, format);
+  }
+
+  return format;
+}
+
+/**
+ * `value` in `from` expressed in `to`, or null when a rate is missing.
+ * Display only: amounts are never added up in the browser.
+ */
+export function convertAmount(
+  value: number,
+  from: string,
+  to: string,
+  rates: UsdRates | null | undefined,
+): number | null {
+  if (from === to) return value;
+
+  const rateFrom = from === "USD" ? 1 : Number(rates?.[from]);
+  const rateTo = to === "USD" ? 1 : Number(rates?.[to]);
+
+  if (!(rateFrom > 0) || !(rateTo > 0)) return null;
+
+  return (value / rateFrom) * rateTo;
+}
+
+/**
+ * The one money formatter: every displayed amount goes through it (usually
+ * via useMoney()). Converts `from` → `to` with the exchange rates and
+ * formats in the target currency, e.g. 1234.5 USD → "₹1,05,432.10".
+ * Accepts the API's decimal strings too; "—" for missing values.
+ */
+export function formatMoney(
+  input: number | string | null | undefined,
+  from = "USD",
+  options: MoneyOptions = {},
+): string {
+  const amount = typeof input === "string" ? Number(input) : input;
+
+  if (typeof amount !== "number" || !Number.isFinite(amount)) return "—";
+
+  const target = options.to ?? from;
+  const converted = convertAmount(amount, from, target, options.rates);
+  // No rate yet: show the true amount in its own currency rather than a wrong one.
+  const [value, currency] = converted === null ? [amount, from] : [converted, target];
+  const format = moneyFormat(currency, options.precise ?? false, options.compact ?? false);
+  const sign = options.signed ? (value > 0 ? "+" : value < 0 ? "-" : "") : value < 0 ? "-" : "";
+  const text = `${sign}${format.format(Math.abs(value))}`;
+
+  if (options.withOriginal && currency !== from) {
+    return `${text} (${formatMoney(amount, from, { precise: options.precise, signed: options.signed })})`;
+  }
+
+  return text;
+}
 
 const percent = new Intl.NumberFormat("en-US", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
-
-/** Formats a USD amount, e.g. 1234.5 → "$1,234.50". Accepts the API's decimal strings too. */
-export function formatMoney(value: number | string): string {
-  const amount = typeof value === "string" ? Number(value) : value;
-
-  return Number.isFinite(amount) ? usd.format(amount) : "—";
-}
-
-const usdPrice = new Intl.NumberFormat("en-US", {
-  style: "currency",
-  currency: "USD",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 6,
-});
-
-/** A price target as entered (up to 6 decimals), e.g. "199.5" → "$199.50", "0.123456" → "$0.123456". */
-export function formatPrice(value: number | string): string {
-  const amount = typeof value === "string" ? Number(value) : value;
-
-  return Number.isFinite(amount) ? usdPrice.format(amount) : "—";
-}
-
-/** Signed USD change, e.g. "+$1.20" / "-$0.85". Accepts the API's decimal strings too. */
-export function formatSignedMoney(input: number | string): string {
-  const value = typeof input === "string" ? Number(input) : input;
-
-  if (!Number.isFinite(value)) return "—";
-
-  return `${value > 0 ? "+" : value < 0 ? "-" : ""}${usd.format(Math.abs(value))}`;
-}
 
 /** Signed percentage, e.g. "+1.23%". Accepts the API's decimal strings too. */
 export function formatSignedPercent(input: number | string): string {
@@ -123,28 +183,36 @@ export function formatOptionalPercent(value: number | null | undefined): string 
   return typeof value === "number" ? formatPercent(value) : "—";
 }
 
-/** Like formatMoney, but "—" for null/undefined. */
-export function formatOptionalMoney(value: number | null | undefined): string {
-  return typeof value === "number" ? formatMoney(value) : "—";
-}
-
 const compact = new Intl.NumberFormat("en-US", {
   notation: "compact",
   maximumFractionDigits: 2,
 });
 
 /**
- * A value given in millions (Finnhub market cap, shares, volume), compact,
- * e.g. 5023339 → "5.02T". Prefix with a currency code when one is known.
+ * A count given in millions (Finnhub shares, volume), compact, e.g.
+ * 15204 → "15.2B". Money in millions goes through formatMoney({ compact }).
  */
-export function formatMillions(value: number | null | undefined, currency?: string | null): string {
+export function formatMillions(value: number | null | undefined): string {
   if (typeof value !== "number" || !Number.isFinite(value)) return "—";
 
-  const text = compact.format(value * 1_000_000);
+  return compact.format(value * 1_000_000);
+}
 
-  if (!currency) return text;
+const indexPoints = new Map<string, Intl.NumberFormat>();
 
-  return currency === "USD" ? `$${text}` : `${text} ${currency}`;
+/** An index level in points (not money); Indian grouping for INR indices, e.g. SENSEX 1,23,456.00. */
+export function formatIndexLevel(value: number | null | undefined, currency = "USD"): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+
+  const locale = currency === "INR" ? "en-IN" : "en-US";
+  let format = indexPoints.get(locale);
+
+  if (!format) {
+    format = new Intl.NumberFormat(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    indexPoints.set(locale, format);
+  }
+
+  return format.format(value);
 }
 
 /** A date-only value "2027-01-27" → "Jan 27, 2027" (no timezone shift). */

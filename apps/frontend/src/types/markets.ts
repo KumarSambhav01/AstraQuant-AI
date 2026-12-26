@@ -19,6 +19,8 @@ export interface InstrumentQuote {
   price: number | null;
   change: number | null;
   changePercent: number | null;
+  /** Currency of price and change (index points: the index's currency). */
+  currency: string;
   asOf: string | null;
   stale: boolean;
 }
@@ -34,6 +36,8 @@ export interface MarketMovers {
 export interface MarketOverview {
   status: MarketStatus | null;
   etfs: InstrumentQuote[];
+  /** NIFTY 50 (^NSEI) and SENSEX (^BSESN), in points. */
+  indices: InstrumentQuote[];
   movers: MarketMovers;
   stale: boolean;
 }

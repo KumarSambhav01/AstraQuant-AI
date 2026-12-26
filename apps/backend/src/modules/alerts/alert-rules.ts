@@ -34,12 +34,35 @@ export function isAlertTriggered(
     : price.lessThanOrEqualTo(target);
 }
 
-/** USD with at least 2 decimals, keeping any extra digits: $1,234.5 → $1,234.50. */
-export function formatUsd(value: Decimal): string {
+/** Whole part grouped 1,234,567 or, for INR, the Indian 12,34,567. */
+function groupDigits(whole: string, indian: boolean): string {
+  if (!indian || whole.length <= 3) {
+    return whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+
+  const head = whole.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ',');
+
+  return `${head},${whole.slice(-3)}`;
+}
+
+/**
+ * An amount with at least 2 decimals, keeping any extra digits, in its own
+ * currency: $1,234.50, ₹1,23,456.50, or "1,234.50 EUR" for other codes.
+ */
+export function formatAmount(value: Decimal, currency = 'USD'): string {
   const fixed = value.toFixed(Math.max(2, value.decimalPlaces()));
   const [whole, fraction] = fixed.split('.');
+  const digits = `${groupDigits(whole, currency === 'INR')}.${fraction}`;
 
-  return `$${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
+  if (currency === 'USD') return `$${digits}`;
+  if (currency === 'INR') return `₹${digits}`;
+
+  return `${digits} ${currency}`;
+}
+
+/** USD with at least 2 decimals, keeping any extra digits: $1,234.5 → $1,234.50. */
+export function formatUsd(value: Decimal): string {
+  return formatAmount(value, 'USD');
 }
 
 export function alertMessage(
@@ -47,8 +70,9 @@ export function alertMessage(
   direction: AlertDirection,
   target: Decimal,
   price: Decimal,
+  currency = 'USD',
 ): string {
   const side = direction === AlertDirection.ABOVE ? 'at or above' : 'at or below';
 
-  return `${symbol} is at ${formatUsd(price)}, ${side} your target of ${formatUsd(target)}.`;
+  return `${symbol} is at ${formatAmount(price, currency)}, ${side} your target of ${formatAmount(target, currency)}.`;
 }

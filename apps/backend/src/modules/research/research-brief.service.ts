@@ -1,5 +1,6 @@
 import {
   BadGatewayException,
+  BadRequestException,
   GatewayTimeoutException,
   HttpException,
   HttpStatus,
@@ -11,12 +12,14 @@ import {
 import { CacheService, CACHE_TTL } from '../../infrastructure/cache';
 import { GeminiClient, GeminiError } from '../../infrastructure/ai';
 import { enforceAiRateLimit } from '../ai/ai-rate-limit';
+import { isIndianSymbol } from '../market-data/market-symbols';
 import { NewsService } from '../news';
 
 import { ResearchBriefResponse } from './dto/research-response.dto';
 import { briefFacts } from './research-brief-format';
 import {
   BRIEF_SYSTEM_PROMPT,
+  INDIAN_RESEARCH_UNAVAILABLE,
   RESEARCH_LIMITS,
   researchCacheKey,
 } from './research.constants';
@@ -57,6 +60,12 @@ export class ResearchBriefService {
     }
 
     const symbol = rawSymbol.trim().toUpperCase();
+
+    // Checked before the rate limit, so it never costs an AI request.
+    if (isIndianSymbol(symbol)) {
+      throw new BadRequestException(INDIAN_RESEARCH_UNAVAILABLE);
+    }
+
     const key = researchCacheKey.brief(symbol);
     const hit = await this.cacheService.get<StoredBrief>(key);
 

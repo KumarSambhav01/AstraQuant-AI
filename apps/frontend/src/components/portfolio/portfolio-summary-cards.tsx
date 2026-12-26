@@ -1,9 +1,12 @@
+"use client";
+
 import type { ReactNode } from "react";
 
 import { PnlValue } from "@/components/portfolio/pnl-value";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatMoney, formatSignedPercent } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { PortfolioTotals } from "@/types/portfolio";
 
@@ -47,18 +50,22 @@ export function PortfolioSummaryCardsSkeleton() {
   );
 }
 
-/** The six headline figures, exactly as the backend computed them. */
+/**
+ * The six headline figures, as the backend computed them in USD (every
+ * holding converted first), shown in the display currency.
+ */
 export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
+  const money = useMoney();
   const returnSign = Math.sign(Number(totals.totalReturnPercent));
 
   return (
     <section className={GRID} aria-label="Portfolio totals">
       <SummaryTile title="Invested" hint="Cost basis of open positions">
-        {formatMoney(totals.investedAmount)}
+        {money.format(totals.investedAmount)}
       </SummaryTile>
 
       <SummaryTile title="Current value" hint="Open positions at current prices">
-        {formatMoney(totals.currentValue)}
+        {money.format(totals.currentValue)}
       </SummaryTile>
 
       <SummaryTile title="Unrealised P/L" hint="On positions you still hold">
@@ -75,7 +82,7 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
 
       <SummaryTile
         title="Return"
-        hint={`On ${formatMoney(totals.capitalDeployed)} deployed in total`}
+        hint={`On ${money.format(totals.capitalDeployed)} deployed in total`}
       >
         <span
           className={cn(

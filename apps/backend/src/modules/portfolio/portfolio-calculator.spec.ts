@@ -322,3 +322,85 @@ describe('formatDecimal', () => {
     expect(formatDecimal(toDecimal('-0.001'), 2)).toBe('0.00');
   });
 });
+
+describe('mixed USD + INR portfolio', () => {
+  const inr = (t: LedgerTransaction): LedgerTransaction => ({
+    ...t,
+    currency: 'INR',
+  });
+  const ledger = [
+    // AAPL: 10 @ $100, sell 5 @ $120 → realised $100, 5 left (cost $500).
+    tx(1, BUY, 'AAPL', '10', '100', '2026-01-01'),
+    tx(2, SELL, 'AAPL', '5', '120', '2026-02-01'),
+    // INFY.NS: 20 @ ₹1,500 + ₹100 fees, sell 10 @ ₹1,700 → realised ₹1,950.
+    inr(tx(3, BUY, 'INFY.NS', '20', '1500', '2026-01-03', '100')),
+    inr(tx(4, SELL, 'INFY.NS', '10', '1700', '2026-02-03')),
+  ];
+  const rates = { USD: '1', INR: '83.5' };
+
+  it('replays each symbol in its own currency', () => {
+    const infy = position(ledger, 'INFY.NS');
+
+    expect(infy.currency).toBe('INR');
+    expect(infy.costBasis.toFixed()).toBe('15050');
+    expect(infy.realizedPnl.toFixed()).toBe('1950');
+    expect(position(ledger).currency).toBe('USD');
+  });
+
+  it('converts every holding to USD before totals and allocation', () => {
+    const v = valuePortfolio(
+      replayTransactions(ledger).values(),
+      new Map([
+        ['AAPL', '130'],
+        ['INFY.NS', '1670'],
+      ]),
+      rates,
+    );
+    const usd = (value: string) => toDecimal(value).div('83.5');
+    const infy = v.holdings.find((h) => h.symbol === 'INFY.NS');
+
+    // Native INR figures are kept as they are.
+    expect(infy?.marketValue?.toFixed()).toBe('16700');
+    expect(infy?.unrealizedPnl?.toFixed()).toBe('1650');
+    // USD figures: cost and value at the same current rate.
+    expect(infy?.marketValueUsd?.equals(usd('16700'))).toBe(true);
+    expect(infy?.costBasisUsd?.equals(usd('15050'))).toBe(true);
+
+    expect(v.totals.currentValue.equals(toDecimal(650).plus(usd('16700')))).toBe(true);
+    expect(v.totals.investedAmount.equals(toDecimal(500).plus(usd('15050')))).toBe(true);
+    expect(v.totals.realizedPnl.equals(toDecimal(100).plus(usd('1950')))).toBe(true);
+    expect(
+      v.totals.capitalDeployed.equals(toDecimal(1000).plus(usd('30100'))),
+    ).toBe(true);
+
+    // Never INR added to USD: 650 + 16,700 would be 17,350.
+    expect(v.totals.currentValue.lessThan(1000)).toBe(true);
+
+    const sum = v.holdings.reduce(
+      (total, h) => total.plus(h.allocationPercent ?? 0),
+      toDecimal(0),
+    );
+
+    expect(formatDecimal(sum, 2)).toBe('100.00');
+    expect(v.holdings[0].symbol).toBe('AAPL'); // $650 > ₹16,700 / 83.5 ≈ $200
+    expect(v.unconvertedSymbols).toEqual([]);
+  });
+
+  it('leaves a currency without a rate out of the USD totals', () => {
+    const v = valuePortfolio(
+      replayTransactions(ledger).values(),
+      new Map([
+        ['AAPL', '130'],
+        ['INFY.NS', '1670'],
+      ]),
+      null,
+    );
+
+    expect(v.unconvertedSymbols).toEqual(['INFY.NS']);
+    expect(v.totals.currentValue.toFixed()).toBe('650');
+    expect(v.totals.realizedPnl.toFixed()).toBe('100');
+    expect(
+      v.holdings.find((h) => h.symbol === 'INFY.NS')?.allocationPercent,
+    ).toBeNull();
+  });
+});

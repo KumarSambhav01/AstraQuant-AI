@@ -71,6 +71,7 @@ function setup() {
       { symbol: 'AAPL', date: future(5), hour: '', epsEstimate: null },
     ]),
     searchSymbols: jest.fn(),
+    searchIndianSymbols: jest.fn().mockResolvedValue([]),
   };
 
   return {
@@ -174,11 +175,60 @@ describe('ResearchService', () => {
 
       expect(marketDataService.searchSymbols).toHaveBeenCalledWith('apple inc');
       expect(marketDataService.cached.mock.calls[0][0]).toBe(
-        'research:search:apple inc',
+        'research:search:v2:apple inc',
+      );
+      expect(marketDataService.cached.mock.calls[1][0]).toBe(
+        'research:search:in:apple inc',
       );
       expect(result.results).toEqual([
-        { symbol: 'AAPL', name: 'Apple Inc.', type: 'Common Stock' },
+        {
+          symbol: 'AAPL',
+          name: 'Apple Inc.',
+          type: 'Common Stock',
+          exchange: 'US',
+          currency: 'USD',
+        },
       ]);
+      expect(result.unavailableMarkets).toEqual([]);
+    });
+
+    it('merges US and NSE/BSE results with exchange labels and survives one market failing', async () => {
+      const { service, marketDataService } = setup();
+
+      marketDataService.searchSymbols.mockResolvedValue([
+        { symbol: 'TTM', description: 'Tata Motors ADR', type: 'ADR' },
+      ]);
+      marketDataService.searchIndianSymbols.mockResolvedValue([
+        { symbol: 'TMCV.NS', name: 'Tata Motors', exchange: 'NSE', type: 'Equity' },
+        { symbol: 'TMCV.BO', name: 'Tata Motors', exchange: 'BSE', type: 'Equity' },
+      ]);
+
+      const merged = await service.search('tata motors');
+
+      expect(merged.results.map((r) => [r.symbol, r.exchange, r.currency])).toEqual([
+        ['TTM', 'US', 'USD'],
+        ['TMCV.NS', 'NSE', 'INR'],
+        ['TMCV.BO', 'BSE', 'INR'],
+      ]);
+
+      marketDataService.searchSymbols.mockRejectedValue(new HttpException('busy', 429));
+
+      const partial = await service.search('tata');
+
+      expect(partial.unavailableMarkets).toEqual(['US']);
+      expect(partial.results.map((r) => r.symbol)).toEqual(['TMCV.NS', 'TMCV.BO']);
+    });
+
+    it('never asks Finnhub about Indian stocks', async () => {
+      const { service, marketDataService } = setup();
+
+      await expect(service.getReport('RELIANCE.NS')).rejects.toThrow(
+        'Research is not available for Indian stocks yet.',
+      );
+      await expect(service.getProfile('TCS.BO')).resolves.toMatchObject({
+        data: null,
+      });
+      expect(marketDataService.getCompanyProfile).not.toHaveBeenCalled();
     });
   });
 });

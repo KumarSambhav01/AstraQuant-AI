@@ -10,7 +10,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { useEarningsCalendar } from "@/hooks/use-markets";
-import { formatDateOnly, formatMillions, formatNumber } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatDateOnly } from "@/lib/format";
 import type { EarningsEvent, EarningsReason } from "@/types/markets";
 
 const HOUR_LABELS: Record<string, string> = {
@@ -37,6 +38,8 @@ function groupByDate(items: EarningsEvent[]): [string, EarningsEvent[]][] {
 
 export function EarningsCalendarCard() {
   const earnings = useEarningsCalendar();
+  // Finnhub's EPS and revenue estimates are USD.
+  const money = useMoney();
 
   return (
     <Card>
@@ -100,12 +103,12 @@ export function EarningsCalendarCard() {
                         </div>
                         <div>
                           <dt className="text-muted-foreground">EPS est.</dt>
-                          <dd className="tabular-nums">{formatNumber(item.epsEstimate)}</dd>
+                          <dd className="tabular-nums">{money.format(item.epsEstimate, "USD")}</dd>
                         </div>
                         <div>
                           <dt className="text-muted-foreground">Revenue est.</dt>
                           <dd className="tabular-nums">
-                            {item.revenueEstimate === null ? "—" : formatMillions(item.revenueEstimate / 1_000_000)}
+                            {money.format(item.revenueEstimate, "USD", { compact: true })}
                           </dd>
                         </div>
                       </dl>

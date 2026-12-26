@@ -16,7 +16,7 @@ export class AddWatchlistDto {
   @IsNotEmpty()
   @MinLength(1)
   @MaxLength(20)
-  @Matches(/^[A-Za-z0-9.-]+$/, {
+  @Matches(/^[A-Za-z0-9.&-]+$/, {
     message: 'Symbol contains invalid characters',
   })
   symbol!: string;

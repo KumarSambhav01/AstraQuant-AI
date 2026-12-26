@@ -1,14 +1,19 @@
+"use client";
+
 import Link from "next/link";
 
 import { QuoteChange } from "@/components/markets/quote-change";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
-import { formatDateTime, formatOptionalMoney } from "@/lib/format";
+import { useMoney } from "@/hooks/use-money";
+import { formatDateTime } from "@/lib/format";
 import type { InstrumentQuote } from "@/types/markets";
 
 /** SPY, QQQ, DIA, IWM: ETFs that track indices, never presented as the index itself. */
 export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
+  const money = useMoney();
+
   return (
     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       {etfs.map((etf) => (
@@ -27,9 +32,14 @@ export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
                 {etf.name}
               </p>
               <p className="text-2xl font-semibold tracking-tight tabular-nums">
-                {formatOptionalMoney(etf.price)}
+                {money.format(etf.price, etf.currency)}
               </p>
-              <QuoteChange change={etf.change} changePercent={etf.changePercent} className="text-sm" />
+              <QuoteChange
+                change={etf.change}
+                changePercent={etf.changePercent}
+                currency={etf.currency}
+                className="text-sm"
+              />
               <p className="text-xs text-muted-foreground">
                 {etf.tracks ? `Tracks the ${etf.tracks}` : "—"}
               </p>

@@ -13,8 +13,14 @@ export class AlertResponse {
   @ApiProperty({ enum: AlertDirection })
   direction!: AlertDirection;
 
-  @ApiProperty({ example: '200', description: 'Decimal string (USD)' })
+  @ApiProperty({ example: '200', description: 'Decimal string in `currency`' })
   targetPrice!: string;
+
+  @ApiProperty({
+    example: 'USD',
+    description: "The stock's own currency (targetPrice, triggeredPrice)",
+  })
+  currency!: string;
 
   @ApiProperty({ enum: AlertStatus })
   status!: AlertStatus;

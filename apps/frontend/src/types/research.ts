@@ -1,13 +1,20 @@
+import type { StockExchange } from "./market";
+
+/** US (Finnhub) and NSE/BSE listings, merged by the backend. */
 export interface SymbolSearchResult {
   symbol: string;
   name: string;
   type: string | null;
+  exchange: StockExchange;
+  currency: string;
 }
 
 export interface SymbolSearchResponse {
   query: string;
   results: SymbolSearchResult[];
   stale: boolean;
+  /** "US" and/or "IN" when that market's search failed. */
+  unavailableMarkets: string[];
 }
 
 export interface CompanyProfile {

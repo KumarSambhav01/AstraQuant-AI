@@ -1,5 +1,7 @@
 import type { Decimal } from 'decimal.js';
 
+import { toUsd, usdRate, type UsdRates } from '../currency/currency-conversion';
+
 import { TransactionType } from './portfolio.constants';
 import { DecimalInput, toDecimal } from './portfolio-decimal';
 
@@ -14,6 +16,11 @@ import { DecimalInput, toDecimal } from './portfolio-decimal';
  * - After a full exit the position restarts from zero, so a later BUY is not
  *   blended with the old cost basis. Realised P/L for the symbol is kept.
  *
+ * Currencies: each symbol is replayed in its own currency (a symbol never
+ * mixes currencies). valuePortfolio converts every position to USD at the
+ * current rate before anything is added up, so INR is never added to USD.
+ * Cost and value use the same current rate: currency gains are not included.
+ *
  * Ordering: transactions are replayed by executedAt, then by id. Mongo
  * ObjectIds of equal length sort in creation order, so trades with the same
  * timestamp are applied in the order they were recorded.
@@ -27,10 +34,14 @@ export interface LedgerTransaction {
   price: string;
   fees: string;
   executedAt: Date;
+  /** ISO 4217 code of price and fees; records saved before currencies are USD. */
+  currency?: string;
 }
 
 export interface Position {
   symbol: string;
+  /** Currency of every amount in this position. */
+  currency: string;
   quantity: Decimal;
   /** Remaining cost of the open quantity, fees included. */
   costBasis: Decimal;
@@ -74,8 +85,9 @@ export function compareTransactions(
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
-const emptyPosition = (symbol: string): Position => ({
+const emptyPosition = (symbol: string, currency: string): Position => ({
   symbol,
+  currency,
   quantity: toDecimal(0),
   costBasis: toDecimal(0),
   realizedPnl: toDecimal(0),
@@ -107,7 +119,7 @@ export function replayTransactions(
     let position = positions.get(tx.symbol);
 
     if (!position) {
-      position = emptyPosition(tx.symbol);
+      position = emptyPosition(tx.symbol, tx.currency ?? 'USD');
       positions.set(tx.symbol, position);
     }
 
@@ -154,8 +166,10 @@ export function replayTransactions(
   return positions;
 }
 
+/** Native amounts are in `currency`; *Usd amounts at the current rate. */
 export interface HoldingValuation {
   symbol: string;
+  currency: string;
   quantity: Decimal;
   averageCost: Decimal;
   costBasis: Decimal;
@@ -165,10 +179,17 @@ export interface HoldingValuation {
   marketValue: Decimal | null;
   unrealizedPnl: Decimal | null;
   unrealizedPnlPercent: Decimal | null;
-  /** Share of the priced portfolio value, in percent. */
+  /** Units of `currency` per 1 USD; null when no rate is known. */
+  usdRate: Decimal | null;
+  costBasisUsd: Decimal | null;
+  marketValueUsd: Decimal | null;
+  unrealizedPnlUsd: Decimal | null;
+  realizedPnlUsd: Decimal | null;
+  /** Share of the priced portfolio value (in USD), in percent. */
   allocationPercent: Decimal | null;
 }
 
+/** All totals are USD. */
 export interface PortfolioTotals {
   /** Cost basis of all open positions. */
   investedAmount: Decimal;
@@ -190,31 +211,47 @@ export interface PortfolioValuation {
   totals: PortfolioTotals;
   pricesComplete: boolean;
   unpricedSymbols: string[];
+  /** Positions left out of the totals because their currency has no rate. */
+  unconvertedSymbols: string[];
 }
 
 const percentOf = (part: Decimal, whole: Decimal): Decimal | null =>
   whole.isZero() ? null : part.div(whole).times(100);
 
 /**
- * Values open positions at the given prices. A missing price does not fail
- * the whole portfolio: that holding gets null market fields, the totals
- * cover priced holdings only and pricesComplete is false.
+ * Values open positions at the given prices (each in its position's
+ * currency) and converts every amount to USD with `rates` (units per USD)
+ * before adding anything up. A missing price does not fail the portfolio:
+ * that holding gets null market fields and pricesComplete is false. A
+ * currency without a rate keeps its native figures but is left out of the
+ * USD totals and listed in unconvertedSymbols.
  */
 export function valuePortfolio(
   positions: Iterable<Position>,
   prices: ReadonlyMap<string, DecimalInput | null>,
+  rates: UsdRates | null = null,
 ): PortfolioValuation {
   const all = [...positions];
   const open = all.filter((p) => p.quantity.greaterThan(0));
+  const unconverted = new Set<string>();
+  const usd = (amount: Decimal, position: Position): Decimal | null => {
+    const value = toUsd(amount, position.currency, rates);
 
-  const realizedPnl = all.reduce(
-    (sum, p) => sum.plus(p.realizedPnl),
-    toDecimal(0),
-  );
-  const capitalDeployed = all.reduce(
-    (sum, p) => sum.plus(p.capitalDeployed),
-    toDecimal(0),
-  );
+    if (!value) unconverted.add(position.symbol);
+
+    return value;
+  };
+
+  let realizedPnl = toDecimal(0);
+  let capitalDeployed = toDecimal(0);
+
+  for (const position of all) {
+    const realized = usd(position.realizedPnl, position);
+    const deployed = usd(position.capitalDeployed, position);
+
+    if (realized) realizedPnl = realizedPnl.plus(realized);
+    if (deployed) capitalDeployed = capitalDeployed.plus(deployed);
+  }
 
   let investedAmount = toDecimal(0);
   let currentValue = toDecimal(0);
@@ -225,53 +262,78 @@ export function valuePortfolio(
     const rawPrice = prices.get(position.symbol);
     const price =
       rawPrice === undefined || rawPrice === null ? null : toDecimal(rawPrice);
+    const costBasisUsd = usd(position.costBasis, position);
 
-    investedAmount = investedAmount.plus(position.costBasis);
+    if (costBasisUsd) investedAmount = investedAmount.plus(costBasisUsd);
 
     if (!price) {
       unpricedSymbols.push(position.symbol);
 
-      return { position, price: null, marketValue: null, unrealized: null };
+      return {
+        position,
+        costBasisUsd,
+        price: null,
+        marketValue: null,
+        unrealized: null,
+        marketValueUsd: null,
+        unrealizedUsd: null,
+      };
     }
 
     const marketValue = position.quantity.times(price);
     const unrealized = marketValue.minus(position.costBasis);
+    const marketValueUsd = usd(marketValue, position);
+    const unrealizedUsd = usd(unrealized, position);
 
-    currentValue = currentValue.plus(marketValue);
-    unrealizedPnl = unrealizedPnl.plus(unrealized);
+    if (marketValueUsd && unrealizedUsd) {
+      currentValue = currentValue.plus(marketValueUsd);
+      unrealizedPnl = unrealizedPnl.plus(unrealizedUsd);
+    }
 
-    return { position, price, marketValue, unrealized };
-  });
-
-  const holdings: HoldingValuation[] = partial.map(
-    ({ position, price, marketValue, unrealized }) => ({
-      symbol: position.symbol,
-      quantity: position.quantity,
-      averageCost: averageCost(position),
-      costBasis: position.costBasis,
-      realizedPnl: position.realizedPnl,
+    return {
+      position,
+      costBasisUsd,
       price,
       marketValue,
-      unrealizedPnl: unrealized,
-      unrealizedPnlPercent: unrealized
-        ? percentOf(unrealized, position.costBasis)
-        : null,
-      allocationPercent: marketValue
-        ? percentOf(marketValue, currentValue)
-        : null,
-    }),
-  );
+      unrealized,
+      marketValueUsd,
+      unrealizedUsd,
+    };
+  });
 
-  // Largest positions first; unpriced holdings last, then by symbol.
+  const holdings: HoldingValuation[] = partial.map((row) => ({
+    symbol: row.position.symbol,
+    currency: row.position.currency,
+    quantity: row.position.quantity,
+    averageCost: averageCost(row.position),
+    costBasis: row.position.costBasis,
+    realizedPnl: row.position.realizedPnl,
+    price: row.price,
+    marketValue: row.marketValue,
+    unrealizedPnl: row.unrealized,
+    unrealizedPnlPercent: row.unrealized
+      ? percentOf(row.unrealized, row.position.costBasis)
+      : null,
+    usdRate: usdRate(row.position.currency, rates),
+    costBasisUsd: row.costBasisUsd,
+    marketValueUsd: row.marketValueUsd,
+    unrealizedPnlUsd: row.unrealizedUsd,
+    realizedPnlUsd: toUsd(row.position.realizedPnl, row.position.currency, rates),
+    allocationPercent: row.marketValueUsd
+      ? percentOf(row.marketValueUsd, currentValue)
+      : null,
+  }));
+
+  // Largest positions (in USD) first; the rest last, then by symbol.
   holdings.sort((a, b) => {
-    if (a.marketValue && b.marketValue) {
-      const byValue = b.marketValue.comparedTo(a.marketValue);
+    if (a.marketValueUsd && b.marketValueUsd) {
+      const byValue = b.marketValueUsd.comparedTo(a.marketValueUsd);
 
       if (byValue !== 0) {
         return byValue;
       }
-    } else if (a.marketValue || b.marketValue) {
-      return a.marketValue ? -1 : 1;
+    } else if (a.marketValueUsd || b.marketValueUsd) {
+      return a.marketValueUsd ? -1 : 1;
     }
 
     return a.symbol.localeCompare(b.symbol);
@@ -292,5 +354,6 @@ export function valuePortfolio(
     },
     pricesComplete: unpricedSymbols.length === 0,
     unpricedSymbols: unpricedSymbols.sort(),
+    unconvertedSymbols: [...unconverted].sort(),
   };
 }

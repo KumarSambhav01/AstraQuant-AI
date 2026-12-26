@@ -10,7 +10,13 @@ import { InjectConnection, InjectModel } from '@nestjs/mongoose';
 import type { Decimal } from 'decimal.js';
 import { ClientSession, Connection, Model, Types } from 'mongoose';
 
+import { CURRENCY_NOTE } from '../currency/currency.constants';
+import {
+  ExchangeRatesService,
+  type ExchangeRates,
+} from '../currency/exchange-rates.service';
 import { MarketDataService } from '../market-data';
+import { currencyForSymbol } from '../market-data/market-symbols';
 
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { ListTransactionsQueryDto } from './dto/list-transactions-query.dto';
@@ -57,9 +63,17 @@ interface StoredTransaction {
   fees: Types.Decimal128;
   executedAt: Date;
   notes?: string;
+  /** Missing on records saved before currencies: USD. */
+  currency?: string;
   createdAt: Date;
   updatedAt: Date;
 }
+
+type Valuation = PortfolioValuation & {
+  stalePriceSymbols: string[];
+  exchangeRates: ExchangeRates | null;
+  currencies: string[];
+};
 
 const money = (value: Decimal): string =>
   formatDecimal(value, PORTFOLIO_PRECISION.MONEY_OUTPUT_DECIMALS);
@@ -123,6 +137,7 @@ export class PortfolioService {
     @InjectConnection()
     private readonly connection: Connection,
     private readonly marketDataService: MarketDataService,
+    private readonly exchangeRates: ExchangeRatesService,
   ) {}
 
   // ---------------------------------------------------------------- writes
@@ -143,7 +158,7 @@ export class PortfolioService {
       throw new BadRequestException('executedAt cannot be in the future');
     }
 
-    await this.assertKnownSymbol(ownerId, symbol);
+    const currency = await this.resolveCurrency(ownerId, symbol);
 
     const fees = dto.fees ?? '0';
     const notes = dto.notes?.trim() || undefined;
@@ -167,6 +182,7 @@ export class PortfolioService {
               price: dto.price,
               fees,
               executedAt,
+              currency,
             },
           ],
           (error) => new BadRequestException(error.message),
@@ -185,6 +201,7 @@ export class PortfolioService {
             fees: Types.Decimal128.fromString(fees),
             executedAt,
             notes,
+            currency,
           },
         ],
         { session },
@@ -318,7 +335,7 @@ export class PortfolioService {
     const { totals } = valuation;
 
     return {
-      currency: PORTFOLIO_CURRENCY,
+      ...this.conversionFields(valuation),
       totals: {
         investedAmount: money(totals.investedAmount),
         currentValue: money(totals.currentValue),
@@ -343,11 +360,36 @@ export class PortfolioService {
     };
   }
 
+  /** Totals currency, the rates used and the note on currency gains. */
+  private conversionFields(valuation: Valuation) {
+    const foreign = valuation.currencies.filter((c) => c !== PORTFOLIO_CURRENCY);
+    const rates = valuation.exchangeRates;
+
+    return {
+      currency: PORTFOLIO_CURRENCY,
+      unconvertedSymbols: valuation.unconvertedSymbols,
+      exchangeRates:
+        foreign.length > 0 && rates
+          ? {
+              base: rates.base,
+              rates: Object.fromEntries(
+                foreign
+                  .filter((c) => rates.rates[c] !== undefined)
+                  .map((c) => [c, rates.rates[c]]),
+              ),
+              updatedAt: rates.updatedAt,
+              stale: rates.stale,
+            }
+          : null,
+      currencyNote: foreign.length > 0 ? CURRENCY_NOTE : null,
+    };
+  }
+
   async getHoldings(userId: string): Promise<HoldingsResponse> {
     const valuation = await this.valuate(userId);
 
     return {
-      currency: PORTFOLIO_CURRENCY,
+      ...this.conversionFields(valuation),
       holdings: valuation.holdings.map((h) => this.toHoldingResponse(h)),
       pricesComplete: valuation.pricesComplete,
       unpricedSymbols: valuation.unpricedSymbols,
@@ -367,20 +409,25 @@ export class PortfolioService {
 
   // --------------------------------------------------------------- helpers
 
-  private async valuate(
-    userId: string,
-  ): Promise<PortfolioValuation & { stalePriceSymbols: string[] }> {
+  private async valuate(userId: string): Promise<Valuation> {
     const ledger = await this.loadLedger(new Types.ObjectId(userId));
     const positions = replayTransactions(ledger);
-    const openSymbols = [...positions.values()]
-      .filter((p) => p.quantity.greaterThan(0))
-      .map((p) => p.symbol);
+    const open = [...positions.values()].filter((p) =>
+      p.quantity.greaterThan(0),
+    );
+    const currencies = [...new Set([...positions.values()].map((p) => p.currency))];
+    const needsRates = currencies.some((c) => c !== PORTFOLIO_CURRENCY);
 
-    const { prices, stale } = await this.fetchPrices(openSymbols);
+    const [{ prices, stale }, exchangeRates] = await Promise.all([
+      this.fetchPrices(open.map((p) => ({ symbol: p.symbol, currency: p.currency }))),
+      needsRates ? this.exchangeRates.getRatesOrNull() : Promise.resolve(null),
+    ]);
 
     return {
-      ...valuePortfolio(positions.values(), prices),
+      ...valuePortfolio(positions.values(), prices, exchangeRates?.rates ?? null),
       stalePriceSymbols: stale,
+      exchangeRates,
+      currencies,
     };
   }
 
@@ -389,17 +436,25 @@ export class PortfolioService {
    * quote is used and the symbol is listed in `stale`; no quote at all = null.
    */
   private async fetchPrices(
-    symbols: readonly string[],
+    holdings: readonly { symbol: string; currency: string }[],
   ): Promise<{ prices: Map<string, string | null>; stale: string[] }> {
-    const unique = [...new Set(symbols)];
     const stale: string[] = [];
 
     const entries = await Promise.all(
-      unique.map(async (symbol): Promise<[string, string | null]> => {
+      holdings.map(async ({ symbol, currency }): Promise<[string, string | null]> => {
         try {
           const quote = await this.marketDataService.getLatestQuote(symbol);
 
           if (!Number.isFinite(quote.price) || quote.price <= 0) {
+            return [symbol, null];
+          }
+
+          // A price in another currency than the trades can't be compared.
+          if ((quote.currency ?? 'USD') !== currency) {
+            this.logger.warn(
+              `Quote for ${symbol} is in ${quote.currency}, trades are in ${currency}`,
+            );
+
             return [symbol, null];
           }
 
@@ -419,21 +474,28 @@ export class PortfolioService {
     return { prices: new Map(entries), stale };
   }
 
-  /** Symbols the user already trades are trusted; new ones must have a quote. */
-  private async assertKnownSymbol(
+  /**
+   * The currency of a new transaction: the one already used for this symbol,
+   * otherwise the currency of its live quote (a new symbol must have one).
+   */
+  private async resolveCurrency(
     ownerId: Types.ObjectId,
     symbol: string,
-  ): Promise<void> {
-    const alreadyHeld = await this.transactionModel
-      .exists({ userId: ownerId, symbol })
+  ): Promise<string> {
+    const previous = await this.transactionModel
+      .findOne({ userId: ownerId, symbol })
+      .select({ currency: 1 })
+      .lean<{ currency?: string }>()
       .exec();
 
-    if (alreadyHeld) {
-      return;
+    if (previous) {
+      return previous.currency ?? PORTFOLIO_CURRENCY;
     }
 
     try {
-      await this.marketDataService.getQuote(symbol);
+      const quote = await this.marketDataService.getQuote(symbol);
+
+      return quote.currency ?? currencyForSymbol(symbol);
     } catch (error: unknown) {
       if (error instanceof NotFoundException) {
         throw new BadRequestException(`Unknown stock symbol: ${symbol}`);
@@ -466,6 +528,7 @@ export class PortfolioService {
       price: doc.price.toString(),
       fees: doc.fees.toString(),
       executedAt: doc.executedAt,
+      currency: doc.currency ?? PORTFOLIO_CURRENCY,
     }));
   }
 
@@ -559,7 +622,7 @@ export class PortfolioService {
       fees: exact(fees),
       grossAmount: money(gross),
       netAmount: money(net),
-      currency: PORTFOLIO_CURRENCY,
+      currency: tx.currency ?? PORTFOLIO_CURRENCY,
       executedAt: tx.executedAt.toISOString(),
       notes: tx.notes ?? null,
       createdAt: tx.createdAt?.toISOString() ?? null,
@@ -568,8 +631,12 @@ export class PortfolioService {
   }
 
   private toHoldingResponse(holding: HoldingValuation): HoldingResponse {
+    const moneyOrNull = (value: Decimal | null) =>
+      value ? money(value) : null;
+
     return {
       symbol: holding.symbol,
+      currency: holding.currency,
       quantity: exact(holding.quantity),
       averageCost: unitPrice(holding.averageCost),
       costBasis: money(holding.costBasis),
@@ -581,6 +648,11 @@ export class PortfolioService {
       unrealizedPnlPercent: percent(holding.unrealizedPnlPercent),
       realizedPnl: money(holding.realizedPnl),
       allocationPercent: percent(holding.allocationPercent),
+      usdRate: holding.usdRate ? holding.usdRate.toFixed() : null,
+      costBasisUsd: moneyOrNull(holding.costBasisUsd),
+      marketValueUsd: moneyOrNull(holding.marketValueUsd),
+      unrealizedPnlUsd: moneyOrNull(holding.unrealizedPnlUsd),
+      realizedPnlUsd: moneyOrNull(holding.realizedPnlUsd),
     };
   }
 }

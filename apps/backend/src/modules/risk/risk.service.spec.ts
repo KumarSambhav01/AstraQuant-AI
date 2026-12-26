@@ -7,13 +7,21 @@ jest.mock('../research/research.service', () => ({
 
 import { RiskService } from './risk.service';
 
-function setup(holdings: { symbol: string; marketValue: string | null }[]) {
+interface HoldingStub {
+  symbol: string;
+  marketValueUsd: string | null;
+  currency?: string;
+}
+
+function setup(holdings: HoldingStub[], currencyNote: string | null = null) {
   const portfolioService = {
     getHoldings: jest.fn().mockResolvedValue({
       currency: 'USD',
       holdings,
-      pricesComplete: holdings.every((h) => h.marketValue !== null),
+      pricesComplete: holdings.every((h) => h.marketValueUsd !== null),
       unpricedSymbols: [],
+      unconvertedSymbols: [],
+      currencyNote,
       asOf: '2026-12-26T10:00:00.000Z',
     }),
   };
@@ -47,8 +55,8 @@ function setup(holdings: { symbol: string; marketValue: string | null }[]) {
 describe('RiskService', () => {
   it('scopes to the user and formats decimal strings', async () => {
     const ctx = setup([
-      { symbol: 'AAPL', marketValue: '3000.00' },
-      { symbol: 'OLD', marketValue: '1000.00' },
+      { symbol: 'AAPL', marketValueUsd: '3000.00' },
+      { symbol: 'OLD', marketValueUsd: '1000.00' },
     ]);
 
     const risk = await ctx.service.getRisk('user-1');
@@ -77,8 +85,8 @@ describe('RiskService', () => {
 
   it('does not look up unpriced holdings and survives failed lookups', async () => {
     const ctx = setup([
-      { symbol: 'FAIL', marketValue: '500' },
-      { symbol: 'GONE', marketValue: null },
+      { symbol: 'FAIL', marketValueUsd: '500' },
+      { symbol: 'GONE', marketValueUsd: null },
     ]);
 
     const risk = await ctx.service.getRisk('user-1');
@@ -93,6 +101,34 @@ describe('RiskService', () => {
       missingBetaSymbols: ['FAIL'],
       missingIndustrySymbols: ['FAIL'],
     });
+  });
+
+  it('weights a mixed USD + INR portfolio by USD value and skips research for Indian stocks', async () => {
+    // AAPL $3,000; RELIANCE.NS ₹80,000 already converted to $1,000.
+    const ctx = setup(
+      [
+        { symbol: 'AAPL', marketValueUsd: '3000.00', currency: 'USD' },
+        { symbol: 'RELIANCE.NS', marketValueUsd: '1000.00', currency: 'INR' },
+      ],
+      'converted at the current rate; currency gains are not included',
+    );
+
+    const risk = await ctx.service.getRisk('user-1');
+
+    expect(risk).toMatchObject({
+      currency: 'USD',
+      pricedValue: '4000.00',
+      largestHolding: { symbol: 'AAPL', percent: '75.00' },
+      currencyNote: expect.stringMatching(/currency gains/),
+      coverage: {
+        pricedCount: 2,
+        missingBetaSymbols: ['RELIANCE.NS'],
+        missingIndustrySymbols: ['RELIANCE.NS'],
+      },
+    });
+    expect(ctx.researchService.getProfile).not.toHaveBeenCalledWith(
+      'RELIANCE.NS',
+    );
   });
 
   it('handles an empty portfolio', async () => {

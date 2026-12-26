@@ -32,7 +32,8 @@ export interface AiToolResult {
 
 const symbolParam = {
   type: 'string',
-  description: 'Stock ticker symbol, e.g. AAPL',
+  description:
+    'Ticker: US (AAPL), NSE (RELIANCE.NS) or BSE (500325.BO); ^NSEI / ^BSESN for the Indian indices (quotes only)',
 };
 
 /** Read-only tools. None of them takes a user id: it comes from the JWT. */
@@ -40,7 +41,7 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: AiToolName.GET_QUOTE,
     description:
-      'Latest stock quote (price, daily change, high/low, open, previous close) for one symbol.',
+      'Latest stock quote (price, daily change, high/low, open, previous close) for one symbol. Every price is in the returned `currency` (USD for US, INR for NSE/BSE).',
     parametersJsonSchema: {
       type: 'object',
       properties: { symbol: symbolParam },
@@ -50,13 +51,13 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
   {
     name: AiToolName.GET_PORTFOLIO,
     description:
-      "The signed-in user's portfolio: totals, P/L and holdings with quantity, average cost, price, market value and allocation (USD decimal strings).",
+      "The signed-in user's portfolio as decimal strings. totals are in USD (totalsCurrency). Each holding has its own `currency` for averageCost, costBasis, price, marketValue and P/L, plus the same values converted to USD (*Usd fields) at the current exchange rate; currency gains are not included (see currencyNote).",
     parametersJsonSchema: { type: 'object', properties: {} },
   },
   {
     name: AiToolName.GET_PORTFOLIO_RISK,
     description:
-      "Risk of the signed-in user's portfolio: largest holding %, concentration (HHI, low/medium/high), exposure by industry, value-weighted beta, and an estimated change if the market falls 10% (beta-based estimate). coverage lists holdings excluded for a missing price, beta or industry. No volatility (no price history).",
+      "Risk of the signed-in user's portfolio: largest holding %, concentration (HHI, low/medium/high), exposure by industry, value-weighted beta, and an estimated change if the market falls 10% (beta-based estimate). coverage lists holdings excluded for a missing price, beta or industry. All values are in USD (non-USD holdings converted at the current rate). No volatility (no price history).",
     parametersJsonSchema: { type: 'object', properties: {} },
   },
   {
@@ -189,9 +190,9 @@ export class AiToolsService {
           this.requireSymbol(symbol),
         );
 
+        // The quote carries its listing's own currency (USD or INR).
         return {
           ...quote,
-          currency: 'USD',
           asOf: new Date(quote.timestamp * 1000).toISOString(),
         };
       }
@@ -200,12 +201,15 @@ export class AiToolsService {
         const summary = await this.portfolioService.getSummary(userId);
 
         return {
-          currency: summary.currency,
+          totalsCurrency: summary.currency,
           totals: summary.totals,
           holdingsCount: summary.holdingsCount,
           holdings: summary.holdings,
           pricesComplete: summary.pricesComplete,
           unpricedSymbols: summary.unpricedSymbols,
+          unconvertedSymbols: summary.unconvertedSymbols,
+          exchangeRates: summary.exchangeRates,
+          currencyNote: summary.currencyNote,
           asOf: summary.asOf,
         };
       }

@@ -23,9 +23,9 @@ export const envSchema = z.object({
 
   INNGEST_SIGNING_KEY: z.string().optional(),
 
-  JWT_ACCESS_SECRET: z.string().min(32).optional(),
+  JWT_ACCESS_SECRET: z.string().min(32),
 
-  JWT_REFRESH_SECRET: z.string().min(32).optional(),
+  JWT_REFRESH_SECRET: z.string().min(32),
 });
 
 export type EnvSchema = z.infer<typeof envSchema>;

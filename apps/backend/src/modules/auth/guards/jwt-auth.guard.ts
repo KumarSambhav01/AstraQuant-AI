@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { Request } from 'express';
+import { env } from '@astraquant/shared-config';
 
 import { UserService } from '../../users';
 import type { UserDocument } from '../../users';
@@ -44,7 +45,7 @@ export class JwtAuthGuard implements CanActivate {
     try {
       const payload =
         await this.jwtService.verifyAsync<JwtPayload>(token, {
-          secret: process.env.JWT_ACCESS_SECRET,
+          secret: env.JWT_ACCESS_SECRET,
         });
 
       if (!payload.sub) {

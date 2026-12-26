@@ -10,7 +10,7 @@ export interface MoneyOptions {
   rates?: UsdRates | null;
   /** "+$1.20" / "-$0.85". */
   signed?: boolean;
-  /** Up to 6 decimals, for per-share prices and price targets. */
+  /** Up to 6 decimals for amounts below 1 (penny prices); larger amounts keep the currency's standard. */
   precise?: boolean;
   /** "$5.02T", for market caps and revenue. */
   compact?: boolean;
@@ -85,7 +85,9 @@ export function formatMoney(
   const converted = convertAmount(amount, from, target, options.rates);
   // No rate yet: show the true amount in its own currency rather than a wrong one.
   const [value, currency] = converted === null ? [amount, from] : [converted, target];
-  const format = moneyFormat(currency, options.precise ?? false, options.compact ?? false);
+  // The currency's own decimals (2 for USD/INR); extra ones only for sub-unit prices like $0.004512.
+  const precise = (options.precise ?? false) && Math.abs(value) < 1;
+  const format = moneyFormat(currency, precise, options.compact ?? false);
   const sign = options.signed ? (value > 0 ? "+" : value < 0 ? "-" : "") : value < 0 ? "-" : "";
   const text = `${sign}${format.format(Math.abs(value))}`;
 

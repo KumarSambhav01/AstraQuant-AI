@@ -19,7 +19,10 @@ import { DatabaseService } from './database.service';
         serverSelectionTimeoutMS: 5000,
         socketTimeoutMS: 45000,
 
-        autoIndex: env.NODE_ENV !== 'production',
+        // Also on in production: a fresh Atlas database needs the unique and
+        // partial indexes (duplicate alerts, documents, one notification per
+        // alert) that the code relies on. Building existing ones is a no-op.
+        autoIndex: true,
 
         // The driver reconnects by itself after a drop; these only log it.
         heartbeatFrequencyMS: 10_000,

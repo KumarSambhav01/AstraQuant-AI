@@ -1,0 +1,56 @@
+# Deploying AstraQuant AI
+
+Frontend on **Vercel**, backend on **Render**, data on **MongoDB Atlas**, **Upstash Redis** and **Qdrant Cloud**.
+Never commit a real value: `.env` is git-ignored, `render.yaml` holds variable names only.
+
+## Variables
+
+| Variable | Service | Required | Where to get it |
+|---|---|---|---|
+| `NODE_ENV` | Render | yes | `production` (set by `render.yaml`) |
+| `PORT` | Render | auto | Set by Render; the API listens on it at `0.0.0.0` |
+| `CORS_ORIGINS` | Render | yes | Your Vercel URL(s), comma-separated, e.g. `https://astraquant.vercel.app` |
+| `MONGODB_URI` | Render | yes | Atlas → Cluster → Connect → Drivers (`mongodb+srv://…`). Any Atlas cluster is a replica set, so transactions work |
+| `REDIS_URL` | Render | yes | Upstash → Redis database → Connect → ioredis/TCP URL (`rediss://default:…@…upstash.io:6379`) |
+| `QDRANT_URL` | Render | for documents | Qdrant Cloud → Cluster → Endpoint (`https://…cloud.qdrant.io:6333`) |
+| `QDRANT_API_KEY` | Render | with Qdrant Cloud | Qdrant Cloud → Cluster → API Keys |
+| `FINNHUB_API_KEY` | Render | yes | finnhub.io → Dashboard → API key |
+| `GEMINI_API_KEY` | Render | for AI | Google AI Studio → Get API key |
+| `GEMINI_MODEL`, `GEMINI_FALLBACK_MODEL`, `GEMINI_EMBEDDING_MODEL` | Render | no | Leave blank for the defaults |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | Render | yes | Two different random strings, 32+ chars (`render.yaml` generates them) |
+| `NODE_VERSION` | Render | yes | `22` (set by `render.yaml`) |
+| `NEXT_PUBLIC_API_URL` | Vercel | yes | Render service URL + `/api`, e.g. `https://astraquant-backend.onrender.com/api` |
+
+Only `NEXT_PUBLIC_*` reaches the browser: never give the frontend any other variable.
+A missing or invalid backend variable stops startup with its **name** (never its value).
+
+## 1. Data services
+1. **Atlas**: create a cluster, a database user, and allow Render's outbound IPs (or `0.0.0.0/0`) under Network Access.
+2. **Upstash**: create a Redis database (TLS on) in a region close to Render; copy the `rediss://` URL.
+3. **Qdrant Cloud**: create a free cluster and an API key. The `document_chunks` collection is created on first start.
+
+## 2. Backend on Render
+1. New → Blueprint → pick this repo: Render reads `render.yaml`.
+2. Fill every `sync: false` variable above. Leave `CORS_ORIGINS` as a placeholder until Vercel gives you a URL.
+3. Build: `corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm run build:backend`
+   (Turbo builds `packages/shared-config` first). Start: `node apps/backend/dist/main.js`.
+4. Health check: `GET /api/health/live` (calls no outside service).
+
+In production Swagger is off, errors carry no stack traces, security headers are set,
+and login / register / refresh are rate-limited per IP in Redis. SIGTERM shuts down cleanly.
+
+## 3. Frontend on Vercel
+1. Import the repo, set **Root Directory** to `apps/frontend` (framework: Next.js).
+2. `apps/frontend/vercel.json` sets install `pnpm install --frozen-lockfile` and build `cd ../.. && pnpm run build:frontend`.
+3. Add `NEXT_PUBLIC_API_URL` (Production and Preview). The build fails on purpose if it is missing.
+4. Deploy, then put the Vercel URL in Render's `CORS_ORIGINS` and redeploy the backend.
+
+## 4. Check
+- `https://<backend>/api/health/live` → `{"success":true,…,"data":{"status":"alive"}}`
+- Open the Vercel URL, register, add a stock to the watchlist, upload a PDF, ask the Copilot.
+
+## Notes
+- Render's free plan sleeps after 15 min idle: the first request takes ~30 s, and price alerts
+  are only checked while the service is awake.
+- The document processing queue is in memory: a restart marks documents still processing as failed (re-upload them).
+- Rotate any key that was ever pasted into a chat, an issue or a commit.

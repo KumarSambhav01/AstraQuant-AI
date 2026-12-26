@@ -41,6 +41,18 @@ export const envSchema = z.object({
   JWT_ACCESS_SECRET: z.string().min(32),
 
   JWT_REFRESH_SECRET: z.string().min(32),
+
+  // Comma-separated frontend origins allowed by CORS, e.g.
+  // "https://astraquant.vercel.app,http://localhost:3000". Required in production.
+  CORS_ORIGINS: blankAsUnset(z.string().trim().optional()),
+}).superRefine((value, ctx) => {
+  if (value.NODE_ENV !== "production") return;
+
+  for (const key of ["MONGODB_URI", "CORS_ORIGINS"] as const) {
+    if (!value[key]) {
+      ctx.addIssue({ code: "custom", path: [key], message: "is required in production" });
+    }
+  }
 });
 
 export type EnvSchema = z.infer<typeof envSchema>;

@@ -1,0 +1,45 @@
+# Render Blueprint for the AstraQuant AI backend (NestJS API).
+# Variable names only: set every `sync: false` value in the Render dashboard.
+# See DEPLOY.md for where each value comes from.
+services:
+  - type: web
+    name: astraquant-backend
+    runtime: node
+    plan: free
+    rootDir: .
+    # devDependencies (Nest CLI, TypeScript) are needed to build, so --prod=false.
+    # Turbo builds the shared packages first (`dependsOn: ["^build"]`).
+    buildCommand: corepack enable && pnpm install --frozen-lockfile --prod=false && pnpm run build:backend
+    # Plain node (no pnpm wrapper) so SIGTERM reaches Nest for a clean shutdown.
+    startCommand: node apps/backend/dist/main.js
+    healthCheckPath: /api/health/live
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      - key: CORS_ORIGINS
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      - key: FINNHUB_API_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        sync: false
+      - key: GEMINI_FALLBACK_MODEL
+        sync: false
+      - key: GEMINI_EMBEDDING_MODEL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      - key: JWT_REFRESH_SECRET
+        generateValue: true

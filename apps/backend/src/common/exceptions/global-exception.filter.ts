@@ -8,6 +8,7 @@ import {
 } from '@nestjs/common';
 import { Request, Response } from 'express';
 
+import { describeError } from '../utils/error-text';
 import { ErrorResponse } from './error-response.interface';
 
 /** MongoDB unreachable (the driver keeps reconnecting meanwhile). */
@@ -53,12 +54,11 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       status = HttpStatus.SERVICE_UNAVAILABLE;
       error = 'Service Unavailable';
       message = 'The database is temporarily unavailable. Please try again shortly.';
-      this.logger.warn(`Database unavailable on ${request.method} ${request.url}`);
+      this.logger.warn(`Database unavailable on ${request.method} ${request.path}`);
     } else {
+      // The client only ever gets the generic 500 message; details stay in the log.
       this.logger.error(
-        `Unhandled error on ${request.method} ${request.url}: ${
-          exception instanceof Error ? (exception.stack ?? exception.message) : String(exception)
-        }`,
+        `Unhandled error on ${request.method} ${request.path}: ${describeError(exception)}`,
       );
     }
 

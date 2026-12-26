@@ -15,12 +15,13 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators';
-import { JwtAuthGuard } from './guards';
+import { AuthRateLimit, JwtAuthGuard } from './guards';
 import type { UserDocument } from '../users';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
@@ -43,6 +44,8 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('register')
+  @AuthRateLimit('register')
+  @ApiTooManyRequestsResponse({ description: 'Too many registrations from this IP' })
   async register(@Body() dto: RegisterDto) {
     return this.authService.register(
       dto.name,
@@ -52,6 +55,8 @@ export class AuthController {
   }
 
   @Post('login')
+  @AuthRateLimit('login')
+  @ApiTooManyRequestsResponse({ description: 'Too many sign-in attempts from this IP' })
   async login(@Body() dto: LoginDto) {
     return this.authService.login(
       dto.email,
@@ -60,6 +65,8 @@ export class AuthController {
   }
 
   @Post('refresh')
+  @AuthRateLimit('refresh')
+  @ApiTooManyRequestsResponse({ description: 'Too many refreshes from this IP' })
   async refresh(@Body() dto: RefreshTokenDto) {
     return this.authService.refresh(dto.refreshToken);
   }

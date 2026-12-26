@@ -1,4 +1,4 @@
-import { Global, Logger, Module } from '@nestjs/common';
+import { Global, Inject, Logger, Module, OnApplicationShutdown } from '@nestjs/common';
 import Redis from 'ioredis';
 
 import { env } from '@astraquant/shared-config';
@@ -13,7 +13,11 @@ import { CacheService } from './cache.service';
       provide: REDIS_CLIENT,
       useFactory: () => {
         const logger = new Logger('Redis');
+        // rediss:// (Upstash and other hosted Redis) = TLS; ioredis reads it
+        // from the URL, the explicit option keeps it on with any parser.
+        const tls = env.REDIS_URL.startsWith('rediss://') ? {} : undefined;
         const client = new Redis(env.REDIS_URL, {
+          ...(tls ? { tls } : {}),
           maxRetriesPerRequest: 1,
           enableReadyCheck: true,
           // A down or hung Redis must not stall requests: CacheService treats failures as misses.
@@ -43,4 +47,15 @@ import { CacheService } from './cache.service';
   ],
   exports: [CacheService],
 })
-export class CacheModule {}
+export class CacheModule implements OnApplicationShutdown {
+  constructor(@Inject(REDIS_CLIENT) private readonly redis: Redis) {}
+
+  /** Clean shutdown (SIGTERM on redeploy): finish pending commands, then close. */
+  async onApplicationShutdown(): Promise<void> {
+    try {
+      await this.redis.quit();
+    } catch {
+      this.redis.disconnect();
+    }
+  }
+}

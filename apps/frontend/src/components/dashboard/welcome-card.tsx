@@ -3,19 +3,20 @@ import { Sparkles } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 
 /**
- * Brand banner: deep-blue gradient (theme `--primary`) with an amber accent.
- * Text is primary-foreground on primary, which meets AA in both themes.
+ * Brand banner: deep blue (`--primary` in light, the darker `--brand-deep` in
+ * dark) with an amber accent. The overlay sits on the card itself so it covers
+ * the whole surface, padding included. White-ish text meets AA on both blues.
  */
 export function WelcomeCard() {
   return (
-    <Card className="overflow-hidden bg-primary text-primary-foreground ring-0">
-      <CardContent className="relative p-6">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 bg-[radial-gradient(120%_140%_at_100%_0%,color-mix(in_oklch,var(--highlight)_28%,transparent)_0%,transparent_45%),linear-gradient(135deg,transparent_40%,color-mix(in_oklch,var(--primary-foreground)_10%,transparent))]"
-        />
+    <Card className="relative bg-primary text-primary-foreground ring-0 dark:bg-brand-deep dark:text-white">
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[radial-gradient(120%_140%_at_100%_0%,color-mix(in_oklch,var(--highlight)_28%,transparent)_0%,transparent_45%),linear-gradient(135deg,transparent_40%,color-mix(in_oklch,white_10%,transparent))]"
+      />
 
-        <div className="relative">
+      <CardContent className="relative p-6">
+        <div>
           <div className="mb-4 flex size-10 items-center justify-center rounded-xl bg-highlight text-highlight-foreground shadow-sm">
             <Sparkles className="size-5" aria-hidden />
           </div>

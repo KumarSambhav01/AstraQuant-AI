@@ -37,7 +37,6 @@ async function bootstrap(): Promise<void> {
       'Production-grade AI-powered Financial Intelligence Platform API',
     )
     .setVersion('1.0.0')
-    .addServer('/api')
     .addBearerAuth(
       {
         type: 'http',

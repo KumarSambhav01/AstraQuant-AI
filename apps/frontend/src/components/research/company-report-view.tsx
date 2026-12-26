@@ -28,6 +28,7 @@ import {
   formatOptionalPercent,
 } from "@/lib/format";
 import { symbolSchema } from "@/lib/validations/watchlist";
+import { ExplainPageButton } from "@/components/voice/explain-page-button";
 
 /** recharts is loaded only when there are ratings to chart. */
 const RecommendationsChart = dynamic(
@@ -347,10 +348,13 @@ export function CompanyReportView({ symbol }: { symbol: string }) {
           {profile?.industry && <p className="mt-1 text-sm text-muted-foreground">{profile.industry}</p>}
         </div>
         {valid.success && (
-          <Link href={ROUTES.stock(valid.data)} className={buttonVariants({ variant: "outline" })}>
-            <LineChart />
-            Price & chart
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <ExplainPageButton page="research" symbol={valid.data} />
+            <Link href={ROUTES.stock(valid.data)} className={buttonVariants({ variant: "outline" })}>
+              <LineChart />
+              Price & chart
+            </Link>
+          </div>
         )}
       </div>
 

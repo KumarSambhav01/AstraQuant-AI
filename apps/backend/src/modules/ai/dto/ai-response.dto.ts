@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { AiMessageRole, AiToolName } from '../ai.constants';
+import { AiExplainPage, AiMessageRole, AiToolName } from '../ai.constants';
 
 export class AiMessageSourceResponse {
   @ApiProperty({ enum: AiToolName, example: AiToolName.GET_QUOTE })
@@ -76,4 +76,30 @@ export class AiSendMessageResponse {
 
   @ApiProperty({ type: AiMessageResponse })
   assistantMessage!: AiMessageResponse;
+}
+
+export class AiExplainResponse {
+  @ApiProperty({ enum: AiExplainPage })
+  page!: AiExplainPage;
+
+  @ApiProperty({ nullable: true, example: 'AAPL' })
+  symbol!: string | null;
+
+  @ApiProperty({
+    description: 'Short plain-words explanation (Markdown, at most ~120 words)',
+  })
+  text!: string;
+
+  @ApiProperty({ type: [AiMessageSourceResponse] })
+  sources!: AiMessageSourceResponse[];
+}
+
+export class AiVoiceResponse {
+  @ApiProperty({
+    description: 'Plain spoken sentences, at most ~80 words, no Markdown',
+  })
+  text!: string;
+
+  @ApiProperty({ type: [AiMessageSourceResponse] })
+  sources!: AiMessageSourceResponse[];
 }

@@ -68,6 +68,30 @@
   --animate-drift: drift 18s ease-in-out infinite alternate;
   /* Chart reveal: a card-coloured curtain scales away left → right. */
   --animate-curtain: curtain 900ms cubic-bezier(0.65, 0, 0.35, 1) 120ms both;
+  /* Microphone listening: a ring that grows and fades (transform/opacity only). */
+  --animate-listen: listen 1.4s ease-out infinite;
+  /* Speaking bars on a playing Listen button. */
+  --animate-voice-bar: voice-bar 0.9s ease-in-out infinite alternate;
+
+  @keyframes listen {
+    from {
+      opacity: 0.55;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.8);
+    }
+  }
+
+  @keyframes voice-bar {
+    from {
+      transform: scaleY(0.35);
+    }
+    to {
+      transform: scaleY(1);
+    }
+  }
 
   @keyframes ticker {
     to {
@@ -301,6 +325,28 @@
     [data-slot="tabs-list"] {
       height: auto !important;
     }
+  }
+  /* Voice help mode (profile setting): larger text, larger controls, larger icons beside their words. */
+  html[data-voice-help] {
+    font-size: 112.5%;
+  }
+  html[data-voice-help] :is([data-slot="button"], [data-slot="tabs-trigger"], [data-slot="select-trigger"]) {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+  html[data-voice-help] [data-slot="button"]:where([class*="size-"]) {
+    min-width: 48px;
+  }
+  html[data-voice-help] :is([data-slot="input"], [data-slot="textarea"]) {
+    min-height: 48px;
+    font-size: 1rem;
+  }
+  html[data-voice-help] :is([data-slot="button"], [data-slot="tabs-trigger"], nav a) svg:not([class*="size-"]) {
+    width: 1.25rem;
+    height: 1.25rem;
+  }
+  html[data-voice-help] [data-slot="tabs-list"] {
+    height: auto !important;
   }
   ::selection {
     background-color: color-mix(in oklch, var(--primary) 25%, transparent);

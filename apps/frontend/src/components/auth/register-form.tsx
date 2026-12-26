@@ -11,6 +11,8 @@ import { FormField } from "@/components/auth/form-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthVoiceGuide } from "@/components/voice/auth-voice-guide";
+import { DictateButton } from "@/components/voice/dictate-button";
 import { ROUTES } from "@/constants/routes";
 import { getApiErrorMessages } from "@/lib/api";
 import {
@@ -27,6 +29,7 @@ export function RegisterForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<RegisterFormInput, unknown, RegisterFormValues>({
     resolver: zodResolver(registerSchema),
@@ -55,25 +58,41 @@ export function RegisterForm() {
     <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-5">
       <FormAlert messages={serverErrors} />
 
+      <AuthVoiceGuide page="register" />
+
       <FormField id="name" label="Full name" error={errors.name?.message}>
-        <Input
-          {...fieldProps("name")}
-          autoComplete="name"
-          placeholder="Ada Lovelace"
-          className="h-10"
-          {...register("name")}
-        />
+        <div className="flex gap-2">
+          <Input
+            {...fieldProps("name")}
+            autoComplete="name"
+            placeholder="Ada Lovelace"
+            className="h-10"
+            {...register("name")}
+          />
+          <DictateButton
+            label="Say your name"
+            kind="name"
+            onText={(name) => setValue("name", name, { shouldValidate: true })}
+          />
+        </div>
       </FormField>
 
       <FormField id="email" label="Email" error={errors.email?.message}>
-        <Input
-          {...fieldProps("email")}
-          type="email"
-          autoComplete="email"
-          placeholder="you@company.com"
-          className="h-10"
-          {...register("email")}
-        />
+        <div className="flex gap-2">
+          <Input
+            {...fieldProps("email")}
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            className="h-10"
+            {...register("email")}
+          />
+          <DictateButton
+            label="Say your email"
+            kind="email"
+            onText={(email) => setValue("email", email, { shouldValidate: true })}
+          />
+        </div>
       </FormField>
 
       <FormField id="password" label="Password" error={errors.password?.message}>

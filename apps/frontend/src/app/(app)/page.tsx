@@ -7,11 +7,11 @@ import { LatestNews } from "@/components/dashboard/latest-news";
 import { MarketStatusStatCard } from "@/components/dashboard/market-status-stat-card";
 import { MarketTicker } from "@/components/dashboard/market-ticker";
 import { WatchlistPreview } from "@/components/dashboard/watchlist-preview";
-import { WatchlistStatCard } from "@/components/dashboard/watchlist-stat-card";
 
 /**
- * Overview: hero (value, P/L, allocation, actions), live ticker, then a bento
- * of varied card sizes: watchlist wide beside a column of small stats, news wide.
+ * Overview: hero (value, P/L, allocation, actions), live ticker, then two
+ * columns: watchlist with "For You" news below it, beside the small status cards.
+ * (The watchlist count lives in the watchlist preview, not a separate card.)
  */
 export default function HomePage() {
   return (
@@ -28,28 +28,24 @@ export default function HomePage() {
         <GetStartedChecklist />
       </SectionBoundary>
 
-      <div className="stagger grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-        <div className="min-w-0 md:col-span-2">
+      <div className="stagger grid items-start gap-4 xl:grid-cols-3">
+        {/* Main column: watchlist, then news fills the space below it. */}
+        <div className="grid min-w-0 gap-4 xl:col-span-2">
           <SectionBoundary label="Watchlist preview">
             <WatchlistPreview />
           </SectionBoundary>
+          <SectionBoundary label="Latest news">
+            <LatestNews />
+          </SectionBoundary>
         </div>
 
-        <div className="grid min-w-0 gap-4 md:col-span-2 md:grid-cols-3 xl:col-span-1 xl:grid-cols-1">
+        {/* Side column: small status cards (side by side on tablets). */}
+        <div className="grid min-w-0 gap-4 md:grid-cols-2 xl:grid-cols-1">
           <SectionBoundary label="Market status">
             <MarketStatusStatCard />
           </SectionBoundary>
-          <SectionBoundary label="Watchlist">
-            <WatchlistStatCard />
-          </SectionBoundary>
           <SectionBoundary label="System health">
             <HealthCard />
-          </SectionBoundary>
-        </div>
-
-        <div className="min-w-0 md:col-span-2 xl:col-span-3">
-          <SectionBoundary label="Latest news">
-            <LatestNews />
           </SectionBoundary>
         </div>
       </div>

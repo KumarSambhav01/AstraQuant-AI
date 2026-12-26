@@ -13,6 +13,7 @@ import {
 import type { LucideIcon } from "lucide-react";
 
 import { CopilotMarkdown } from "@/components/copilot/copilot-markdown-lazy";
+import { ListenButton } from "@/components/voice/listen-button";
 import { cn } from "@/lib/utils";
 import type { CopilotMessage as Message, CopilotSource, CopilotToolName } from "@/types/ai";
 
@@ -49,7 +50,7 @@ function AssistantAvatar() {
   );
 }
 
-function DataUsed({ sources }: { sources: CopilotSource[] }) {
+export function DataUsed({ sources }: { sources: CopilotSource[] }) {
   if (sources.length === 0) {
     return (
       <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -97,6 +98,7 @@ export function CopilotMessageView({ message }: { message: Message }) {
       <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm border bg-card px-4 py-3 text-card-foreground">
         <CopilotMarkdown content={message.content} />
         <DataUsed sources={message.sources} />
+        <ListenButton text={message.content} label="Listen" playerId={message.id} className="-ml-2 mt-2" />
       </div>
     </div>
   );

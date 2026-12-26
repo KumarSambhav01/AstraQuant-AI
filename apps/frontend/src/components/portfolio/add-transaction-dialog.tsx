@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
@@ -19,7 +19,17 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { VoiceFillPanel } from "@/components/voice/voice-fill-panel";
 import { useCreateTransaction } from "@/hooks/use-portfolio";
+import {
+  parseBuySell,
+  parseCompany,
+  parseNumberAnswer,
+  useVoiceFormFiller,
+  useVoiceFormRequest,
+  type FillStep,
+} from "@/hooks/use-voice-form-filler";
+import { say } from "@/lib/voice/voice-talk";
 import { getApiErrorMessages } from "@/lib/api";
 import { currencyForSymbol } from "@/lib/currency";
 import { cn } from "@/lib/utils";
@@ -59,6 +69,34 @@ function fieldForMessage(message: string): FieldName | null {
   return (field as FieldName | undefined) ?? null;
 }
 
+/** Questions asked by voice, in order (fees, date and notes keep their defaults). */
+const VOICE_STEPS: FillStep[] = [
+  {
+    field: "type",
+    question: { en: "Did you buy or sell?", hi: "आपने ख़रीदा या बेचा?" },
+    isMissing: (values) => values.typeConfirmed !== "yes",
+    parse: parseBuySell,
+  },
+  {
+    field: "symbol",
+    question: { en: "Which company?", hi: "कौन सी कंपनी?" },
+    isMissing: (values) => !values.symbol?.trim(),
+    parse: parseCompany,
+  },
+  {
+    field: "quantity",
+    question: { en: "How many shares?", hi: "कितने शेयर?" },
+    isMissing: (values) => !values.quantity?.trim(),
+    parse: parseNumberAnswer,
+  },
+  {
+    field: "price",
+    question: { en: "What was the price of one share?", hi: "एक शेयर की कीमत क्या थी?" },
+    isMissing: (values) => !values.price?.trim(),
+    parse: parseNumberAnswer,
+  },
+];
+
 const TYPES: { value: TransactionType; label: string }[] = [
   { value: "BUY", label: "Buy" },
   { value: "SELL", label: "Sell" },
@@ -75,6 +113,10 @@ export function AddTransactionDialog() {
     handleSubmit,
     reset,
     setError,
+    setValue,
+    getValues,
+    trigger,
+    getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<CreateTransactionInput, unknown, CreateTransactionValues>({
     resolver: zodResolver(createTransactionSchema),
@@ -90,6 +132,55 @@ export function AddTransactionDialog() {
     setServerErrors([]);
     setOpen(true);
   };
+
+  // ------------------------------------------------ filling in by voice
+  const saveRef = useRef<HTMLButtonElement>(null);
+  /** Buy/sell was actually said (the form's default BUY is not taken as an answer). */
+  const typeConfirmed = useRef(false);
+
+  const filler = useVoiceFormFiller({
+    form: "transaction",
+    steps: VOICE_STEPS,
+    getValues: () => ({ ...getValues(), typeConfirmed: typeConfirmed.current ? "yes" : "no" }),
+    setValue: (field, value) => {
+      if (field === "type") typeConfirmed.current = true;
+      setValue(field as FieldName, value, { shouldDirty: true });
+    },
+    validateField: async (field) => {
+      await trigger(field as FieldName);
+
+      return getFieldState(field as FieldName).error?.message ?? null;
+    },
+    prefillValues: (prefill) => {
+      if (prefill.type) typeConfirmed.current = true;
+
+      return {
+        ...(prefill.type ? { type: prefill.type } : {}),
+        ...(prefill.symbol ? { symbol: prefill.symbol } : {}),
+        ...(prefill.quantity ? { quantity: prefill.quantity } : {}),
+        ...(prefill.price ? { price: prefill.price } : {}),
+      };
+    },
+    summary: (values, language, names) => {
+      const symbol = values.symbol.trim().toUpperCase();
+      const company = names.symbol ?? symbol;
+      const money = currencyForSymbol(symbol) === "INR" ? say(language, "rupees", "रुपये") : say(language, "dollars", "डॉलर");
+      const buying = values.type === "BUY";
+
+      return say(
+        language,
+        `${buying ? "Buy" : "Sell"} ${values.quantity} shares of ${company}, at ${values.price} ${money} each, dated now.`,
+        `${company} के ${values.quantity} शेयर, ${values.price} ${money} प्रति शेयर पर ${buying ? "ख़रीदे" : "बेचे"}, आज की तारीख़ में।`,
+      );
+    },
+    focusSave: () => saveRef.current?.focus(),
+  });
+
+  useVoiceFormRequest("transaction", (request) => {
+    typeConfirmed.current = false;
+    openDialog();
+    void filler.start(request);
+  });
 
   const onSubmit = async (values: CreateTransactionValues) => {
     setServerErrors([]);
@@ -107,11 +198,15 @@ export function AddTransactionDialog() {
 
     try {
       await createMutation.mutateAsync(payload);
+      filler.stop();
       setOpen(false);
     } catch (error) {
       const unmatched: string[] = [];
+      const messages = getApiErrorMessages(error);
 
-      for (const message of getApiErrorMessages(error)) {
+      filler.readErrors(messages);
+
+      for (const message of messages) {
         const field = fieldForMessage(message);
 
         if (field) setError(field, { message });
@@ -139,7 +234,10 @@ export function AddTransactionDialog() {
       <Dialog
         open={open}
         onOpenChange={(next) => {
-          if (!next && !isSubmitting) setOpen(false);
+          if (!next && !isSubmitting) {
+            filler.stop();
+            setOpen(false);
+          }
         }}
       >
         <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
@@ -151,7 +249,12 @@ export function AddTransactionDialog() {
             </DialogDescription>
           </DialogHeader>
 
-          <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <form noValidate onSubmit={handleSubmit(onSubmit, (fieldErrors) => {
+            // Validation errors after the Save tap are read aloud while filling by voice.
+            filler.readErrors(Object.values(fieldErrors).map((e) => e?.message ?? "").filter(Boolean));
+          })} className="space-y-4">
+            <VoiceFillPanel filler={filler} />
+
             <Controller
               control={control}
               name="type"
@@ -253,7 +356,13 @@ export function AddTransactionDialog() {
               <DialogClose render={<Button type="button" variant="outline" disabled={isSubmitting} />}>
                 Cancel
               </DialogClose>
-              <Button type="submit" disabled={isSubmitting}>
+              <Button
+                ref={saveRef}
+                type="submit"
+                disabled={isSubmitting}
+                size={filler.active ? "lg" : "default"}
+                className={cn(filler.active && "h-14 px-8 text-base")}
+              >
                 {isSubmitting && <Loader2 className="animate-spin" />}
                 Save transaction
               </Button>

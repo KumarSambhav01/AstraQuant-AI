@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { BellPlus, Loader2 } from "lucide-react";
@@ -9,7 +9,18 @@ import { FormAlert } from "@/components/auth/form-alert";
 import { FormField } from "@/components/auth/form-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VoiceFillPanel } from "@/components/voice/voice-fill-panel";
 import { useCreateAlert } from "@/hooks/use-notifications";
+import {
+  parseCompany,
+  parseDirection,
+  parseNumberAnswer,
+  useVoiceFormFiller,
+  useVoiceFormRequest,
+  type FillStep,
+} from "@/hooks/use-voice-form-filler";
+import { say } from "@/lib/voice/voice-talk";
+import type { VoiceFormRequest } from "@/store/assistant.store";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useStockQuote } from "@/hooks/use-stocks";
 import { getApiErrorMessages } from "@/lib/api";
@@ -40,6 +51,31 @@ function fieldForMessage(message: string): FieldName | null {
   return (field as FieldName | undefined) ?? null;
 }
 
+const SYMBOL_STEP: FillStep = {
+  field: "symbol",
+  question: { en: "Which company?", hi: "कौन सी कंपनी?" },
+  isMissing: (values) => !values.symbol?.trim(),
+  parse: parseCompany,
+};
+
+const ALERT_STEPS: FillStep[] = [
+  {
+    field: "direction",
+    question: {
+      en: "Should I alert you when the price goes above or below your target?",
+      hi: "कीमत लक्ष्य से ऊपर जाने पर बताऊं या नीचे आने पर?",
+    },
+    isMissing: (values) => values.directionConfirmed !== "yes",
+    parse: parseDirection,
+  },
+  {
+    field: "targetPrice",
+    question: { en: "What is the target price?", hi: "लक्ष्य कीमत क्या है?" },
+    isMissing: (values) => !values.targetPrice?.trim(),
+    parse: parseNumberAnswer,
+  },
+];
+
 export const ALERT_CHECK_NOTE =
   "Alerts are checked about every 5 minutes while the app is running, and fire once.";
 
@@ -49,9 +85,11 @@ interface AlertFormProps {
   idPrefix: string;
   onCreated?: (alert: PriceAlert) => void;
   onCancel?: () => void;
+  /** Fill in by voice (from the assistant) as soon as the form opens. */
+  voiceRequest?: VoiceFormRequest | null;
 }
 
-export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormProps) {
+export function AlertForm({ symbol, idPrefix, onCreated, onCancel, voiceRequest }: AlertFormProps) {
   const createMutation = useCreateAlert();
   const [serverErrors, setServerErrors] = useState<string[]>([]);
   const [result, setResult] = useState<PriceAlert | null>(null);
@@ -62,6 +100,10 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
     handleSubmit,
     reset,
     setError,
+    setValue,
+    getValues,
+    trigger,
+    getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<CreateAlertInput, unknown, CreateAlertValues>({
     resolver: zodResolver(createAlertSchema),
@@ -89,6 +131,69 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
     target > 0 &&
     (direction === "above" ? price >= target : price <= target);
 
+  // ------------------------------------------------ filling in by voice
+  const saveRef = useRef<HTMLButtonElement>(null);
+  /** Above/below was actually said (the default "above" is not taken as an answer). */
+  const directionConfirmed = useRef(false);
+
+  const filler = useVoiceFormFiller({
+    form: "alert",
+    steps: symbol ? ALERT_STEPS : [SYMBOL_STEP, ...ALERT_STEPS],
+    getValues: () => ({ ...getValues(), directionConfirmed: directionConfirmed.current ? "yes" : "no" }),
+    setValue: (field, value) => {
+      if (field === "direction") directionConfirmed.current = true;
+      setValue(field as FieldName, value, { shouldDirty: true });
+    },
+    validateField: async (field) => {
+      await trigger(field as FieldName);
+
+      return getFieldState(field as FieldName).error?.message ?? null;
+    },
+    prefillValues: (prefill) => {
+      if (prefill.direction) directionConfirmed.current = true;
+
+      return {
+        ...(prefill.symbol && !symbol ? { symbol: prefill.symbol } : {}),
+        ...(prefill.direction ? { direction: prefill.direction } : {}),
+        ...(prefill.price ? { targetPrice: prefill.price } : {}),
+      };
+    },
+    summary: (values, language, names) => {
+      const ticker = (symbol ?? values.symbol).trim().toUpperCase();
+      const company = names.symbol ?? ticker;
+      const money = currencyForSymbol(ticker) === "INR" ? say(language, "rupees", "रुपये") : say(language, "dollars", "डॉलर");
+      const above = values.direction === "above";
+
+      return say(
+        language,
+        `Alert me when ${company} ${above ? "rises to or above" : "falls to or below"} ${values.targetPrice} ${money}.`,
+        `जब ${company} ${values.targetPrice} ${money} ${above ? "या उससे ऊपर जाए" : "या उससे नीचे आए"}, तब अलर्ट।`,
+      );
+    },
+    focusSave: () => saveRef.current?.focus(),
+  });
+
+  const startVoice = (request: VoiceFormRequest) => {
+    directionConfirmed.current = false;
+    reset({ symbol: symbol ?? "", direction: "above", targetPrice: "" });
+    void filler.start(request);
+  };
+
+  // Alerts page: take the assistant's request here. Stock page: the dialog passes it in.
+  useVoiceFormRequest("alert", startVoice, () => !symbol);
+
+  const startedFor = useRef<number | null>(null);
+  useEffect(() => {
+    if (voiceRequest && startedFor.current !== voiceRequest.id) {
+      startedFor.current = voiceRequest.id;
+      const timer = window.setTimeout(() => startVoice(voiceRequest), 0);
+
+      return () => window.clearTimeout(timer);
+    }
+    // startVoice is recreated each render; the request id decides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceRequest]);
+
   const onSubmit = async (values: CreateAlertValues) => {
     setServerErrors([]);
     setResult(null);
@@ -97,12 +202,16 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
       const alert = await createMutation.mutateAsync(values);
 
       setResult(alert);
+      filler.stop();
       reset({ symbol: symbol ?? "", direction: values.direction, targetPrice: "" });
       onCreated?.(alert);
     } catch (error) {
       const unmatched: string[] = [];
+      const messages = getApiErrorMessages(error);
 
-      for (const message of getApiErrorMessages(error)) {
+      filler.readErrors(messages);
+
+      for (const message of messages) {
         const field = fieldForMessage(message);
 
         if (field && !(field === "symbol" && symbol)) setError(field, { message });
@@ -121,7 +230,15 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
   });
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+    <form
+      noValidate
+      onSubmit={handleSubmit(onSubmit, (fieldErrors) =>
+        filler.readErrors(Object.values(fieldErrors).map((e) => e?.message ?? "").filter(Boolean)),
+      )}
+      className="space-y-4"
+    >
+      <VoiceFillPanel filler={filler} />
+
       <div className="grid gap-4 sm:grid-cols-2">
         {symbol ? (
           <div className="space-y-1.5">
@@ -233,11 +350,25 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel }: AlertFormPr
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel && (
-          <Button type="button" variant="outline" onClick={onCancel} disabled={isSubmitting}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              filler.stop();
+              onCancel();
+            }}
+            disabled={isSubmitting}
+          >
             Close
           </Button>
         )}
-        <Button type="submit" disabled={isSubmitting}>
+        <Button
+          ref={saveRef}
+          type="submit"
+          disabled={isSubmitting}
+          size={filler.active ? "lg" : "default"}
+          className={cn(filler.active && "h-14 px-8 text-base")}
+        >
           {isSubmitting ? <Loader2 className="animate-spin" /> : <BellPlus />}
           Create alert
         </Button>

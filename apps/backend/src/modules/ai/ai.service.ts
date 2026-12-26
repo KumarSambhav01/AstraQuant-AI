@@ -23,25 +23,63 @@ import {
 } from './ai-tools.service';
 import {
   AI_LIMITS,
+  AiAnswerStyle,
   AiDocumentScope,
   AiMessageRole,
+  AiReplyLanguage,
+  AiVoiceOptions,
   DEFAULT_CONVERSATION_TITLE,
+  EXPLAIN_MAX_WORDS,
+  EXPLAIN_PAGES_WITH_SYMBOL,
+  SPOKEN_MAX_WORDS,
+  buildExplainRequest,
   buildSystemPrompt,
+  describePageContext,
 } from './ai.constants';
 import { enforceAiRateLimit } from './ai-rate-limit';
 import { DocumentSearchService } from '../documents';
 
 import {
   CreateConversationDto,
+  ExplainPageDto,
   SendMessageDto,
   StartConversationDto,
+  VoiceAskDto,
 } from './dto/ai-request.dto';
 import {
   AiConversationResponse,
   AiConversationSummaryResponse,
+  AiExplainResponse,
   AiMessageResponse,
   AiSendMessageResponse,
+  AiVoiceResponse,
 } from './dto/ai-response.dto';
+
+/** Safety net over the prompt's 120-word cap (models sometimes overshoot a little). */
+const EXPLAIN_HARD_WORD_LIMIT = EXPLAIN_MAX_WORDS + 20;
+const SPOKEN_HARD_WORD_LIMIT = SPOKEN_MAX_WORDS + 15;
+
+/** Spoken answers: Markdown the model still produced is flattened to plain sentences. */
+export function toPlainSpeech(text: string): string {
+  return text
+    .replace(/```[\s\S]*?```/g, ' ')
+    .replace(/\[([^\]]+)]\([^)]*\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, ' ')
+    .replace(/^\s{0,3}#{1,6}\s+/gm, '')
+    .replace(/^\s*(?:[-*+•]|\d+[.)])\s+/gm, '')
+    .replace(/(\*\*|__|`)/g, '')
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => (/[.!?।:;]$/.test(line) ? line : `${line}.`))
+    .join(' ');
+}
+
+export function limitWords(text: string, max: number): string {
+  const words = text.trim().split(/\s+/);
+
+  return words.length <= max ? text.trim() : `${words.slice(0, max).join(' ')}…`;
+}
 import {
   AiConversation,
   AiConversationDocument,
@@ -172,6 +210,7 @@ export class AiService {
       userId,
       [this.toGeminiContent(AiMessageRole.USER, dto.content)],
       scope,
+      dto.language,
     );
     const [userMessage, assistantMessage] = this.buildExchange(
       dto.content,
@@ -225,6 +264,7 @@ export class AiService {
         this.toGeminiContent(AiMessageRole.USER, content),
       ],
       this.scopeOf(conversation),
+      dto.language,
     );
 
     // Saved only once Gemini answered, so a failed send can simply be retried.
@@ -263,6 +303,101 @@ export class AiService {
     };
   }
 
+  /**
+   * "Explain this page": one Copilot turn (same read-only tools, same per-user
+   * rate limit, same deadline) with a fixed task for the page. Nothing is
+   * saved, so it never adds a conversation.
+   */
+  async explainPage(
+    userId: string,
+    dto: ExplainPageDto,
+    assistantName?: string,
+  ): Promise<AiExplainResponse> {
+    this.assertAvailable();
+
+    const symbol = dto.symbol ?? null;
+    const spoken = dto.style === AiAnswerStyle.SPOKEN;
+
+    if (EXPLAIN_PAGES_WITH_SYMBOL.includes(dto.page) && !symbol) {
+      throw new BadRequestException(
+        `symbol is required to explain the ${dto.page} page`,
+      );
+    }
+
+    await this.enforceRateLimit(userId);
+
+    const answer = await this.ask(
+      userId,
+      [
+        this.toGeminiContent(
+          AiMessageRole.USER,
+          buildExplainRequest(dto.page, symbol, dto.style),
+        ),
+      ],
+      null,
+      dto.language,
+      spoken && assistantName ? { assistantName } : null,
+    );
+
+    return {
+      page: dto.page,
+      symbol,
+      text: spoken
+        ? limitWords(toPlainSpeech(answer.text), SPOKEN_HARD_WORD_LIMIT)
+        : limitWords(answer.text, EXPLAIN_HARD_WORD_LIMIT),
+      sources: answer.sources.map(({ tool, label, ok }) => ({
+        tool,
+        label,
+        ok,
+      })),
+    };
+  }
+
+  /**
+   * Voice assistant: one spoken question with the page as context and the
+   * last 3 exchanges (kept in the browser) for follow-ups. Same tools, rate
+   * limit and deadline as the Copilot; nothing is saved. The assistant name
+   * comes from the profile, never from the request.
+   */
+  async askVoice(
+    userId: string,
+    assistantName: string,
+    dto: VoiceAskDto,
+  ): Promise<AiVoiceResponse> {
+    this.assertAvailable();
+
+    await this.enforceRateLimit(userId);
+
+    const history = (dto.history ?? []).slice(-AI_LIMITS.VOICE_HISTORY_MESSAGES);
+    // Gemini expects the conversation to start with the user.
+    const firstUser = history.findIndex((m) => m.role === AiMessageRole.USER);
+    const usable = firstUser === -1 ? [] : history.slice(firstUser);
+    const context = describePageContext(dto.page ?? null, dto.symbol ?? null);
+
+    const answer = await this.ask(
+      userId,
+      [
+        ...usable.map((m) => this.toGeminiContent(m.role, m.content)),
+        this.toGeminiContent(
+          AiMessageRole.USER,
+          context ? `${context}\n${dto.message}` : dto.message,
+        ),
+      ],
+      null,
+      dto.language,
+      { assistantName },
+    );
+
+    return {
+      text: limitWords(toPlainSpeech(answer.text), SPOKEN_HARD_WORD_LIMIT),
+      sources: answer.sources.map(({ tool, label, ok }) => ({
+        tool,
+        label,
+        ok,
+      })),
+    };
+  }
+
   // ----------------------------------------------------------- Gemini loop
 
   /**
@@ -274,6 +409,8 @@ export class AiService {
     userId: string,
     baseContents: readonly Content[],
     scope: AiDocumentScope | null = null,
+    language: AiReplyLanguage = AiReplyLanguage.EN_IN,
+    voice: AiVoiceOptions | null = null,
   ): Promise<CopilotAnswer> {
     const controller = new AbortController();
     const timer = setTimeout(
@@ -289,6 +426,8 @@ export class AiService {
             model,
             [...baseContents],
             scope,
+            language,
+            voice,
             controller.signal,
           ),
         controller.signal,
@@ -309,12 +448,16 @@ export class AiService {
     model: string,
     contents: Content[],
     scope: AiDocumentScope | null,
+    language: AiReplyLanguage,
+    voice: AiVoiceOptions | null,
     signal: AbortSignal,
   ): Promise<CopilotAnswer> {
     const sources = new Map<string, AiToolSource>();
     const systemInstruction = buildSystemPrompt(
       new Date().toISOString().slice(0, 10),
       scope,
+      language,
+      voice,
     );
 
     for (let round = 0; round <= AI_LIMITS.MAX_TOOL_ROUNDS; round++) {

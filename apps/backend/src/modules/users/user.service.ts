@@ -10,6 +10,9 @@ export interface ProfileChanges {
   displayCurrency?: string;
   tourStatus?: TourStatus;
   checklistHidden?: boolean;
+  assistantName?: string;
+  voiceHelp?: boolean;
+  voiceWelcomeSeen?: boolean;
 }
 
 interface CreateUserInput {

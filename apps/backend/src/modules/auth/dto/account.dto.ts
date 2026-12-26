@@ -10,7 +10,11 @@ import {
   MinLength,
 } from 'class-validator';
 
-import { TOUR_STATUSES, type TourStatus } from '../../users/user.schema';
+import {
+  ASSISTANT_NAME_PATTERN,
+  TOUR_STATUSES,
+  type TourStatus,
+} from '../../users/user.schema';
 
 const trim = ({ value }: { value: unknown }) =>
   typeof value === 'string' ? value.trim() : value;
@@ -55,6 +59,31 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsBoolean()
   checklistHidden?: boolean;
+
+  @ApiPropertyOptional({
+    example: 'Astra',
+    minLength: 2,
+    maxLength: 20,
+    description:
+      'Name of the voice assistant: 2–20 letters in any script (no spaces, digits or symbols)',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @Matches(ASSISTANT_NAME_PATTERN, {
+    message: 'Assistant name must be 2–20 letters (any language), without spaces, digits or symbols',
+  })
+  assistantName?: string;
+
+  @ApiPropertyOptional({ description: 'Voice help mode on or off' })
+  @IsOptional()
+  @IsBoolean()
+  voiceHelp?: boolean;
+
+  @ApiPropertyOptional({ description: 'The first-login voice welcome was shown' })
+  @IsOptional()
+  @IsBoolean()
+  voiceWelcomeSeen?: boolean;
 }
 
 /** newPassword follows the RegisterDto.password rules. */
@@ -79,6 +108,9 @@ export class UserProfileResponse {
   @ApiProperty({ example: 'USD' }) displayCurrency!: string;
   @ApiProperty({ enum: TOUR_STATUSES, example: 'pending' }) tourStatus!: TourStatus;
   @ApiProperty({ example: false }) checklistHidden!: boolean;
+  @ApiProperty({ example: 'Astra' }) assistantName!: string;
+  @ApiProperty({ example: false }) voiceHelp!: boolean;
+  @ApiProperty({ example: false }) voiceWelcomeSeen!: boolean;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() createdAt!: Date;

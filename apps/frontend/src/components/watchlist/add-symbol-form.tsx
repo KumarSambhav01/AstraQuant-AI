@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Loader2, Plus } from "lucide-react";
@@ -8,7 +8,11 @@ import { Loader2, Plus } from "lucide-react";
 import { FormAlert } from "@/components/auth/form-alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { VoiceFillPanel } from "@/components/voice/voice-fill-panel";
 import { useAddToWatchlist } from "@/hooks/use-stocks";
+import { parseCompany, useVoiceFormFiller, useVoiceFormRequest } from "@/hooks/use-voice-form-filler";
+import { cn } from "@/lib/utils";
+import { say } from "@/lib/voice/voice-talk";
 import { getApiErrorMessages } from "@/lib/api";
 import {
   addSymbolSchema,
@@ -31,10 +35,57 @@ export function AddSymbolForm({ existingSymbols }: AddSymbolFormProps) {
     handleSubmit,
     reset,
     setError,
+    setValue,
+    getValues,
+    trigger,
+    getFieldState,
     formState: { errors, isSubmitting },
   } = useForm<AddSymbolInput, unknown, AddSymbolValues>({
     resolver: zodResolver(addSymbolSchema),
     defaultValues: { symbol: "" },
+  });
+
+  // ------------------------------------------------ filling in by voice
+  const saveRef = useRef<HTMLButtonElement>(null);
+
+  const filler = useVoiceFormFiller({
+    form: "watchlist",
+    steps: [
+      {
+        field: "symbol",
+        question: { en: "Which company should I add to your watchlist?", hi: "वॉचलिस्ट में कौन सी कंपनी जोड़ूं?" },
+        isMissing: (values) => !values.symbol?.trim(),
+        parse: parseCompany,
+      },
+    ],
+    getValues: () => getValues(),
+    setValue: (_field, value) => {
+      setAdded(null);
+      setValue("symbol", value, { shouldDirty: true });
+    },
+    validateField: async () => {
+      await trigger("symbol");
+
+      const error = getFieldState("symbol").error?.message;
+      if (error) return error;
+
+      const symbol = getValues("symbol").trim().toUpperCase();
+
+      return existingSymbols.includes(symbol) ? `${symbol} is already in your watchlist` : null;
+    },
+    prefillValues: (prefill): Record<string, string> => (prefill.symbol ? { symbol: prefill.symbol } : {}),
+    summary: (values, language, names) => {
+      const company = names.symbol ?? values.symbol.trim().toUpperCase();
+
+      return say(language, `Add ${company} to your watchlist.`, `${company} को आपकी वॉचलिस्ट में जोड़ना है।`);
+    },
+    focusSave: () => saveRef.current?.focus(),
+  });
+
+  useVoiceFormRequest("watchlist", (request) => {
+    reset({ symbol: "" });
+    setServerErrors([]);
+    void filler.start(request);
   });
 
   const onSubmit = async ({ symbol }: AddSymbolValues) => {
@@ -43,22 +94,35 @@ export function AddSymbolForm({ existingSymbols }: AddSymbolFormProps) {
 
     if (existingSymbols.includes(symbol)) {
       setError("symbol", { message: `${symbol} is already in your watchlist` });
+      filler.readErrors([`${symbol} is already in your watchlist`]);
       return;
     }
 
     try {
       await addMutation.mutateAsync(symbol);
       setAdded(symbol);
+      filler.stop();
       reset();
     } catch (error) {
-      setServerErrors(getApiErrorMessages(error));
+      const messages = getApiErrorMessages(error);
+
+      filler.readErrors(messages);
+      setServerErrors(messages);
     }
   };
 
   const fieldError = errors.symbol?.message;
 
   return (
-    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-3">
+    <form
+      noValidate
+      onSubmit={handleSubmit(onSubmit, (fieldErrors) =>
+        filler.readErrors(Object.values(fieldErrors).map((e) => e?.message ?? "").filter(Boolean)),
+      )}
+      className="space-y-3"
+    >
+      <VoiceFillPanel filler={filler} />
+
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start">
         <div className="flex-1 space-y-1.5">
           <label htmlFor="watchlist-symbol" className="sr-only">
@@ -84,7 +148,13 @@ export function AddSymbolForm({ existingSymbols }: AddSymbolFormProps) {
           )}
         </div>
 
-        <Button type="submit" size="lg" disabled={isSubmitting}>
+        <Button
+          ref={saveRef}
+          type="submit"
+          size="lg"
+          disabled={isSubmitting}
+          className={cn(filler.active && "h-14 px-8 text-base")}
+        >
           {isSubmitting ? <Loader2 className="animate-spin" /> : <Plus />}
           Add to watchlist
         </Button>

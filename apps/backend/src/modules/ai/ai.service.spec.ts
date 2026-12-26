@@ -26,11 +26,16 @@ import { GeminiError } from '../../infrastructure/ai/gemini.errors';
 import { AiToolsService } from './ai-tools.service';
 import {
   AI_LIMITS,
+  AiAnswerStyle,
+  AiExplainPage,
   AiMessageRole,
+  AiReplyLanguage,
   AiToolName,
   DEFAULT_CONVERSATION_TITLE,
+  EXPLAIN_MAX_WORDS,
+  SPOKEN_MAX_WORDS,
 } from './ai.constants';
-import { AiService } from './ai.service';
+import { AiService, limitWords, toPlainSpeech } from './ai.service';
 
 const USER_ID = new Types.ObjectId().toString();
 const OTHER_USER_ID = new Types.ObjectId().toString();
@@ -548,6 +553,232 @@ describe('AiService', () => {
     });
   });
 
+  describe('reply language', () => {
+    it('asks for Hindi while keeping symbols and figures unchanged', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('नमस्ते'));
+
+      await ctx.service.sendMessage(USER_ID, ctx.id, {
+        content: 'How is AAPL doing?',
+        language: AiReplyLanguage.HI_IN,
+      });
+
+      const prompt = ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction;
+
+      expect(prompt).toContain('Hindi (Devanagari script)');
+      expect(prompt).toContain('Keep ticker symbols');
+    });
+
+    it('defaults to English', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('Hi'));
+
+      await ctx.service.startConversation(USER_ID, { content: 'Hi' });
+
+      const prompt = ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction;
+
+      expect(prompt).toContain('Write in clear English.');
+      expect(prompt).not.toContain('Hindi');
+    });
+  });
+
+  describe('explainPage', () => {
+    it('runs one Copilot turn with tools for the JWT user and saves nothing', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn
+        .mockResolvedValueOnce(call(AiToolName.GET_PORTFOLIO))
+        .mockResolvedValueOnce(text('Your portfolio is worth **$1,000.00**.'));
+
+      const result = await ctx.service.explainPage(USER_ID, {
+        page: AiExplainPage.PORTFOLIO,
+      });
+
+      expect(result).toEqual({
+        page: AiExplainPage.PORTFOLIO,
+        symbol: null,
+        text: 'Your portfolio is worth **$1,000.00**.',
+        sources: [
+          { tool: AiToolName.GET_PORTFOLIO, label: 'Your portfolio', ok: true },
+        ],
+      });
+      expect(ctx.portfolioService.getSummary).toHaveBeenCalledWith(USER_ID);
+      expect(ctx.cacheService.increment).toHaveBeenCalledTimes(1);
+      expect(ctx.conversationModel.create).not.toHaveBeenCalled();
+      expect(ctx.conversationModel.findOneAndUpdate).not.toHaveBeenCalled();
+
+      const request = ctx.gemini.generateTurn.mock.calls[0][0];
+
+      expect(request.contents[0].parts?.[0].text).toContain(
+        `at most ${EXPLAIN_MAX_WORDS} words`,
+      );
+    });
+
+    it('passes the symbol and language for a stock page', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('AAPL समझाया'));
+
+      await ctx.service.explainPage(USER_ID, {
+        page: AiExplainPage.STOCK,
+        symbol: 'AAPL',
+        language: AiReplyLanguage.HI_IN,
+      });
+
+      const request = ctx.gemini.generateTurn.mock.calls[0][0];
+
+      expect(request.contents[0].parts?.[0].text).toContain('getQuote for AAPL');
+      expect(request.systemInstruction).toContain('Hindi');
+    });
+
+    it('requires a symbol for stock and research pages, before any AI call', async () => {
+      const ctx = setup();
+
+      await expect(
+        ctx.service.explainPage(USER_ID, { page: AiExplainPage.RESEARCH }),
+      ).rejects.toMatchObject({ status: 400 });
+      expect(ctx.cacheService.increment).not.toHaveBeenCalled();
+      expect(ctx.gemini.generateTurn).not.toHaveBeenCalled();
+    });
+
+    it('shares the per-user AI rate limit', async () => {
+      const ctx = setup();
+
+      ctx.cacheService.increment.mockResolvedValueOnce(
+        AI_LIMITS.RATE_LIMIT_MESSAGES + 1,
+      );
+
+      await expect(
+        ctx.service.explainPage(USER_ID, { page: AiExplainPage.MARKETS }),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(ctx.gemini.generateTurn).not.toHaveBeenCalled();
+    });
+
+    it('trims an answer that runs far past the word limit', () => {
+      const long = Array.from({ length: 200 }, (_, i) => `w${i}`).join(' ');
+      const trimmed = limitWords(long, EXPLAIN_MAX_WORDS + 20);
+
+      expect(trimmed.split(/\s+/)).toHaveLength(EXPLAIN_MAX_WORDS + 20);
+      expect(trimmed.endsWith('…')).toBe(true);
+      expect(limitWords(' short text ', 10)).toBe('short text');
+    });
+  });
+
+  describe('spoken explain and voice assistant', () => {
+    it('describes a page without data in plain spoken words', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(
+        text('## Settings\n- Change your **name** here\n- Pick a theme'),
+      );
+
+      const result = await ctx.service.explainPage(
+        USER_ID,
+        { page: AiExplainPage.SETTINGS, style: AiAnswerStyle.SPOKEN },
+        'Jarvis',
+      );
+
+      expect(result.text).toBe('Settings. Change your name here. Pick a theme.');
+
+      const request = ctx.gemini.generateTurn.mock.calls[0][0];
+
+      expect(request.contents[0].parts?.[0].text).toContain('Do not call any tool');
+      expect(request.contents[0].parts?.[0].text).toContain(
+        `at most ${SPOKEN_MAX_WORDS} simple words`,
+      );
+      expect(request.systemInstruction).toContain('"Jarvis"');
+      expect(request.systemInstruction).toContain('no Markdown');
+      expect(ctx.cacheService.increment).toHaveBeenCalledTimes(1);
+    });
+
+    it('answers with page context and the last 3 exchanges, saving nothing', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('It rose 2 percent.'));
+
+      const history = [
+        { role: AiMessageRole.ASSISTANT, content: 'orphan reply' },
+        ...Array.from({ length: 6 }, (_, i) => ({
+          role: i % 2 === 0 ? AiMessageRole.USER : AiMessageRole.ASSISTANT,
+          content: `turn ${i}`,
+        })),
+      ];
+
+      const result = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'How did it do today?',
+        page: AiExplainPage.STOCK,
+        symbol: 'AAPL',
+        history,
+      });
+
+      expect(result).toEqual({ text: 'It rose 2 percent.', sources: [] });
+
+      const request = ctx.gemini.generateTurn.mock.calls[0][0];
+      const texts = request.contents.map((c) => c.parts?.[0].text);
+
+      // Only the last 6 messages, starting with the user.
+      expect(texts.slice(0, 6)).toEqual(
+        Array.from({ length: 6 }, (_, i) => `turn ${i}`),
+      );
+      expect(request.contents[0].role).toBe('user');
+      expect(texts[6]).toContain('Stock page for AAPL');
+      expect(texts[6]).toContain('How did it do today?');
+      expect(request.systemInstruction).toContain('Voice rules');
+      expect(ctx.conversationModel.create).not.toHaveBeenCalled();
+      expect(ctx.conversationModel.findOneAndUpdate).not.toHaveBeenCalled();
+    });
+
+    it('drops a leading assistant message and uses the JWT user for tools', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn
+        .mockResolvedValueOnce(call(AiToolName.GET_PORTFOLIO))
+        .mockResolvedValueOnce(text('Worth $1,000.00.'));
+
+      await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'my portfolio?',
+        history: [{ role: AiMessageRole.ASSISTANT, content: 'hello' }],
+      });
+
+      const request = ctx.gemini.generateTurn.mock.calls[0][0];
+
+      // The history had no user message, so the question comes first.
+      expect(request.contents[0].role).toBe('user');
+      expect(request.contents[0].parts?.[0].text).toBe('my portfolio?');
+      expect(ctx.portfolioService.getSummary).toHaveBeenCalledWith(USER_ID);
+    });
+
+    it('shares the AI rate limit and caps long spoken answers', async () => {
+      const ctx = setup();
+
+      ctx.cacheService.increment.mockResolvedValueOnce(
+        AI_LIMITS.RATE_LIMIT_MESSAGES + 1,
+      );
+      await expect(
+        ctx.service.askVoice(USER_ID, 'Astra', { message: 'hi' }),
+      ).rejects.toMatchObject({ status: 429 });
+      expect(ctx.gemini.generateTurn).not.toHaveBeenCalled();
+
+      const long = Array.from({ length: 150 }, (_, i) => `w${i}`).join(' ');
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text(long));
+
+      const result = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'talk a lot',
+      });
+
+      expect(result.text.split(/\s+/)).toHaveLength(SPOKEN_MAX_WORDS + 15);
+    });
+
+    it('flattens Markdown into sentences', () => {
+      expect(toPlainSpeech('1. **AAPL** up\n2. See [docs](https://x.y)')).toBe(
+        'AAPL up. See docs.',
+      );
+    });
+  });
+
   it('returns 503 on every route when Gemini is not configured', async () => {
     const ctx = setup({ configured: false });
 
@@ -556,6 +787,12 @@ describe('AiService', () => {
     });
     await expect(
       ctx.service.sendMessage(USER_ID, ctx.id, { content: 'Hi' }),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      ctx.service.explainPage(USER_ID, { page: AiExplainPage.MARKETS }),
+    ).rejects.toMatchObject({ status: 503 });
+    await expect(
+      ctx.service.askVoice(USER_ID, 'Astra', { message: 'Hi' }),
     ).rejects.toMatchObject({ status: 503 });
   });
 });

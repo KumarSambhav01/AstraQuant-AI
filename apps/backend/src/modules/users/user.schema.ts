@@ -6,6 +6,12 @@ export const TOUR_STATUSES = ['pending', 'completed', 'skipped'] as const;
 
 export type TourStatus = (typeof TOUR_STATUSES)[number];
 
+/** The voice assistant's default name. */
+export const DEFAULT_ASSISTANT_NAME = 'Astra';
+
+/** 2–20 letters in any script (combining marks allowed for Devanagari etc.), no spaces, digits or symbols. */
+export const ASSISTANT_NAME_PATTERN = /^[\p{L}\p{M}]{2,20}$/u;
+
 export type UserDocument = HydratedDocument<User>;
 
 @Schema({
@@ -65,6 +71,26 @@ export class User {
     default: false,
   })
   checklistHidden!: boolean;
+
+  /** What the user calls the voice assistant. Plain data, never an instruction. */
+  @Prop({
+    default: DEFAULT_ASSISTANT_NAME,
+    trim: true,
+    match: ASSISTANT_NAME_PATTERN,
+  })
+  assistantName!: string;
+
+  /** Voice help mode: spoken page summaries, labels read on focus, larger controls. */
+  @Prop({
+    default: false,
+  })
+  voiceHelp!: boolean;
+
+  /** The first-login voice welcome was shown (finished or skipped); never shown twice. */
+  @Prop({
+    default: false,
+  })
+  voiceWelcomeSeen!: boolean;
 
   @Prop({
     default: true,

@@ -1,26 +1,35 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Newspaper } from "lucide-react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { NewsRow } from "@/components/news/news-card";
 import { buttonVariants } from "@/components/ui/button";
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
 import { useLatestNews } from "@/hooks/use-news";
 
-const LATEST_SIZE = 3;
+const LATEST_SIZE = 5;
 
-/** The 3 latest market headlines. */
+/** News about your holdings and watchlist; general market news only when there is none. */
 export function LatestNews() {
   const news = useLatestNews(LATEST_SIZE);
+  const forYou = news.data?.source === "for-you";
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Latest news</CardTitle>
+        <CardTitle>{forYou ? "News for you" : "Latest news"}</CardTitle>
+        {news.isSuccess && (
+          <CardDescription>
+            {forYou
+              ? "About the stocks you hold and watch."
+              : "No news about your stocks right now, so here are the top market headlines."}
+          </CardDescription>
+        )}
         <CardAction>
           <Link href={ROUTES.news} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             View all
@@ -47,7 +56,9 @@ export function LatestNews() {
             <QueryError error={news.error} onRetry={() => news.refetch()} retrying={news.isFetching} />
           </div>
         ) : news.data.items.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">No market news right now.</p>
+          <div className="px-4">
+            <EmptyState compact icon={Newspaper} title="No news right now" description="Check back in a little while." />
+          </div>
         ) : (
           <ul className="divide-y">
             {news.data.items.map((article) => (

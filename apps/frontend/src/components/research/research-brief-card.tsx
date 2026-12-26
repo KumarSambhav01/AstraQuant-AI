@@ -4,6 +4,7 @@ import { Loader2, RotateCw, Sparkles } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
 import { CopilotMarkdown } from "@/components/copilot/copilot-markdown-lazy";
+import { ListenButton } from "@/components/voice/listen-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useResearchBrief } from "@/hooks/use-research";
@@ -30,6 +31,7 @@ export function ResearchBriefCard({ symbol }: { symbol: string }) {
         {data ? (
           <>
             <CopilotMarkdown content={data.content} />
+            <ListenButton text={data.content} label="Listen to the brief" english className="-ml-2" />
             <p className="text-xs text-muted-foreground">
               Generated {formatDateTime(data.generatedAt)}
               {data.cached && " (cached, refreshed every 6 hours)"} ·{" "}

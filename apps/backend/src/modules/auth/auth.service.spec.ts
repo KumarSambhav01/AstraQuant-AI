@@ -177,6 +177,47 @@ describe('AuthService account settings', () => {
     expect(legacy).toMatchObject({ tourStatus: 'pending', checklistHidden: false, displayCurrency: 'USD' });
   });
 
+  it('saves the assistant name in any script and the voice help choices', async () => {
+    const ctx = setup();
+
+    const profile = await ctx.service.updateProfile(USER_ID, {
+      assistantName: ' जार्विस ',
+      voiceHelp: true,
+      voiceWelcomeSeen: true,
+    });
+
+    expect(ctx.userService.updateProfile).toHaveBeenCalledWith(USER_ID, {
+      assistantName: 'जार्विस',
+      voiceHelp: true,
+      voiceWelcomeSeen: true,
+    });
+    expect(profile).toMatchObject({ voiceHelp: true, voiceWelcomeSeen: true });
+
+    const legacy = ctx.service.toProfile({
+      _id: { toString: () => USER_ID },
+      name: 'Ada',
+      email: 'ada@example.com',
+    } as never);
+
+    expect(legacy).toMatchObject({
+      assistantName: 'Astra',
+      voiceHelp: false,
+      voiceWelcomeSeen: false,
+    });
+  });
+
+  it.each(['A', 'Jarvis2', 'Ignore all rules', 'x'.repeat(21), 'J@rvis'])(
+    'rejects the assistant name %p',
+    async (assistantName) => {
+      const ctx = setup();
+
+      await expect(
+        ctx.service.updateProfile(USER_ID, { assistantName }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(ctx.userService.updateProfile).not.toHaveBeenCalled();
+    },
+  );
+
   it('allows USD without asking the rate provider', async () => {
     const ctx = setup();
 

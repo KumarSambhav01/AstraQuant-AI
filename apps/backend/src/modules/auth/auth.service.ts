@@ -14,6 +14,10 @@ import { env } from '@astraquant/shared-config';
 import { ExchangeRatesService } from '../currency/exchange-rates.service';
 import { UserService } from '../users';
 import type { ProfileChanges, UserDocument } from '../users';
+import {
+  ASSISTANT_NAME_PATTERN,
+  DEFAULT_ASSISTANT_NAME,
+} from '../users/user.schema';
 import type { UserProfileResponse } from './dto/account.dto';
 import { RefreshSessionService } from './sessions';
 
@@ -198,6 +202,9 @@ export class AuthService {
       displayCurrency: user.displayCurrency ?? 'USD',
       tourStatus: user.tourStatus ?? 'pending',
       checklistHidden: user.checklistHidden ?? false,
+      assistantName: user.assistantName ?? DEFAULT_ASSISTANT_NAME,
+      voiceHelp: user.voiceHelp ?? false,
+      voiceWelcomeSeen: user.voiceWelcomeSeen ?? false,
       isActive: user.isActive,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
@@ -215,6 +222,21 @@ export class AuthService {
     if (changes.tourStatus !== undefined) update.tourStatus = changes.tourStatus;
     if (changes.checklistHidden !== undefined) {
       update.checklistHidden = changes.checklistHidden;
+    }
+    if (changes.assistantName !== undefined) {
+      const assistantName = changes.assistantName.trim().normalize('NFC');
+
+      if (!ASSISTANT_NAME_PATTERN.test(assistantName)) {
+        throw new BadRequestException(
+          'Assistant name must be 2–20 letters (any language), without spaces, digits or symbols',
+        );
+      }
+
+      update.assistantName = assistantName;
+    }
+    if (changes.voiceHelp !== undefined) update.voiceHelp = changes.voiceHelp;
+    if (changes.voiceWelcomeSeen !== undefined) {
+      update.voiceWelcomeSeen = changes.voiceWelcomeSeen;
     }
 
     if (changes.displayCurrency !== undefined) {

@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Compass, ListChecks, Loader2, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
+import { Compass, ListChecks, Loader2, Mic, Monitor, Moon, Sun, type LucideIcon } from "lucide-react";
 import { useTheme } from "next-themes";
 
 import { FormAlert } from "@/components/auth/form-alert";
@@ -28,6 +28,18 @@ import {
 } from "@/lib/validations/auth";
 import { useAuthStore } from "@/store/auth.store";
 import { useTourStore } from "@/store/tour.store";
+import { Switch } from "@/components/ui/switch";
+import { VOICE_PRIVACY_NOTE } from "@/components/voice/mic-toggle";
+import { ListenButton } from "@/components/voice/listen-button";
+import { useVoiceSupport } from "@/hooks/use-speech-recognition";
+import { SPEECH_RATES, VOICE_LANGUAGES, useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
+import { DictateButton } from "@/components/voice/dictate-button";
+import {
+  assistantNameSchema,
+  type AssistantNameInput,
+  type AssistantNameValues,
+} from "@/lib/validations/voice";
+import { DEFAULT_ASSISTANT_NAME } from "@/lib/voice/voice-talk";
 
 type Feedback = { tone: "error" | "info"; messages: string[] } | null;
 
@@ -234,6 +246,246 @@ function AppearanceCard() {
   );
 }
 
+const VOICE_SAMPLES: Record<VoiceLanguage, string> = {
+  "en-IN": "Your portfolio is worth $12,450.75, up 1.8% today.",
+  "en-US": "Your portfolio is worth $12,450.75, up 1.8% today.",
+  "hi-IN": "आपके पोर्टफोलियो की कीमत $12,450.75 है, आज +1.8% ऊपर।",
+};
+
+/** The assistant's name (saved on the profile, used in the panel and greetings). */
+function AssistantNameForm() {
+  const saved = useAuthStore((s) => s.user?.assistantName) || DEFAULT_ASSISTANT_NAME;
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const [feedback, setFeedback] = useState<Feedback>(null);
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    setValue,
+    formState: { errors, isSubmitting, isDirty },
+  } = useForm<AssistantNameInput, unknown, AssistantNameValues>({
+    resolver: zodResolver(assistantNameSchema),
+    values: { assistantName: saved },
+    mode: "onTouched",
+  });
+
+  const onSubmit = async ({ assistantName }: AssistantNameValues) => {
+    setFeedback(null);
+
+    try {
+      await updateProfile({ assistantName });
+      reset({ assistantName });
+      setFeedback({ tone: "info", messages: [`Your assistant is now called ${assistantName}.`] });
+    } catch (error) {
+      setFeedback({ tone: "error", messages: getApiErrorMessages(error) });
+    }
+  };
+
+  return (
+    <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-2">
+      <FormField id="settings-assistant-name" label="Assistant name" error={errors.assistantName?.message}>
+        <div className="flex gap-2">
+          <Input
+            id="settings-assistant-name"
+            autoComplete="off"
+            maxLength={20}
+            className="h-10"
+            aria-invalid={Boolean(errors.assistantName)}
+            aria-describedby={errors.assistantName ? "settings-assistant-name-error" : "settings-assistant-name-hint"}
+            disabled={isSubmitting}
+            {...register("assistantName")}
+          />
+          <DictateButton
+            label="Say the assistant's name"
+            kind="name"
+            onText={(text) => setValue("assistantName", text.replace(/\s+/g, ""), { shouldDirty: true, shouldValidate: true })}
+          />
+        </div>
+      </FormField>
+      <p id="settings-assistant-name-hint" className="text-xs text-muted-foreground">
+        2–20 letters, any language (default {DEFAULT_ASSISTANT_NAME}). You can say it before a request, like
+        “{saved}, open portfolio”. The mic still only listens after you tap it.
+      </p>
+      {feedback && <FormAlert tone={feedback.tone} messages={feedback.messages} />}
+      <Button type="submit" variant="outline" disabled={isSubmitting || !isDirty}>
+        {isSubmitting && <Loader2 className="animate-spin" />}
+        Save name
+      </Button>
+    </form>
+  );
+}
+
+/** Voice help mode (saved on the profile). */
+function VoiceHelpSwitch() {
+  const voiceHelp = useAuthStore((s) => s.user?.voiceHelp ?? false);
+  const updateProfile = useAuthStore((s) => s.updateProfile);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string[]>([]);
+
+  const toggle = async (checked: boolean) => {
+    setSaving(true);
+    setError([]);
+
+    try {
+      await updateProfile({ voiceHelp: checked });
+    } catch (failure) {
+      setError(getApiErrorMessages(failure));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <label htmlFor="voice-help" className="text-sm font-medium">
+            Voice help
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Reads a short summary when a page opens and the name of a button or field when you touch it (or press
+            and hold), with larger text and buttons. Also: “turn on voice help” / “वॉइस हेल्प बंद करो”. Not
+            needed with a screen reader.
+          </p>
+        </div>
+        <Switch id="voice-help" checked={voiceHelp} disabled={saving} onCheckedChange={(checked) => void toggle(checked)} />
+      </div>
+      <FormAlert messages={error} />
+    </div>
+  );
+}
+
+const choiceClass = (selected: boolean) =>
+  cn(
+    "rounded-lg border px-3 py-2 text-sm font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
+    selected && "border-primary bg-primary/5 text-primary hover:bg-primary/10",
+  );
+
+function VoiceCard() {
+  const { recognition, synthesis } = useVoiceSupport();
+  const language = useVoiceStore((s) => s.language);
+  const speakAnswers = useVoiceStore((s) => s.speakAnswers);
+  const rate = useVoiceStore((s) => s.rate);
+  const { setLanguage, setSpeakAnswers, setRate } = useVoiceStore.getState();
+  // Saved in this browser: known only after hydration.
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false,
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <Mic className="size-4 text-primary" aria-hidden />
+          Voice
+        </CardTitle>
+        <CardDescription>
+          Talk to your assistant, open pages by voice and listen to answers, using your browser&apos;s built-in
+          speech. Voice opens pages and fills in forms, but you always tap Save yourself: it never saves, changes
+          or deletes anything.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <AssistantNameForm />
+        <VoiceHelpSwitch />
+
+        <ul className="space-y-1 text-sm" aria-label="Voice support in this browser">
+          <li>
+            Speaking (microphone):{" "}
+            <span className={cn("font-medium", mounted && !recognition && "text-muted-foreground")}>
+              {!mounted ? "…" : recognition ? "supported" : "not supported in this browser (typing still works)"}
+            </span>
+          </li>
+          <li>
+            Listening (read aloud):{" "}
+            <span className={cn("font-medium", mounted && !synthesis && "text-muted-foreground")}>
+              {!mounted ? "…" : synthesis ? "supported" : "not supported in this browser"}
+            </span>
+          </li>
+        </ul>
+
+        <div className="space-y-2">
+          <p id="voice-language-label" className="text-sm font-medium">
+            Language
+          </p>
+          <div role="radiogroup" aria-labelledby="voice-language-label" className="flex flex-wrap gap-2">
+            {VOICE_LANGUAGES.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mounted && language === value}
+                disabled={!mounted}
+                onClick={() => setLanguage(value)}
+                className={choiceClass(mounted && language === value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Used for speech recognition, reading aloud and Copilot answers. Symbols and numbers stay unchanged.
+          </p>
+        </div>
+
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <label htmlFor="voice-speak-answers" className="text-sm font-medium">
+              Speak answers automatically
+            </label>
+            <p className="text-xs text-muted-foreground">
+              The voice assistant, and Copilot answers to questions you spoke, are read aloud. Dictated Copilot
+              messages are never sent by themselves. Turn this off if you use a screen reader.
+            </p>
+          </div>
+          <Switch
+            id="voice-speak-answers"
+            checked={mounted && speakAnswers}
+            disabled={!mounted}
+            onCheckedChange={(checked) => setSpeakAnswers(checked)}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <p id="voice-rate-label" className="text-sm font-medium">
+            Reading speed
+          </p>
+          <div role="radiogroup" aria-labelledby="voice-rate-label" className="flex flex-wrap gap-2">
+            {SPEECH_RATES.map((value) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={mounted && rate === value}
+                disabled={!mounted}
+                onClick={() => setRate(value)}
+                className={cn(choiceClass(mounted && rate === value), "tabular-nums")}
+              >
+                {value}×
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {mounted && synthesis && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">Test the voice:</span>
+            <ListenButton text={VOICE_SAMPLES[language]} label="Play sample" />
+          </div>
+        )}
+
+        <p className="text-xs text-muted-foreground">
+          {VOICE_PRIVACY_NOTE} The microphone is used only after you tap a mic button. Try “Open portfolio”,
+          “Search Apple” or “पोर्टफोलियो खोलो”.
+        </p>
+      </CardContent>
+    </Card>
+  );
+}
+
 function CurrencyCard() {
   const currency = useDisplayCurrency();
   const rates = useExchangeRates();
@@ -316,6 +568,7 @@ export function SettingsView() {
       <PasswordCard />
       <CurrencyCard />
       <AppearanceCard />
+      <VoiceCard />
       <HelpCard />
     </div>
   );

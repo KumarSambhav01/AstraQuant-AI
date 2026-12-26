@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { AlertTriangle, BriefcaseBusiness, Info } from "lucide-react";
 
@@ -18,12 +18,14 @@ import {
   PortfolioSummaryCardsSkeleton,
 } from "@/components/portfolio/portfolio-summary-cards";
 import { RiskPanel } from "@/components/portfolio/risk-panel";
+import { ExplainPageButton } from "@/components/voice/explain-page-button";
 import { TransactionsCard } from "@/components/portfolio/transactions-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useMoney } from "@/hooks/use-money";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
+import { usePageTabStore } from "@/lib/voice/page-context";
 import type { PortfolioSummary } from "@/types/portfolio";
 
 /** recharts is loaded only when the allocation donut is shown. */
@@ -146,6 +148,13 @@ export function PortfolioView() {
   const summary = usePortfolioSummary();
   const [tab, setTab] = useState<PortfolioTab>("overview");
 
+  // The voice assistant explains the open tab.
+  useEffect(() => {
+    usePageTabStore.getState().setTab(tab);
+
+    return () => usePageTabStore.getState().setTab(null);
+  }, [tab]);
+
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
@@ -155,7 +164,11 @@ export function PortfolioView() {
             Holdings, profit and loss, and every trade you&apos;ve recorded, shown in your display currency.
           </p>
         </div>
-        <AddTransactionDialog />
+        <div className="flex flex-wrap gap-2">
+          {/* Explains the open tab: holdings on Overview, risk figures on Risk. */}
+          <ExplainPageButton key={tab} page={tab === "risk" ? "risk" : "portfolio"} />
+          <AddTransactionDialog />
+        </div>
       </div>
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as PortfolioTab)} className="gap-4">

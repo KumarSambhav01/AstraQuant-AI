@@ -15,6 +15,7 @@ import { WatchlistsModule } from '../watchlists';
 
 import { AiToolsService } from './ai-tools.service';
 import { AiController } from './ai.controller';
+import { AiExplainController } from './ai-explain.controller';
 import { AiService } from './ai.service';
 import {
   AiConversation,
@@ -37,7 +38,7 @@ import {
       { name: AiConversation.name, schema: AiConversationSchema },
     ]),
   ],
-  controllers: [AiController],
+  controllers: [AiController, AiExplainController],
   providers: [AiService, AiToolsService, JwtAuthGuard],
 })
 export class AiModule {}

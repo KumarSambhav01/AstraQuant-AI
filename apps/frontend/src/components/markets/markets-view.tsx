@@ -13,6 +13,7 @@ import { StaleNotice } from "@/components/markets/stale-notice";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMarketOverview } from "@/hooks/use-markets";
+import { ExplainPageButton } from "@/components/voice/explain-page-button";
 
 function OverviewSkeleton() {
   return (
@@ -33,12 +34,15 @@ export function MarketsView() {
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Markets</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          US market snapshot from Finnhub plus NIFTY 50 and SENSEX. Prices shown in your display currency; quotes
-          refresh every minute.
-        </p>
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Markets</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            US market snapshot from Finnhub plus NIFTY 50 and SENSEX. Prices shown in your display currency; quotes
+            refresh every minute.
+          </p>
+        </div>
+        <ExplainPageButton page="markets" />
       </div>
 
       {overview.isPending ? (

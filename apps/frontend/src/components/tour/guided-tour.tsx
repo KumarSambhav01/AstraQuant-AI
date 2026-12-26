@@ -16,6 +16,11 @@ import {
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { useTourStore } from "@/store/tour.store";
+import { speechPlayer } from "@/lib/voice/speech-player";
+import { say } from "@/lib/voice/voice-talk";
+import { useVoiceStore } from "@/store/voice.store";
+
+const TOUR_PLAYER_ID = "guided-tour";
 import type { TourStatus } from "@/types/auth";
 
 const CARD_WIDTH = 320;
@@ -47,7 +52,29 @@ function TourOffer() {
   const user = useAuthStore((s) => s.user);
   const { active, offerHandled, start, handleOffer } = useTourStore();
   const save = useSaveTourStatus();
-  const open = user?.tourStatus === "pending" && !offerHandled && !active;
+  const welcomeClosed = useTourStore((s) => s.welcomeClosed);
+  // Offered after the first-login voice welcome.
+  const open =
+    user?.tourStatus === "pending" && (user.voiceWelcomeSeen || welcomeClosed) && !offerHandled && !active;
+  const voiceHelp = user?.voiceHelp ?? false;
+
+  // Voice help: the offer is read aloud too.
+  useEffect(() => {
+    if (!open || !voiceHelp) return;
+
+    const voice = useVoiceStore.getState();
+
+    void speechPlayer.speak(
+      TOUR_PLAYER_ID,
+      say(
+        voice.language,
+        "Would you like a one-minute tour of the app? Tap Take a tour, or Skip.",
+        "क्या आप ऐप का एक मिनट का टूर लेना चाहेंगे? Take a tour या Skip दबाएं।",
+      ),
+      voice.language,
+      voice.rate,
+    );
+  }, [open, voiceHelp]);
 
   const skip = () => {
     handleOffer();
@@ -96,9 +123,25 @@ function TourSteps() {
 
   const current = TOUR_STEPS[step];
   const last = step === TOUR_STEPS.length - 1;
+  const voiceHelp = useAuthStore((s) => s.user?.voiceHelp ?? false);
+
+  // Voice help: each step is read aloud (title and sentence, English text).
+  useEffect(() => {
+    if (!active || !current || !voiceHelp) return;
+
+    const voice = useVoiceStore.getState();
+
+    void speechPlayer.speak(
+      TOUR_PLAYER_ID,
+      `${current.title}. ${current.body}`,
+      voice.language === "hi-IN" ? "en-IN" : voice.language,
+      voice.rate,
+    );
+  }, [active, current, voiceHelp]);
 
   const finish = useCallback(
     (status: TourStatus) => {
+      if (speechPlayer.getSnapshot().ownerId === TOUR_PLAYER_ID) speechPlayer.stop();
       stop();
       save(status);
     },

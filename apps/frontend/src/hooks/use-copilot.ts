@@ -4,10 +4,13 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { getErrorStatus } from "@/hooks/use-stocks";
 import { aiService } from "@/services/ai.service";
+import { speechPlayer } from "@/lib/voice/speech-player";
+import { useVoiceStore } from "@/store/voice.store";
 import type {
   CopilotConversation,
   CopilotConversationSummary,
   CopilotSendResult,
+  ExplainPagePayload,
 } from "@/types/ai";
 
 export const copilotKeys = {
@@ -84,11 +87,26 @@ export function useSendMessage() {
       content: string;
       /** Only for a new conversation: limit it to this document. */
       documentId?: string;
-    }) =>
-      id ? aiService.sendMessage(id, content) : aiService.startConversation(content, documentId),
+    }) => {
+      // Answers come back in the voice language setting (English by default).
+      const language = useVoiceStore.getState().language;
+
+      return id
+        ? aiService.sendMessage(id, content, language)
+        : aiService.startConversation(content, documentId, language);
+    },
     // Never retried automatically: each attempt counts against the rate limit.
     retry: false,
+    onError: () => useVoiceStore.getState().setSpeakNextCopilotAnswer(false),
     onSuccess: (result: CopilotSendResult, { id }) => {
+      const voice = useVoiceStore.getState();
+
+      // The question was dictated: read the answer aloud (Listen shows it playing).
+      if (voice.speakNextCopilotAnswer) {
+        voice.setSpeakNextCopilotAnswer(false);
+        speechPlayer.play(result.assistantMessage.id, result.assistantMessage.content, voice.language, voice.rate);
+      }
+
       queryClient.setQueryData<CopilotConversation>(
         copilotKeys.conversation(result.conversation.id),
         (current) =>
@@ -109,5 +127,14 @@ export function useSendMessage() {
         upsertSummary(list, result.conversation),
       );
     },
+  });
+}
+
+/** "Explain this page": runs only when the user clicks (never retried: it counts against the AI limit). */
+export function useExplainPage() {
+  return useMutation({
+    mutationFn: (payload: Omit<ExplainPagePayload, "language">) =>
+      aiService.explainPage({ ...payload, language: useVoiceStore.getState().language }),
+    retry: false,
   });
 }

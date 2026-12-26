@@ -14,18 +14,33 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ROUTES } from "@/constants/routes";
+import { useVoiceFormRequest } from "@/hooks/use-voice-form-filler";
+import type { VoiceFormRequest } from "@/store/assistant.store";
 
 /** "Set price alert" on the stock page, prefilled with the symbol and its current price. */
 export function SetAlertDialog({ symbol }: { symbol: string }) {
   const [open, setOpen] = useState(false);
   // Remount the form each time the dialog opens so it starts clean.
   const [formKey, setFormKey] = useState(0);
+  /** A voice request for this stock: the form inside fills itself in by voice. */
+  const [voiceRequest, setVoiceRequest] = useState<VoiceFormRequest | null>(null);
+
+  useVoiceFormRequest(
+    "alert",
+    (request) => {
+      setVoiceRequest(request);
+      setFormKey((key) => key + 1);
+      setOpen(true);
+    },
+    (request) => !request.prefill.symbol || request.prefill.symbol === symbol,
+  );
 
   return (
     <>
       <Button
         variant="outline"
         onClick={() => {
+          setVoiceRequest(null);
           setFormKey((key) => key + 1);
           setOpen(true);
         }}
@@ -50,6 +65,7 @@ export function SetAlertDialog({ symbol }: { symbol: string }) {
             key={formKey}
             symbol={symbol}
             idPrefix="stock-alert"
+            voiceRequest={voiceRequest}
             onCancel={() => setOpen(false)}
           />
         </DialogContent>

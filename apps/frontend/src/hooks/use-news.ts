@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 
 import { getErrorStatus } from "@/hooks/use-stocks";
 import { newsService } from "@/services/news.service";
-import type { NewsCategory, NewsFeed } from "@/types/news";
+import type { NewsArticle, NewsCategory, NewsFeed } from "@/types/news";
 
 export type NewsFeedKey = "for-you" | NewsCategory;
 
@@ -54,11 +54,31 @@ export function useCompanyNews(symbol: string, limit: number) {
   });
 }
 
-/** Newest general market headlines (dashboard). */
+export interface LatestNewsResult {
+  /** "for-you" = news about the user's holdings and watchlist. */
+  source: "for-you" | "market";
+  items: NewsArticle[];
+}
+
+/**
+ * Dashboard news: the "For You" feed (holdings, then watchlist). Only when it
+ * has nothing (no symbols, no articles, or every symbol failed) do general
+ * market headlines take its place.
+ */
 export function useLatestNews(limit: number) {
   return useQuery({
     queryKey: newsKeys.latest(limit),
-    queryFn: () => newsService.market("general", { limit }),
+    queryFn: async (): Promise<LatestNewsResult> => {
+      const forYou = await newsService.forYou({ limit }).catch(() => null);
+
+      if (forYou && forYou.items.length > 0) {
+        return { source: "for-you", items: forYou.items };
+      }
+
+      const market = await newsService.market("general", { limit });
+
+      return { source: "market", items: market.items };
+    },
     staleTime: NEWS_STALE_TIME,
     retry: retryUnlessClientError,
   });

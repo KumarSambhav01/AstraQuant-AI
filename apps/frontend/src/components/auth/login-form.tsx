@@ -11,6 +11,8 @@ import { FormField } from "@/components/auth/form-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AuthVoiceGuide } from "@/components/voice/auth-voice-guide";
+import { DictateButton } from "@/components/voice/dictate-button";
 import { ROUTES } from "@/constants/routes";
 import { getApiErrorMessages } from "@/lib/api";
 import {
@@ -28,6 +30,7 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    setValue,
     formState: { errors, isSubmitting },
   } = useForm<LoginFormInput, unknown, LoginFormValues>({
     resolver: zodResolver(loginSchema),
@@ -57,18 +60,27 @@ export function LoginForm() {
 
       <FormAlert messages={serverErrors} />
 
+      <AuthVoiceGuide page="login" />
+
       <FormField id="email" label="Email" error={errors.email?.message}>
-        <Input
-          id="email"
-          type="email"
-          autoComplete="email"
-          placeholder="you@company.com"
-          className="h-10"
-          aria-invalid={Boolean(errors.email)}
-          aria-describedby={errors.email ? "email-error" : undefined}
-          disabled={isSubmitting}
-          {...register("email")}
-        />
+        <div className="flex gap-2">
+          <Input
+            id="email"
+            type="email"
+            autoComplete="email"
+            placeholder="you@company.com"
+            className="h-10"
+            aria-invalid={Boolean(errors.email)}
+            aria-describedby={errors.email ? "email-error" : undefined}
+            disabled={isSubmitting}
+            {...register("email")}
+          />
+          <DictateButton
+            label="Say your email"
+            kind="email"
+            onText={(email) => setValue("email", email, { shouldValidate: true })}
+          />
+        </div>
       </FormField>
 
       <FormField id="password" label="Password" error={errors.password?.message}>

@@ -6,6 +6,9 @@ interface TourState {
   step: number;
   /** The first-login offer was answered (or the tour started) in this session. */
   offerHandled: boolean;
+  /** The first-login voice welcome was closed in this session (the tour is offered after it). */
+  welcomeClosed: boolean;
+  closeWelcome: () => void;
   start: () => void;
   goTo: (step: number) => void;
   stop: () => void;
@@ -17,6 +20,8 @@ export const useTourStore = create<TourState>()((set) => ({
   active: false,
   step: 0,
   offerHandled: false,
+  welcomeClosed: false,
+  closeWelcome: () => set({ welcomeClosed: true }),
   start: () => set({ active: true, step: 0, offerHandled: true }),
   goTo: (step) => set({ step }),
   stop: () => set({ active: false, step: 0 }),

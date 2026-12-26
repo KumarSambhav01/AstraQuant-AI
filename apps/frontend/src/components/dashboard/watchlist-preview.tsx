@@ -20,7 +20,15 @@ export function WatchlistPreview() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Watchlist</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Watchlist
+          {watchlist.isSuccess && watchlist.data.length > 0 && (
+            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
+              {watchlist.data.length}
+              <span className="sr-only"> symbols</span>
+            </span>
+          )}
+        </CardTitle>
         <CardAction>
           <Link
             href={ROUTES.watchlist}

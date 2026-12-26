@@ -93,7 +93,7 @@ export class AuthController {
   @ApiBearerAuth('JWT')
   @ApiOperation({
     summary:
-      "Update the signed-in user's name and/or display currency (email cannot change)",
+      "Update the signed-in user's name, display currency, tour/guide state or voice assistant settings (email cannot change)",
   })
   @ApiOkResponse({ type: UserProfileResponse })
   @ApiBadRequestResponse({
@@ -110,6 +110,9 @@ export class AuthController {
       displayCurrency: dto.displayCurrency,
       tourStatus: dto.tourStatus,
       checklistHidden: dto.checklistHidden,
+      assistantName: dto.assistantName,
+      voiceHelp: dto.voiceHelp,
+      voiceWelcomeSeen: dto.voiceWelcomeSeen,
     });
   }
 

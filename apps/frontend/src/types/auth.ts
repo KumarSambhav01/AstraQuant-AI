@@ -17,6 +17,12 @@ export interface AuthUser {
   tourStatus: TourStatus;
   /** The dashboard "Get started" checklist was hidden. */
   checklistHidden: boolean;
+  /** What the user calls the voice assistant (default "Astra"). Plain data. */
+  assistantName: string;
+  /** Voice help mode: spoken page summaries, labels read aloud, larger controls. */
+  voiceHelp: boolean;
+  /** The first-login voice welcome was shown (finished or skipped). */
+  voiceWelcomeSeen: boolean;
   isActive: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -42,6 +48,9 @@ export interface UpdateProfilePayload {
   displayCurrency?: string;
   tourStatus?: TourStatus;
   checklistHidden?: boolean;
+  assistantName?: string;
+  voiceHelp?: boolean;
+  voiceWelcomeSeen?: boolean;
 }
 
 /** Body of POST /auth/change-password (backend ChangePasswordDto). */

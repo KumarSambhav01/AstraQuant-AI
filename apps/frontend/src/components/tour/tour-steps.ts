@@ -1,5 +1,5 @@
 /**
- * The six tour stops. Each points at real controls marked with
+ * The seven tour stops. Each points at real controls marked with
  * `data-tour="…"`; the first visible target wins, so on small screens
  * (sidebar hidden) a step falls back to the menu button.
  */
@@ -47,6 +47,13 @@ export const TOUR_STEPS: TourStep[] = [
     title: "Documents",
     body: "Upload PDFs such as annual reports and ask the Copilot about them.",
     targets: ["nav-documents", "menu"],
+  },
+  {
+    id: "voice",
+    title: "Voice",
+    body: "Tap the mic to talk to your assistant: “Open portfolio”, “Explain this page” or any question, in English or Hindi. Name it in Settings → Voice.",
+    // Hidden in browsers without speech recognition: the card then shows on its own.
+    targets: ["voice"],
   },
 ];
 

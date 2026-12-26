@@ -24,6 +24,7 @@ import { getApiErrorMessages } from "@/lib/api";
 import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
 import { formatDateTime } from "@/lib/format";
 import { symbolSchema } from "@/lib/validations/watchlist";
+import { ExplainPageButton } from "@/components/voice/explain-page-button";
 
 /** recharts loads only for NSE/BSE stocks, which use our own chart instead of TradingView. */
 const PriceHistoryChart = dynamic(
@@ -72,6 +73,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
       </div>
       {valid.success && quote.isSuccess && (
         <div className="flex flex-wrap gap-2">
+          <ExplainPageButton page="stock" symbol={valid.data} />
           {!indian && (
             <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
               <FileSearch />

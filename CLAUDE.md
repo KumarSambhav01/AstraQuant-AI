@@ -43,7 +43,7 @@ Each feature ships backend + frontend together: API (DTOs, Swagger, tests) and t
 - Verify (typecheck, build, tests, API checks) before calling anything done.
 
 ## Milestone status
-- Done: foundation, infrastructure (Mongo, Redis), auth API, market data, stocks API, watchlists API, frontend auth.
+- Done: foundation, infrastructure (Mongo, Redis), auth API, market data, stocks API, watchlists API, frontend auth, frontend watchlist (`/watchlist`), stock page (`/stocks/[symbol]`), navbar symbol search, dashboard watchlist count + preview. Currency is USD via `src/lib/format.ts`.
 - In progress: M7 Portfolio — step 1 (schema, DTOs) and step 2 (WAC calculator + tests) done; next: transactions service/controller, summary, then the Portfolio page.
 - Planned: News, Market Pulse, Research, Risk, AI (Gemini), Documents/RAG (Qdrant), Notifications.
 - Empty placeholder dirs: backend modules ai, documents, market-pulse, news, notifications, research, risk; infrastructure ai, mail, vector.

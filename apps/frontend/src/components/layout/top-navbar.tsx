@@ -6,6 +6,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { ThemeToggle } from "@/components/common/theme-toggle";
+import { SymbolSearch } from "@/components/layout/symbol-search";
 import { useAuthStore } from "@/store/auth.store";
 
 function getInitials(name: string): string {
@@ -36,16 +37,7 @@ export function TopNavbar({ onMobileMenuClick }: TopNavbarProps) {
           <Search className="size-4" />
         </Button>
 
-        <Button
-          variant="outline"
-          className="hidden h-9 w-full max-w-md justify-start gap-2 text-muted-foreground sm:flex"
-        >
-          <Search className="size-4" />
-          <span>Search markets, companies, news...</span>
-          <span className="ml-auto hidden rounded border bg-muted px-1.5 py-0.5 text-[10px] sm:inline">
-            ⌘K
-          </span>
-        </Button>
+        <SymbolSearch />
       </div>
 
       <div className="flex items-center gap-1">

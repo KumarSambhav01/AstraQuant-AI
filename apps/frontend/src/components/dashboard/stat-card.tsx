@@ -1,12 +1,15 @@
+import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 interface StatCardProps {
   title: string;
-  value: string;
+  value?: ReactNode;
   description: string;
   icon: LucideIcon;
+  /** Marks a card whose feature isn't built yet. */
+  comingSoon?: boolean;
 }
 
 export function StatCard({
@@ -14,6 +17,7 @@ export function StatCard({
   value,
   description,
   icon: Icon,
+  comingSoon = false,
 }: StatCardProps) {
   return (
     <Card>
@@ -26,9 +30,15 @@ export function StatCard({
       </CardHeader>
 
       <CardContent>
-        <div className="text-2xl font-semibold tracking-tight">
-          {value}
-        </div>
+        {comingSoon ? (
+          <div className="text-sm font-medium tracking-wider text-muted-foreground uppercase">
+            Coming soon
+          </div>
+        ) : (
+          <div className="text-2xl font-semibold tracking-tight">
+            {value}
+          </div>
+        )}
 
         <p className="mt-1 text-xs text-muted-foreground">
           {description}

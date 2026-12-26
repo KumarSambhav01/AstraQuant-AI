@@ -9,7 +9,6 @@ import {
   Search,
   Settings,
   Sparkles,
-  Star,
   type LucideIcon,
 } from "lucide-react";
 
@@ -23,7 +22,6 @@ import {
 const ICONS: Record<ComingSoonSection, LucideIcon> = {
   markets: BarChart3,
   portfolio: BriefcaseBusiness,
-  watchlist: Star,
   news: Newspaper,
   research: Search,
   documents: FileText,

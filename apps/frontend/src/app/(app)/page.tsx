@@ -1,8 +1,10 @@
-import { BarChart3, BriefcaseBusiness, TrendingUp } from "lucide-react";
+import { BarChart3, BriefcaseBusiness } from "lucide-react";
 
 import { HealthCard } from "@/components/dashboard/health-card";
 import { QuickActions } from "@/components/dashboard/quick-actions";
 import { StatCard } from "@/components/dashboard/stat-card";
+import { WatchlistPreview } from "@/components/dashboard/watchlist-preview";
+import { WatchlistStatCard } from "@/components/dashboard/watchlist-stat-card";
 import { WelcomeCard } from "@/components/dashboard/welcome-card";
 
 export default function HomePage() {
@@ -13,29 +15,25 @@ export default function HomePage() {
       <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Portfolio Value"
-          value="₹0.00"
-          description="Portfolio module coming next"
+          description="Holdings and P/L in USD"
           icon={BriefcaseBusiness}
+          comingSoon
         />
 
-        <StatCard
-          title="Watchlist"
-          value="0"
-          description="No tracked companies yet"
-          icon={TrendingUp}
-        />
+        <WatchlistStatCard />
 
         <StatCard
           title="Market Status"
-          value="Ready"
-          description="Market data integration coming next"
+          description="Indices and market movement"
           icon={BarChart3}
+          comingSoon
         />
 
         <HealthCard />
       </section>
 
-      <section>
+      <section className="grid gap-4 lg:grid-cols-2">
+        <WatchlistPreview />
         <QuickActions />
       </section>
     </div>

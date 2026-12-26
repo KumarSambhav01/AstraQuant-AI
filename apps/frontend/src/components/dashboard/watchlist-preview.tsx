@@ -1,0 +1,69 @@
+"use client";
+
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+
+import { QueryError } from "@/components/common/query-error";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { WatchlistRow } from "@/components/watchlist/watchlist-row";
+import { ROUTES } from "@/constants/routes";
+import { useWatchlist } from "@/hooks/use-stocks";
+
+const PREVIEW_SIZE = 5;
+
+export function WatchlistPreview() {
+  const watchlist = useWatchlist();
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Watchlist</CardTitle>
+        <CardAction>
+          <Link
+            href={ROUTES.watchlist}
+            className={buttonVariants({ variant: "ghost", size: "sm" })}
+          >
+            View all
+            <ArrowRight />
+          </Link>
+        </CardAction>
+      </CardHeader>
+
+      <CardContent className="px-0">
+        {watchlist.isPending ? (
+          <ul className="divide-y" aria-busy>
+            {Array.from({ length: 3 }, (_, index) => (
+              <li key={index} className="flex justify-between px-4 py-3">
+                <Skeleton className="h-4 w-14" />
+                <Skeleton className="h-4 w-28" />
+              </li>
+            ))}
+          </ul>
+        ) : watchlist.isError ? (
+          <div className="px-4">
+            <QueryError
+              error={watchlist.error}
+              onRetry={() => watchlist.refetch()}
+              retrying={watchlist.isFetching}
+            />
+          </div>
+        ) : watchlist.data.length === 0 ? (
+          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
+            No symbols yet.{" "}
+            <Link href={ROUTES.watchlist} className="font-medium text-foreground underline underline-offset-4">
+              Add your first one
+            </Link>
+          </p>
+        ) : (
+          <ul className="divide-y">
+            {watchlist.data.slice(0, PREVIEW_SIZE).map((item) => (
+              <WatchlistRow key={item.symbol} symbol={item.symbol} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
+}

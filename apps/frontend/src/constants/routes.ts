@@ -10,6 +10,7 @@ export const ROUTES = {
   documents: "/documents",
   ai: "/ai",
   settings: "/settings",
+  stock: (symbol: string) => `/stocks/${encodeURIComponent(symbol.toUpperCase())}`,
 } as const;
 
 /** Pages only for signed-out users. Signed-in users are sent away from them. */
@@ -27,10 +28,6 @@ export const COMING_SOON_SECTIONS = {
   portfolio: {
     title: "Portfolio",
     description: "Holdings, transactions, and realised and unrealised P/L.",
-  },
-  watchlist: {
-    title: "Watchlist",
-    description: "Track the companies you follow with live quotes.",
   },
   news: {
     title: "News",

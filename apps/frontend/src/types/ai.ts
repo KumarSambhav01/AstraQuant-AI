@@ -6,7 +6,8 @@ export type CopilotToolName =
   | "getWatchlist"
   | "getCompanyNews"
   | "searchDocuments"
-  | "getCompanyReport";
+  | "getCompanyReport"
+  | "getPortfolioRisk";
 
 /** A tool call that fed an answer ("data used"). */
 export interface CopilotSource {

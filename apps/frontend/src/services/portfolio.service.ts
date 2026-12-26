@@ -7,11 +7,16 @@ import type {
   PortfolioTransaction,
   TransactionFilters,
 } from "@/types/portfolio";
+import type { PortfolioRisk } from "@/types/risk";
 
 export const portfolioService = {
   /** Totals plus holdings with allocation (GET /portfolio). */
   getSummary: (): Promise<PortfolioSummary> =>
     unwrap(apiClient.get<ApiResponse<PortfolioSummary>>("/portfolio")),
+
+  /** Concentration, industry exposure, beta and a 10% market-fall estimate (GET /portfolio/risk). */
+  getRisk: (): Promise<PortfolioRisk> =>
+    unwrap(apiClient.get<ApiResponse<PortfolioRisk>>("/portfolio/risk")),
 
   listTransactions: (filters: TransactionFilters): Promise<PaginatedTransactions> =>
     unwrap(

@@ -6,6 +6,7 @@ import { MarketDataService } from '../market-data';
 import { NewsService } from '../news';
 import { PortfolioService } from '../portfolio';
 import { ResearchService } from '../research';
+import { RiskService } from '../risk';
 import { WatchlistService } from '../watchlists';
 
 import { AI_LIMITS, AI_SYMBOL_PATTERN, AiToolName } from './ai.constants';
@@ -50,6 +51,12 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
     name: AiToolName.GET_PORTFOLIO,
     description:
       "The signed-in user's portfolio: totals, P/L and holdings with quantity, average cost, price, market value and allocation (USD decimal strings).",
+    parametersJsonSchema: { type: 'object', properties: {} },
+  },
+  {
+    name: AiToolName.GET_PORTFOLIO_RISK,
+    description:
+      "Risk of the signed-in user's portfolio: largest holding %, concentration (HHI, low/medium/high), exposure by industry, value-weighted beta, and an estimated change if the market falls 10% (beta-based estimate). coverage lists holdings excluded for a missing price, beta or industry. No volatility (no price history).",
     parametersJsonSchema: { type: 'object', properties: {} },
   },
   {
@@ -129,6 +136,7 @@ export class AiToolsService {
     private readonly newsService: NewsService,
     private readonly documentSearch: DocumentSearchService,
     private readonly researchService: ResearchService,
+    private readonly riskService: RiskService,
   ) {}
 
   async execute(
@@ -199,6 +207,16 @@ export class AiToolsService {
           pricesComplete: summary.pricesComplete,
           unpricedSymbols: summary.unpricedSymbols,
           asOf: summary.asOf,
+        };
+      }
+
+      case AiToolName.GET_PORTFOLIO_RISK: {
+        const risk = await this.riskService.getRisk(userId);
+
+        return {
+          ...risk,
+          notice:
+            'beta and marketDrop are estimates from published betas, for the covered value only.',
         };
       }
 
@@ -303,6 +321,8 @@ export class AiToolsService {
         return 'Your portfolio';
       case AiToolName.GET_WATCHLIST:
         return 'Your watchlist';
+      case AiToolName.GET_PORTFOLIO_RISK:
+        return 'Your portfolio risk';
       case AiToolName.GET_COMPANY_NEWS:
         return `News: ${symbol ?? 'invalid symbol'}`;
       case AiToolName.SEARCH_DOCUMENTS:

@@ -9,6 +9,7 @@ import { MarketDataModule } from '../market-data';
 import { NewsModule } from '../news';
 import { PortfolioModule } from '../portfolio';
 import { ResearchModule } from '../research';
+import { RiskModule } from '../risk';
 import { UserModule } from '../users';
 import { WatchlistsModule } from '../watchlists';
 
@@ -31,6 +32,7 @@ import {
     NewsModule,
     DocumentsModule,
     ResearchModule,
+    RiskModule,
     MongooseModule.forFeature([
       { name: AiConversation.name, schema: AiConversationSchema },
     ]),

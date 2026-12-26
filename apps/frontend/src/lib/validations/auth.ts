@@ -17,13 +17,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Password is required").pipe(password),
 });
 
+const name = z
+  .string()
+  .trim()
+  .min(2, "Name must be at least 2 characters")
+  .max(100, "Name must be at most 100 characters");
+
 export const registerSchema = z
   .object({
-    name: z
-      .string()
-      .trim()
-      .min(2, "Name must be at least 2 characters")
-      .max(100, "Name must be at most 100 characters"),
+    name,
     email,
     password,
     confirmPassword: z.string().min(1, "Confirm your password"),
@@ -33,7 +35,33 @@ export const registerSchema = z
     message: "Passwords do not match",
   });
 
+/** Mirrors backend UpdateProfileDto. */
+export const profileSchema = z.object({ name });
+
+/** Mirrors backend ChangePasswordDto: the new password uses the register rules. */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z
+      .string()
+      .min(1, "Enter your current password")
+      .max(128, "Password must be at most 128 characters"),
+    newPassword: password,
+    confirmPassword: z.string().min(1, "Confirm your new password"),
+  })
+  .refine((values) => values.newPassword === values.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match",
+  })
+  .refine((values) => values.newPassword !== values.currentPassword, {
+    path: ["newPassword"],
+    message: "New password must be different from the current one",
+  });
+
 export type LoginFormInput = z.input<typeof loginSchema>;
 export type LoginFormValues = z.output<typeof loginSchema>;
 export type RegisterFormInput = z.input<typeof registerSchema>;
 export type RegisterFormValues = z.output<typeof registerSchema>;
+export type ProfileFormInput = z.input<typeof profileSchema>;
+export type ProfileFormValues = z.output<typeof profileSchema>;
+export type ChangePasswordFormInput = z.input<typeof changePasswordSchema>;
+export type ChangePasswordFormValues = z.output<typeof changePasswordSchema>;

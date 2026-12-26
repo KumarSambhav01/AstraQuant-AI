@@ -25,7 +25,7 @@ export function TopNavbar({ onMobileMenuClick }: TopNavbarProps) {
   const logout = useAuthStore((state) => state.logout);
 
   return (
-    <header className="flex h-16 shrink-0 items-center border-b bg-background/95 px-4 backdrop-blur">
+    <header className="relative z-40 flex h-16 shrink-0 items-center border-b bg-background/95 px-4 backdrop-blur">
       <div className="flex flex-1 items-center gap-3">
         <Button
           variant="ghost"

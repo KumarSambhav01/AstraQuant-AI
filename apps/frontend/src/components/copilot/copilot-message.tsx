@@ -4,6 +4,7 @@ import {
   BriefcaseBusiness,
   Database,
   FileText,
+  Gauge,
   LineChart,
   Newspaper,
   Sparkles,
@@ -22,6 +23,7 @@ const SOURCE_ICONS: Record<CopilotToolName, LucideIcon> = {
   getCompanyNews: Newspaper,
   searchDocuments: FileText,
   getCompanyReport: Building2,
+  getPortfolioRisk: Gauge,
 };
 
 export function UserBubble({ content, muted }: { content: string; muted?: boolean }) {

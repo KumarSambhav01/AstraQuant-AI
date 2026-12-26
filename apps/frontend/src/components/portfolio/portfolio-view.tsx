@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { AlertTriangle, BriefcaseBusiness } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
@@ -12,9 +12,11 @@ import {
   PortfolioSummaryCards,
   PortfolioSummaryCardsSkeleton,
 } from "@/components/portfolio/portfolio-summary-cards";
+import { RiskPanel } from "@/components/portfolio/risk-panel";
 import { TransactionsCard } from "@/components/portfolio/transactions-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
 import type { PortfolioSummary } from "@/types/portfolio";
 
@@ -88,8 +90,11 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
   );
 }
 
+type PortfolioTab = "overview" | "risk";
+
 export function PortfolioView() {
   const summary = usePortfolioSummary();
+  const [tab, setTab] = useState<PortfolioTab>("overview");
 
   return (
     <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
@@ -103,33 +108,50 @@ export function PortfolioView() {
         <AddTransactionDialog />
       </div>
 
-      {summary.isPending ? (
-        <>
-          <PortfolioSummaryCardsSkeleton />
-          <section className="grid gap-4 lg:grid-cols-3" aria-busy>
-            <Skeleton className="h-72 rounded-xl lg:col-span-2" />
-            <Skeleton className="h-72 rounded-xl" />
-          </section>
-        </>
-      ) : summary.isError ? (
-        <Card>
-          <CardContent>
-            <QueryError
-              error={summary.error}
-              onRetry={() => summary.refetch()}
-              retrying={summary.isFetching}
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <>
-          {!summary.data.pricesComplete && <UnpricedNotice symbols={summary.data.unpricedSymbols} />}
-          <PortfolioSummaryCards totals={summary.data.totals} />
-          <HoldingsSection summary={summary.data} />
-        </>
-      )}
+      <Tabs value={tab} onValueChange={(value) => setTab(value as PortfolioTab)} className="gap-4">
+        <TabsList>
+          <TabsTrigger value="overview" className="px-3">
+            Overview
+          </TabsTrigger>
+          <TabsTrigger value="risk" className="px-3">
+            Risk
+          </TabsTrigger>
+        </TabsList>
 
-      <TransactionsCard />
+        <TabsContent value="overview" className="space-y-6">
+          {summary.isPending ? (
+            <>
+              <PortfolioSummaryCardsSkeleton />
+              <section className="grid gap-4 lg:grid-cols-3" aria-busy>
+                <Skeleton className="h-72 rounded-xl lg:col-span-2" />
+                <Skeleton className="h-72 rounded-xl" />
+              </section>
+            </>
+          ) : summary.isError ? (
+            <Card>
+              <CardContent>
+                <QueryError
+                  error={summary.error}
+                  onRetry={() => summary.refetch()}
+                  retrying={summary.isFetching}
+                />
+              </CardContent>
+            </Card>
+          ) : (
+            <>
+              {!summary.data.pricesComplete && <UnpricedNotice symbols={summary.data.unpricedSymbols} />}
+              <PortfolioSummaryCards totals={summary.data.totals} />
+              <HoldingsSection summary={summary.data} />
+            </>
+          )}
+
+          <TransactionsCard />
+        </TabsContent>
+
+        <TabsContent value="risk">
+          <RiskPanel active={tab === "risk"} />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }

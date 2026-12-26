@@ -31,6 +31,13 @@ export class User {
   })
   passwordHash!: string;
 
+  /** Access tokens issued before this moment are rejected. */
+  @Prop({
+    type: Date,
+    default: null,
+  })
+  passwordChangedAt!: Date | null;
+
   @Prop({
     default: true,
   })

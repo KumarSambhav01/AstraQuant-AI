@@ -27,3 +27,14 @@ export interface RegisterPayload {
   email: string;
   password: string;
 }
+
+/** Body of PATCH /auth/me (backend UpdateProfileDto). Email cannot change. */
+export interface UpdateProfilePayload {
+  name: string;
+}
+
+/** Body of POST /auth/change-password (backend ChangePasswordDto). */
+export interface ChangePasswordPayload {
+  currentPassword: string;
+  newPassword: string;
+}

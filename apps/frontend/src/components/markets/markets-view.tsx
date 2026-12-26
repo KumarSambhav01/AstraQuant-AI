@@ -60,7 +60,7 @@ export function MarketsView() {
             <EtfCards etfs={overview.data.etfs} />
           </section>
 
-          <MoversCard movers={overview.data.movers} />
+          <MoversCard movers={overview.data.movers} marketOpen={overview.data.status?.isOpen ?? null} />
 
           {overview.data.stale && (
             <StaleNotice>Some quotes are the last known values: the market data provider is busy.</StaleNotice>

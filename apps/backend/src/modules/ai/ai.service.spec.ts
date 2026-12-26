@@ -8,6 +8,7 @@ jest.mock('../watchlists', () => ({ WatchlistService: class {} }));
 jest.mock('../news', () => ({ NewsService: class {} }));
 jest.mock('../documents', () => ({ DocumentSearchService: class {} }));
 jest.mock('../research', () => ({ ResearchService: class {} }));
+jest.mock('../risk', () => ({ RiskService: class {} }));
 jest.mock('../../infrastructure/cache', () => ({ CacheService: class {} }));
 jest.mock('../../infrastructure/ai', () => ({
   GeminiClient: class {},
@@ -208,6 +209,10 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     getReport: jest.fn(),
   };
 
+  const riskService = {
+    getRisk: jest.fn().mockResolvedValue({ currency: 'USD', beta: null }),
+  };
+
   const tools = new AiToolsService(
     marketDataService as never,
     portfolioService as never,
@@ -215,6 +220,7 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     newsService as never,
     documentSearch as never,
     researchService as never,
+    riskService as never,
   );
   const service = new AiService(
     conversationModel as never,
@@ -238,6 +244,7 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     newsService,
     documentSearch,
     researchService,
+    riskService,
   };
 }
 
@@ -591,6 +598,22 @@ describe('AiToolsService', () => {
     expect(result.source).toEqual({
       tool: AiToolName.GET_COMPANY_REPORT,
       label: 'Company report: AAPL',
+      ok: true,
+    });
+  });
+
+  it('getPortfolioRisk uses the JWT user id and marks figures as estimates', async () => {
+    const { tools, riskService } = setup();
+
+    const result = await tools.execute(USER_ID, AiToolName.GET_PORTFOLIO_RISK, {
+      userId: 'someone-else',
+    });
+
+    expect(riskService.getRisk).toHaveBeenCalledWith(USER_ID);
+    expect(result.response.notice).toMatch(/estimates/);
+    expect(result.source).toEqual({
+      tool: AiToolName.GET_PORTFOLIO_RISK,
+      label: 'Your portfolio risk',
       ok: true,
     });
   });

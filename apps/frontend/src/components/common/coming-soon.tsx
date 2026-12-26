@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Clock, Settings, type LucideIcon } from "lucide-react";
+import { ArrowLeft, Clock, type LucideIcon } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -8,13 +8,12 @@ import {
   type ComingSoonSection,
 } from "@/constants/routes";
 
-const ICONS: Record<ComingSoonSection, LucideIcon> = {
-  settings: Settings,
-};
+/** Per-section icon; sections without one use the default. */
+const ICONS: Partial<Record<ComingSoonSection, LucideIcon>> = {};
 
 export function ComingSoon({ section }: { section: ComingSoonSection }) {
   const { title, description } = COMING_SOON_SECTIONS[section];
-  const Icon = ICONS[section];
+  const Icon = ICONS[section] ?? Clock;
 
   return (
     <div className="mx-auto flex min-h-[calc(100vh-4rem)] w-full max-w-xl flex-col items-center justify-center p-6 text-center">

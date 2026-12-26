@@ -4,7 +4,9 @@ import { CACHE_TTL } from '../../infrastructure/cache';
 import { MarketDataService, type CachedResult } from '../market-data';
 
 import {
+  CompanyProfileResponse,
   CompanyReportResponse,
+  KeyMetricsResponse,
   NextEarningsResponse,
   SymbolSearchResponse,
 } from './dto/research-response.dto';
@@ -56,6 +58,30 @@ export class ResearchService {
     return { query: normalized, results: result.data, stale: result.stale };
   }
 
+  /** Company profile from the shared cache (null for an unknown symbol). */
+  getProfile(
+    symbol: string,
+  ): Promise<CachedResult<CompanyProfileResponse | null>> {
+    const md = this.marketDataService;
+
+    return md.cached(
+      researchCacheKey.profile(symbol),
+      CACHE_TTL.COMPANY_PROFILE,
+      async () => normalizeProfile(await md.getCompanyProfile(symbol)),
+    );
+  }
+
+  /** Key metrics (incl. beta) from the shared cache. */
+  getMetrics(symbol: string): Promise<CachedResult<KeyMetricsResponse | null>> {
+    const md = this.marketDataService;
+
+    return md.cached(
+      researchCacheKey.metrics(symbol),
+      CACHE_TTL.COMPANY_METRICS,
+      async () => normalizeMetrics(await md.getBasicFinancials(symbol)),
+    );
+  }
+
   /**
    * 404 only when the provider answered and knows nothing about the symbol.
    * If every part failed, the first provider error (429/502) is thrown.
@@ -65,16 +91,8 @@ export class ResearchService {
     const md = this.marketDataService;
 
     const parts = await Promise.allSettled([
-      md.cached(
-        researchCacheKey.profile(symbol),
-        CACHE_TTL.COMPANY_PROFILE,
-        async () => normalizeProfile(await md.getCompanyProfile(symbol)),
-      ),
-      md.cached(
-        researchCacheKey.metrics(symbol),
-        CACHE_TTL.COMPANY_METRICS,
-        async () => normalizeMetrics(await md.getBasicFinancials(symbol)),
-      ),
+      this.getProfile(symbol),
+      this.getMetrics(symbol),
       md.cached(
         researchCacheKey.recommendations(symbol),
         CACHE_TTL.COMPANY_RECOMMENDATIONS,

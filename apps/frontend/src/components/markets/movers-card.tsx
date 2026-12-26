@@ -51,19 +51,24 @@ function MoverList({
   );
 }
 
-export function MoversCard({ movers }: { movers: MarketMovers }) {
+/** `marketOpen` null = status unknown. */
+export function MoversCard({ movers, marketOpen }: { movers: MarketMovers; marketOpen: boolean | null }) {
+  const period = marketOpen === true ? "today" : marketOpen === false ? "the last trading day" : "the latest session";
+  const upNow = marketOpen === true ? "is up right now" : `was up on ${period}`;
+  const downNow = marketOpen === true ? "is down right now" : `was down on ${period}`;
+
   return (
     <Card>
       <CardHeader>
         <CardTitle>Top movers</CardTitle>
         <CardDescription>
-          {movers.universeLabel}, by today&apos;s % change. Not a market-wide ranking.
+          {movers.universeLabel}, by % change {marketOpen === true ? "today" : `on ${period}`}. Not a market-wide ranking.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="grid gap-4 md:grid-cols-2">
-          <MoverList title="Gainers" icon={TrendingUp} items={movers.gainers} empty="None of the 20 is up right now." />
-          <MoverList title="Losers" icon={TrendingDown} items={movers.losers} empty="None of the 20 is down right now." />
+          <MoverList title="Gainers" icon={TrendingUp} items={movers.gainers} empty={`None of the 20 ${upNow}.`} />
+          <MoverList title="Losers" icon={TrendingDown} items={movers.losers} empty={`None of the 20 ${downNow}.`} />
         </div>
         <details className="text-xs text-muted-foreground">
           <summary className="cursor-pointer select-none">Which companies?</summary>

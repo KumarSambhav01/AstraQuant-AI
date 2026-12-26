@@ -127,7 +127,7 @@ describe('ResearchBriefService', () => {
     expect(input.report.profile).not.toHaveProperty('logo');
     expect(input.news.notice).toMatch(/Untrusted/);
     expect(input.news.articles[0].summary.length).toBeLessThanOrEqual(300);
-    expect(ctx.store.has('research:brief:AAPL')).toBe(true);
+    expect(ctx.store.has('research:brief:v2:AAPL')).toBe(true);
   });
 
   it('serves the cached brief without using the AI rate limit', async () => {
@@ -194,6 +194,6 @@ describe('ResearchBriefService', () => {
     await expect(ctx.service.getBrief('user-1', 'AAPL')).rejects.toMatchObject({
       status: 429,
     });
-    expect(ctx.store.has('research:brief:AAPL')).toBe(false);
+    expect(ctx.store.has('research:brief:v2:AAPL')).toBe(false);
   });
 });

@@ -1,6 +1,8 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -10,6 +12,8 @@ import { randomUUID } from 'crypto';
 import { env } from '@astraquant/shared-config';
 
 import { UserService } from '../users';
+import type { UserDocument } from '../users';
+import type { UserProfileResponse } from './dto/account.dto';
 import { RefreshSessionService } from './sessions';
 
 interface RefreshPayload {
@@ -167,6 +171,74 @@ export class AuthService {
         payload.jti,
       );
     }
+  }
+
+  toProfile(user: UserDocument): UserProfileResponse {
+    return {
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      isActive: user.isActive,
+      emailVerified: user.emailVerified,
+      createdAt: user.createdAt,
+      updatedAt: user.updatedAt,
+    };
+  }
+
+  async updateProfile(
+    userId: string,
+    name: string,
+  ): Promise<UserProfileResponse> {
+    const user = await this.userService.updateName(userId, name.trim());
+
+    if (!user) {
+      throw new NotFoundException('User not found');
+    }
+
+    return this.toProfile(user);
+  }
+
+  /**
+   * Verifies the current password, stores the new hash, revokes every
+   * refresh session (other devices are signed out once their access token
+   * is rejected by the guard) and returns fresh tokens for this device.
+   * A wrong current password is a 400, not a 401, so clients don't treat
+   * it as an expired session.
+   */
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<AuthTokens> {
+    const user = await this.userService.findByIdWithPassword(userId);
+
+    if (!user || !user.isActive) {
+      throw new UnauthorizedException('Invalid access token');
+    }
+
+    const valid = await argon2.verify(user.passwordHash, currentPassword);
+
+    if (!valid) {
+      throw new BadRequestException('Current password is incorrect');
+    }
+
+    if (currentPassword === newPassword) {
+      throw new BadRequestException(
+        'New password must be different from the current one',
+      );
+    }
+
+    const passwordHash = await argon2.hash(newPassword, {
+      type: argon2.argon2id,
+    });
+
+    // Whole seconds: tokens issued right after this (same second) stay valid.
+    const changedAt = new Date(Math.floor(Date.now() / 1000) * 1000);
+
+    await this.userService.updatePassword(userId, passwordHash, changedAt);
+    await this.refreshSessionService.revokeAllForUser(userId);
+
+    return this.generateTokens(userId);
   }
 
   private async generateTokens(

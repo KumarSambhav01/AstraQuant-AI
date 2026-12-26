@@ -13,6 +13,7 @@ import type { UserDocument } from '../../users';
 
 interface JwtPayload {
   sub: string;
+  iat?: number;
 }
 
 type AuthenticatedRequest = Request & {
@@ -56,6 +57,15 @@ export class JwtAuthGuard implements CanActivate {
 
       if (!user || !user.isActive) {
         throw new UnauthorizedException('Invalid access token');
+      }
+
+      // Signed out everywhere by a password change (iat is in seconds).
+      if (
+        user.passwordChangedAt &&
+        typeof payload.iat === 'number' &&
+        payload.iat < Math.floor(user.passwordChangedAt.getTime() / 1000)
+      ) {
+        throw new UnauthorizedException('Session ended by a password change');
       }
 
       request.user = user;

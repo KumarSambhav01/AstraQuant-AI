@@ -14,6 +14,7 @@ import type { TransactionFilters } from "@/types/portfolio";
 export const portfolioKeys = {
   all: ["portfolio"] as const,
   summary: () => [...portfolioKeys.all, "summary"] as const,
+  risk: () => [...portfolioKeys.all, "risk"] as const,
   transactions: (filters: TransactionFilters) =>
     [...portfolioKeys.all, "transactions", filters] as const,
 };
@@ -32,6 +33,17 @@ export function usePortfolioSummary() {
     // Valued at live quotes (cached 5 min by the backend): refresh once a minute while visible.
     staleTime: 60_000,
     refetchInterval: 60_000,
+    retry: retryUnlessClientError,
+  });
+}
+
+/** Only fetched while the Risk tab is shown (`enabled`). Writes invalidate it with the rest. */
+export function usePortfolioRisk(enabled: boolean) {
+  return useQuery({
+    queryKey: portfolioKeys.risk(),
+    queryFn: portfolioService.getRisk,
+    enabled,
+    staleTime: 60_000,
     retry: retryUnlessClientError,
   });
 }

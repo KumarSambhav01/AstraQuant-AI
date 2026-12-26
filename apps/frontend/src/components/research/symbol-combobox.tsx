@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState, type KeyboardEvent } from "react";
+import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Loader2, Search } from "lucide-react";
 
 import { Input } from "@/components/ui/input";
@@ -41,6 +41,7 @@ export function SymbolCombobox({
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const parsed = searchQuerySchema.safeParse(value);
   const query = parsed.success ? parsed.data : "";
@@ -57,11 +58,18 @@ export function SymbolCombobox({
     setOpen(false);
     setActiveIndex(-1);
     setError(null);
+    inputRef.current?.blur();
     onSelect(symbol);
   };
 
   const submit = () => {
     if (value.trim() === "") return;
+
+    const ticker = symbolSchema.safeParse(value);
+    const looksLikeTicker = ticker.success && !/\s/.test(value.trim());
+
+    // Name search still loading: don't report "no match" yet, Enter again once results arrive.
+    if (waiting && parsed.success && results.length === 0 && !looksLikeTicker) return;
 
     const active = results[activeIndex];
 
@@ -73,9 +81,7 @@ export function SymbolCombobox({
     if (exact) return choose(exact.symbol);
     if (resultsAreCurrent && results.length > 0) return choose(results[0].symbol);
 
-    const ticker = symbolSchema.safeParse(value);
-
-    if (ticker.success && !/\s/.test(value.trim())) return choose(ticker.data);
+    if (looksLikeTicker && ticker.success) return choose(ticker.data);
 
     setError(parsed.success ? "No matching company found" : (parsed.error.issues[0]?.message ?? "Invalid search"));
     setOpen(false);
@@ -146,6 +152,7 @@ export function SymbolCombobox({
         aria-activedescendant={activeId}
         aria-invalid={error !== null}
         aria-describedby={error ? `${id}-error` : undefined}
+        ref={inputRef}
         value={value}
         onChange={(event) => {
           setValue(event.target.value);

@@ -2,11 +2,21 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  HttpStatus,
+  Patch,
   Post,
   UseGuards,
 } from '@nestjs/common';
 import { IsString, MinLength } from 'class-validator';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiBearerAuth,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnauthorizedResponse,
+} from '@nestjs/swagger';
 
 import { AuthService } from './auth.service';
 import { CurrentUser } from './decorators';
@@ -14,6 +24,12 @@ import { JwtAuthGuard } from './guards';
 import type { UserDocument } from '../users';
 import { LoginDto } from './dto/login.dto';
 import { RegisterDto } from './dto/register.dto';
+import {
+  AuthTokensResponse,
+  ChangePasswordDto,
+  UpdateProfileDto,
+  UserProfileResponse,
+} from './dto/account.dto';
 
 class RefreshTokenDto {
   @IsString()
@@ -60,15 +76,49 @@ export class AuthController {
   @Get('me')
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT')
-  getCurrentUser(@CurrentUser() user: UserDocument) {
-    return {
-      id: user.id,
-      name: user.name,
-      email: user.email,
-      isActive: user.isActive,
-      emailVerified: user.emailVerified,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
-    };
+  @ApiOkResponse({ type: UserProfileResponse })
+  getCurrentUser(@CurrentUser() user: UserDocument): UserProfileResponse {
+    return this.authService.toProfile(user);
+  }
+
+  @Patch('me')
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT')
+  @ApiOperation({
+    summary: "Update the signed-in user's name (email cannot change)",
+  })
+  @ApiOkResponse({ type: UserProfileResponse })
+  @ApiBadRequestResponse({ description: 'Name must be 2–100 characters' })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
+  updateProfile(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: UpdateProfileDto,
+  ): Promise<UserProfileResponse> {
+    return this.authService.updateProfile(user._id.toString(), dto.name);
+  }
+
+  @Post('change-password')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT')
+  @ApiOperation({
+    summary:
+      'Change password (current one required). Signs out every other session and returns new tokens for this one.',
+  })
+  @ApiOkResponse({ type: AuthTokensResponse })
+  @ApiBadRequestResponse({
+    description:
+      'Current password incorrect, new password same as current, or new password not 8–128 characters',
+  })
+  @ApiUnauthorizedResponse({ description: 'Missing or invalid access token' })
+  changePassword(
+    @CurrentUser() user: UserDocument,
+    @Body() dto: ChangePasswordDto,
+  ): Promise<AuthTokensResponse> {
+    return this.authService.changePassword(
+      user._id.toString(),
+      dto.currentPassword,
+      dto.newPassword,
+    );
   }
 }

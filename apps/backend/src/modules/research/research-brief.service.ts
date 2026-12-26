@@ -13,10 +13,8 @@ import { GeminiClient, GeminiError } from '../../infrastructure/ai';
 import { enforceAiRateLimit } from '../ai/ai-rate-limit';
 import { NewsService } from '../news';
 
-import {
-  CompanyReportResponse,
-  ResearchBriefResponse,
-} from './dto/research-response.dto';
+import { ResearchBriefResponse } from './dto/research-response.dto';
+import { briefFacts } from './research-brief-format';
 import {
   BRIEF_SYSTEM_PROMPT,
   RESEARCH_LIMITS,
@@ -88,7 +86,7 @@ export class ResearchBriefService {
     const input = JSON.stringify({
       symbol,
       today: new Date().toISOString().slice(0, 10),
-      report: this.compactReport(report),
+      report: briefFacts(report),
       news: news.available
         ? {
             notice:
@@ -142,28 +140,6 @@ export class ResearchBriefService {
 
       return { available: false, articles: [] };
     }
-  }
-
-  /** What the model sees: report data only, no logos or URLs. */
-  private compactReport(report: CompanyReportResponse) {
-    const { profile } = report;
-
-    return {
-      profile: profile && {
-        name: profile.name,
-        exchange: profile.exchange,
-        country: profile.country,
-        currency: profile.currency,
-        industry: profile.industry,
-        ipo: profile.ipo,
-        marketCapitalizationMillions: profile.marketCapitalization,
-      },
-      keyMetrics: report.metrics,
-      analystRecommendationsNewestFirst: report.recommendations,
-      peers: report.peers,
-      nextEarnings: report.nextEarnings,
-      unavailableParts: report.unavailable,
-    };
   }
 
   private async ask(input: string): Promise<string> {

@@ -4,7 +4,13 @@ import { isRejectedTokenError, refreshSession } from "@/lib/api";
 import { tokenStorage } from "@/lib/auth/token-storage";
 import { queryClient } from "@/lib/query-client";
 import { authService } from "@/services/auth.service";
-import type { AuthUser, LoginPayload, RegisterPayload } from "@/types/auth";
+import type {
+  AuthUser,
+  ChangePasswordPayload,
+  LoginPayload,
+  RegisterPayload,
+  UpdateProfilePayload,
+} from "@/types/auth";
 
 export type AuthStatus = "idle" | "loading" | "authenticated" | "unauthenticated";
 
@@ -19,6 +25,9 @@ interface AuthState {
   login: (payload: LoginPayload) => Promise<void>;
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => void;
+  updateProfile: (payload: UpdateProfilePayload) => Promise<void>;
+  /** Other sessions are revoked server-side; this one continues with the new tokens. */
+  changePassword: (payload: ChangePasswordPayload) => Promise<void>;
   /** Refresh failed mid-session: drop everything and send the user to /login. */
   expireSession: () => void;
   /** Another tab logged out: forget this tab's session without calling the API. */
@@ -97,6 +106,16 @@ export const useAuthStore = create<AuthState>((set, get) => {
       if (refreshToken) {
         authService.logout(refreshToken).catch(() => undefined);
       }
+    },
+
+    updateProfile: async (payload) => {
+      const user = await authService.updateProfile(payload);
+
+      set({ user });
+    },
+
+    changePassword: async (payload) => {
+      tokenStorage.setTokens(await authService.changePassword(payload));
     },
 
     expireSession: () => {

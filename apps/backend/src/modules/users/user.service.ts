@@ -36,6 +36,33 @@ export class UserService {
     return this.userModel.findById(id).exec();
   }
 
+  async findByIdWithPassword(id: string): Promise<UserDocument | null> {
+    return this.userModel.findById(id).select('+passwordHash').exec();
+  }
+
+  async updateName(id: string, name: string): Promise<UserDocument | null> {
+    return this.userModel
+      .findByIdAndUpdate(
+        id,
+        { $set: { name } },
+        { new: true, runValidators: true },
+      )
+      .exec();
+  }
+
+  async updatePassword(
+    id: string,
+    passwordHash: string,
+    changedAt: Date,
+  ): Promise<void> {
+    await this.userModel
+      .updateOne(
+        { _id: id },
+        { $set: { passwordHash, passwordChangedAt: changedAt } },
+      )
+      .exec();
+  }
+
   async existsByEmail(email: string): Promise<boolean> {
     const user = await this.userModel
       .exists({

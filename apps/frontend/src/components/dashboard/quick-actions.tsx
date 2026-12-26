@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ROUTES } from "@/constants/routes";
 
 const actions = [
   {
@@ -18,7 +19,7 @@ const actions = [
   {
     title: "Ask AI Copilot",
     description: "Start a financial research query",
-    href: "/ai",
+    href: ROUTES.copilot,
     icon: Sparkles,
   },
   {

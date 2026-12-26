@@ -132,10 +132,13 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
         <nav className="space-y-1">
           <Link
-            href={ROUTES.ai}
+            href={ROUTES.copilot}
             title={collapsed ? "AI Copilot" : undefined}
             className={cn(
-              "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground",
+              "flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors",
+              pathname.startsWith(ROUTES.copilot)
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
               collapsed && "justify-center px-0",
             )}
           >

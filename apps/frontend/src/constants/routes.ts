@@ -8,7 +8,7 @@ export const ROUTES = {
   news: "/news",
   research: "/research",
   documents: "/documents",
-  ai: "/ai",
+  copilot: "/copilot",
   settings: "/settings",
   stock: (symbol: string) => `/stocks/${encodeURIComponent(symbol.toUpperCase())}`,
 } as const;
@@ -32,10 +32,6 @@ export const COMING_SOON_SECTIONS = {
   documents: {
     title: "Documents",
     description: "Upload filings and reports, then ask questions about them.",
-  },
-  ai: {
-    title: "AI Copilot",
-    description: "An assistant grounded in your portfolio and market data.",
   },
   settings: {
     title: "Settings",

@@ -27,7 +27,7 @@ export function NewsView() {
       </div>
 
       <Tabs value={tab} onValueChange={(value) => setTab(value as NewsFeedKey)} className="gap-4">
-        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+        <div className="-mx-4 overflow-x-auto overflow-y-hidden px-4 [scrollbar-width:thin] md:mx-0 md:px-0">
           <TabsList>
             {TABS.map((item) => (
               <TabsTrigger key={item.value} value={item.value} className="px-3">

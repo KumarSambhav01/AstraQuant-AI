@@ -1,0 +1,64 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+import { AiMessageRole, AiToolName } from '../ai.constants';
+
+export class AiMessageSourceResponse {
+  @ApiProperty({ enum: AiToolName, example: AiToolName.GET_QUOTE })
+  tool!: AiToolName;
+
+  @ApiProperty({ example: 'Quote: AAPL' })
+  label!: string;
+
+  @ApiProperty({ description: 'false when the tool returned no data' })
+  ok!: boolean;
+}
+
+export class AiMessageResponse {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: AiMessageRole })
+  role!: AiMessageRole;
+
+  @ApiProperty({ description: 'Markdown for assistant messages' })
+  content!: string;
+
+  @ApiProperty({ type: [AiMessageSourceResponse] })
+  sources!: AiMessageSourceResponse[];
+
+  @ApiProperty()
+  createdAt!: string;
+}
+
+export class AiConversationSummaryResponse {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty()
+  messageCount!: number;
+
+  @ApiProperty()
+  createdAt!: string;
+
+  @ApiProperty()
+  updatedAt!: string;
+}
+
+export class AiConversationResponse extends AiConversationSummaryResponse {
+  @ApiProperty({ type: [AiMessageResponse] })
+  messages!: AiMessageResponse[];
+}
+
+export class AiSendMessageResponse {
+  @ApiProperty({ type: AiConversationSummaryResponse })
+  conversation!: AiConversationSummaryResponse;
+
+  @ApiProperty({ type: AiMessageResponse })
+  userMessage!: AiMessageResponse;
+
+  @ApiProperty({ type: AiMessageResponse })
+  assistantMessage!: AiMessageResponse;
+}

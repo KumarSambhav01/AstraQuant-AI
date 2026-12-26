@@ -193,9 +193,7 @@ export class PortfolioService {
       return doc;
     });
 
-    return this.toTransactionResponse(
-      created.toObject() as unknown as StoredTransaction,
-    );
+    return this.toTransactionResponse(created.toObject());
   }
 
   async deleteTransaction(userId: string, id: string): Promise<void> {

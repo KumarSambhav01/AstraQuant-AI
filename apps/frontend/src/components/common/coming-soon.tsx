@@ -6,7 +6,6 @@ import {
   FileText,
   Search,
   Settings,
-  Sparkles,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,7 +20,6 @@ const ICONS: Record<ComingSoonSection, LucideIcon> = {
   markets: BarChart3,
   research: Search,
   documents: FileText,
-  ai: Sparkles,
   settings: Settings,
 };
 

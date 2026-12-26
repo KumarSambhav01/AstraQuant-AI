@@ -20,5 +20,6 @@ import { NewsService } from './news.service';
   ],
   controllers: [NewsController],
   providers: [NewsService, JwtAuthGuard],
+  exports: [NewsService],
 })
 export class NewsModule {}

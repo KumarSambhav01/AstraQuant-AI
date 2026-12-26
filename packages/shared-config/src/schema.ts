@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+const blankAsUnset = <T extends z.ZodType>(schema: T) =>
+  z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    schema,
+  );
+
 export const envSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]),
 
@@ -10,6 +16,12 @@ export const envSchema = z.object({
   REDIS_URL: z.string().min(1),
 
   GEMINI_API_KEY: z.string().optional(),
+
+  // Blank counts as unset, so `GEMINI_MODEL=` in .env falls back to the default.
+  GEMINI_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-3.5-flash-lite")),
+
+  // Used when GEMINI_MODEL is busy (503) or times out.
+  GEMINI_FALLBACK_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-3.1-flash-lite")),
 
   RESEND_API_KEY: z.string().optional(),
 

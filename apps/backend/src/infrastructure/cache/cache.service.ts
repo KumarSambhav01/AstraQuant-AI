@@ -54,6 +54,30 @@ export class CacheService {
     }
   }
 
+  /**
+   * Increments a counter and starts its TTL on first use (fixed window).
+   * Returns null when Redis is unavailable.
+   */
+  async increment(key: string, ttlSeconds: number): Promise<number | null> {
+    try {
+      const count = await this.redis.incr(key);
+
+      if (count === 1) {
+        await this.redis.expire(key, ttlSeconds);
+      }
+
+      return count;
+    } catch (error) {
+      this.logger.warn(
+        `Redis INCR failed for key "${key}": ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+
+      return null;
+    }
+  }
+
   async delete(key: string): Promise<void> {
     try {
       await this.redis.del(key);

@@ -25,7 +25,8 @@ export function AuthVoiceGuide({ page }: { page: "login" | "register" }) {
   const listen = (language: VoiceLanguage) => {
     const voice = useVoiceStore.getState();
 
-    voice.setLanguage(language);
+    // Auto follows the language picked here; a fixed setting stays as it is.
+    voice.noteReplyLanguage(language);
     const text = language === "hi-IN" ? AUTH_INSTRUCTIONS[page].hi : AUTH_INSTRUCTIONS[page].en;
 
     setShown(null);

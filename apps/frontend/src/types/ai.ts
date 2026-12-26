@@ -56,7 +56,10 @@ export type ExplainPage =
   | "alerts"
   | "settings";
 
-export type ReplyLanguage = "en-IN" | "en-US" | "hi-IN";
+/** "auto" = reply in the language of the question. */
+export type ReplyLanguage = "auto" | "en-IN" | "en-US" | "hi-IN";
+/** The language an answer is written in. */
+export type AnswerLanguage = Exclude<ReplyLanguage, "auto">;
 
 export interface ExplainPagePayload {
   page: ExplainPage;
@@ -65,6 +68,8 @@ export interface ExplainPagePayload {
   language?: ReplyLanguage;
   /** spoken = at most 80 simple words in plain sentences, for reading aloud. */
   style?: "text" | "spoken";
+  /** What the user said; only picks the reply language in auto. */
+  question?: string;
 }
 
 /** One earlier voice message (kept in the browser only). */
@@ -87,6 +92,8 @@ export interface VoiceAskResult {
   /** Plain sentences, at most ~80 words. */
   text: string;
   sources: CopilotSource[];
+  /** Language the answer is written in: read it with a matching voice. */
+  language: AnswerLanguage;
 }
 
 export interface ExplainPageResult {
@@ -95,10 +102,12 @@ export interface ExplainPageResult {
   /** Markdown, about 120 words at most. */
   text: string;
   sources: CopilotSource[];
+  language: AnswerLanguage;
 }
 
 export interface CopilotSendResult {
   conversation: CopilotConversationSummary;
   userMessage: CopilotMessage;
   assistantMessage: CopilotMessage;
+  language: AnswerLanguage;
 }

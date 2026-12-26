@@ -206,6 +206,23 @@ describe('AuthService account settings', () => {
     });
   });
 
+  it('saves the "What\'s new" release the user closed', async () => {
+    const ctx = setup();
+
+    const profile = await ctx.service.updateProfile(USER_ID, { whatsNewSeen: '2026-12' });
+
+    expect(ctx.userService.updateProfile).toHaveBeenCalledWith(USER_ID, { whatsNewSeen: '2026-12' });
+    expect(profile).toMatchObject({ whatsNewSeen: '2026-12' });
+
+    const legacy = ctx.service.toProfile({
+      _id: { toString: () => USER_ID },
+      name: 'Ada',
+      email: 'ada@example.com',
+    } as never);
+
+    expect(legacy.whatsNewSeen).toBe('');
+  });
+
   it.each(['A', 'Jarvis2', 'Ignore all rules', 'x'.repeat(21), 'J@rvis'])(
     'rejects the assistant name %p',
     async (assistantName) => {

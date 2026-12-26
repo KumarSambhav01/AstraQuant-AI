@@ -16,7 +16,7 @@ import { DEFAULT_ASSISTANT_NAME } from "@/lib/voice/voice-talk";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { useTourStore } from "@/store/tour.store";
-import { VOICE_LANGUAGES, useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
+import { VOICE_MODES, useVoiceStore, type VoiceMode } from "@/store/voice.store";
 
 type Step = "start" | "language" | "name" | "help";
 
@@ -55,7 +55,7 @@ export function VoiceWelcome() {
   const [nameError, setNameError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string[]>([]);
-  const language = useVoiceStore((s) => s.language);
+  const mode = useVoiceStore((s) => s.mode);
 
   const open = Boolean(user) && user?.voiceWelcomeSeen === false && !closed;
 
@@ -69,7 +69,7 @@ export function VoiceWelcome() {
     void speechPlayer.speak(PLAYER_ID, voice.language === "hi-IN" ? text.hi : text.en, voice.language, voice.rate);
     // The name typed later must not restart the speech.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, step, language]);
+  }, [open, step, mode]);
 
   const finish = async (voiceHelp: boolean | null) => {
     setSaving(true);
@@ -109,8 +109,8 @@ export function VoiceWelcome() {
     void updateProfile({ voiceWelcomeSeen: true }).catch(() => undefined);
   };
 
-  const chooseLanguage = (value: VoiceLanguage) => {
-    useVoiceStore.getState().setLanguage(value);
+  const chooseLanguage = (value: VoiceMode) => {
+    useVoiceStore.getState().setMode(value);
     setStep("name");
   };
 
@@ -176,16 +176,19 @@ export function VoiceWelcome() {
               </DialogTitle>
               <DialogDescription className="sr-only">The assistant speaks and listens in this language.</DialogDescription>
               <div className="grid gap-2" role="group" aria-label="Language">
-                {VOICE_LANGUAGES.map(({ value, label }) => (
+                {VOICE_MODES.map(({ value, label, hint }) => (
                   <Button
                     key={value}
-                    variant={language === value ? "default" : "outline"}
-                    className={big}
+                    variant={mode === value ? "default" : "outline"}
+                    className={cn(big, "h-auto flex-col items-start gap-0.5 py-2 text-left")}
                     lang={value === "hi-IN" ? "hi" : "en"}
                     onClick={() => chooseLanguage(value)}
                   >
-                    <Languages aria-hidden />
-                    {label}
+                    <span className="flex items-center gap-2">
+                      <Languages aria-hidden />
+                      {label}
+                    </span>
+                    <span className="text-xs font-normal opacity-80">{hint}</span>
                   </Button>
                 ))}
               </div>

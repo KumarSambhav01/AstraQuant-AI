@@ -113,6 +113,7 @@ export class AuthController {
       assistantName: dto.assistantName,
       voiceHelp: dto.voiceHelp,
       voiceWelcomeSeen: dto.voiceWelcomeSeen,
+      whatsNewSeen: dto.whatsNewSeen,
     });
   }
 

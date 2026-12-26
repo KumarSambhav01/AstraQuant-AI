@@ -24,14 +24,6 @@ export const ROUTES = {
 export const GUEST_ROUTES: readonly string[] = [ROUTES.login, ROUTES.register];
 
 /**
- * Sidebar sections not built yet. They render the shared "Coming soon" page
- * through app/(app)/[section]/page.tsx. Remove an entry once its real page exists.
- */
-export const COMING_SOON_SECTIONS: Record<string, { title: string; description: string }> = {};
-
-export type ComingSoonSection = keyof typeof COMING_SOON_SECTIONS;
-
-/**
  * Returns `next` only if it is a same-site path that isn't a guest page,
  * so a crafted ?next= link can't redirect users off-site.
  */

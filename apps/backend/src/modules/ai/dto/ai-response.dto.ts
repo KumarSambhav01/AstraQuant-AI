@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { AiExplainPage, AiMessageRole, AiToolName } from '../ai.constants';
+import {
+  AiExplainPage,
+  AiMessageRole,
+  AiToolName,
+  type ConcreteReplyLanguage,
+} from '../ai.constants';
 
 export class AiMessageSourceResponse {
   @ApiProperty({ enum: AiToolName, example: AiToolName.GET_QUOTE })
@@ -76,6 +81,9 @@ export class AiSendMessageResponse {
 
   @ApiProperty({ type: AiMessageResponse })
   assistantMessage!: AiMessageResponse;
+
+  @ApiProperty({ enum: ['en-IN', 'en-US', 'hi-IN'], description: 'Language the answer is written in' })
+  language!: ConcreteReplyLanguage;
 }
 
 export class AiExplainResponse {
@@ -92,6 +100,9 @@ export class AiExplainResponse {
 
   @ApiProperty({ type: [AiMessageSourceResponse] })
   sources!: AiMessageSourceResponse[];
+
+  @ApiProperty({ enum: ['en-IN', 'en-US', 'hi-IN'], description: 'Language the answer is written in' })
+  language!: ConcreteReplyLanguage;
 }
 
 export class AiVoiceResponse {
@@ -102,4 +113,10 @@ export class AiVoiceResponse {
 
   @ApiProperty({ type: [AiMessageSourceResponse] })
   sources!: AiMessageSourceResponse[];
+
+  @ApiProperty({
+    enum: ['en-IN', 'en-US', 'hi-IN'],
+    description: 'Language the answer is written in (read it with a matching voice)',
+  })
+  language!: ConcreteReplyLanguage;
 }

@@ -36,7 +36,7 @@ and ask an AI copilot about your holdings and your own PDF reports.
 
 ## Features
 
-- **Accounts**: register and sign in (JWT access + rotating refresh tokens, Argon2), profile, password change, light/dark/system theme, guided tour and get-started checklist.
+- **Accounts**: register and sign in (JWT access + rotating refresh tokens, Argon2), profile, password change, light/dark/system theme, an 8-step guided tour, a get-started checklist, "?" tips and a one-time "What's new" card (English and Hindi).
 - **Market data**: live quotes for US stocks (Finnhub) and Indian NSE/BSE stocks (Yahoo Finance), with Redis caching and a stale fallback when a provider is down.
 - **Markets**: US market status, major ETFs, NIFTY 50 and SENSEX, top movers and an earnings calendar.
 - **Stocks and research**: symbol search, stock pages with charts, company profile, key metrics, analyst ratings, peers, next earnings and an AI-written research brief.
@@ -48,6 +48,7 @@ and ask an AI copilot about your holdings and your own PDF reports.
 - **AI Copilot (Gemini)**: chat that can read your portfolio, watchlist, quotes, news, risk and company reports through read-only tools, and shows which data it used.
 - **Documents (RAG)**: upload PDFs, which are chunked, embedded and stored in Qdrant; ask the Copilot about them and get answers with page citations.
 - **Price alerts and notifications**: above/below targets checked every 5 minutes, with an in-app notification bell.
+- **Voice assistant** (browser Web Speech API, no extra service): a named assistant with a glowing orb that opens pages, explains the page you are on, searches stocks and answers questions with live data. Language **Auto** (default) answers in the language of the question (English or Hindi, also mixed; "answer in English" switches one answer), or fixed English or Hindi. Voice forms ("I bought 10 Apple at 180", "Tesla 250 के ऊपर जाए तो अलर्ट लगाओ") fill the form and read it back; you always tap Save. Optional hands-free mode ("Answer when I say its name", off by default) listens only for the name, shows a "Listening for …" sign and pauses while speaking, when the tab is hidden and after 10 idle minutes. Voice help reads pages and buttons aloud with larger text.
 
 ---
 

@@ -6,7 +6,7 @@ import { Money, PriceWithOriginal } from "@/components/common/amount";
 import { InfoTip } from "@/components/common/info-tip";
 import { SymbolBadge } from "@/components/common/symbol-badge";
 import { PnlValue } from "@/components/portfolio/pnl-value";
-import { GLOSSARY } from "@/lib/glossary";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import {
   Table,
   TableBody,
@@ -39,19 +39,19 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
           <TableHead className="text-right">Value</TableHead>
           <TableHead className="text-right">
             <span className="inline-flex items-center gap-1">
-              Unrealised P/L <InfoTip label="Unrealised P/L">{GLOSSARY.unrealisedPnl}</InfoTip>
+              Unrealised P/L <InfoTip label="Unrealised P/L" hi={GLOSSARY_HI.unrealisedPnl}>{GLOSSARY.unrealisedPnl}</InfoTip>
             </span>
           </TableHead>
           <TableHead className="text-right">
             <span className="inline-flex items-center gap-1">
-              Allocation <InfoTip label="Allocation">{GLOSSARY.allocation}</InfoTip>
+              Allocation <InfoTip label="Allocation" hi={GLOSSARY_HI.allocation}>{GLOSSARY.allocation}</InfoTip>
             </span>
           </TableHead>
           <TableHead className="text-right">Price</TableHead>
           <TableHead className="text-right">Quantity</TableHead>
           <TableHead className="pr-4 text-right">
             <span className="inline-flex items-center gap-1">
-              Avg cost <InfoTip label="Average cost">{GLOSSARY.averageCost}</InfoTip>
+              Avg cost <InfoTip label="Average cost" hi={GLOSSARY_HI.averageCost}>{GLOSSARY.averageCost}</InfoTip>
             </span>
           </TableHead>
         </TableRow>

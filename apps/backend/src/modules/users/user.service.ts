@@ -13,6 +13,7 @@ export interface ProfileChanges {
   assistantName?: string;
   voiceHelp?: boolean;
   voiceWelcomeSeen?: boolean;
+  whatsNewSeen?: string;
 }
 
 interface CreateUserInput {

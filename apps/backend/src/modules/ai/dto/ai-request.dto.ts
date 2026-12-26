@@ -56,7 +56,7 @@ export class SendMessageDto {
     enum: AiReplyLanguage,
     default: AiReplyLanguage.EN_IN,
     description:
-      'Language of the answer (the voice setting). Symbols and figures stay unchanged.',
+      'Language of the answer (the voice setting; auto = the language of the question). "answer in English/Hindi" in the message wins. Symbols and figures stay unchanged.',
   })
   @IsOptional()
   @IsEnum(AiReplyLanguage, {
@@ -85,7 +85,11 @@ export class ExplainPageDto {
   @Matches(AI_SYMBOL_PATTERN, { message: 'symbol must be a valid ticker' })
   symbol?: string;
 
-  @ApiPropertyOptional({ enum: AiReplyLanguage, default: AiReplyLanguage.EN_IN })
+  @ApiPropertyOptional({
+    enum: AiReplyLanguage,
+    default: AiReplyLanguage.EN_IN,
+    description: 'auto = the language of the question',
+  })
   @IsOptional()
   @IsEnum(AiReplyLanguage, {
     message: `language must be one of ${Object.values(AiReplyLanguage).join(', ')}`,
@@ -103,6 +107,16 @@ export class ExplainPageDto {
     message: `style must be one of ${Object.values(AiAnswerStyle).join(', ')}`,
   })
   style?: AiAnswerStyle;
+
+  @ApiPropertyOptional({
+    maxLength: AI_LIMITS.VOICE_MESSAGE_MAX_LENGTH,
+    description: 'What the user said, only to pick the reply language in auto (not sent to the AI)',
+  })
+  @IsOptional()
+  @Transform(trim)
+  @IsString()
+  @MaxLength(AI_LIMITS.VOICE_MESSAGE_MAX_LENGTH)
+  question?: string;
 }
 
 /** One earlier message of the voice conversation (kept only in the browser). */
@@ -154,7 +168,11 @@ export class VoiceAskDto {
   @Matches(AI_SYMBOL_PATTERN, { message: 'symbol must be a valid ticker' })
   symbol?: string;
 
-  @ApiPropertyOptional({ enum: AiReplyLanguage, default: AiReplyLanguage.EN_IN })
+  @ApiPropertyOptional({
+    enum: AiReplyLanguage,
+    default: AiReplyLanguage.EN_IN,
+    description: 'auto = the language of the question',
+  })
   @IsOptional()
   @IsEnum(AiReplyLanguage, {
     message: `language must be one of ${Object.values(AiReplyLanguage).join(', ')}`,

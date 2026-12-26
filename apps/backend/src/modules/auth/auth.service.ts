@@ -205,6 +205,7 @@ export class AuthService {
       assistantName: user.assistantName ?? DEFAULT_ASSISTANT_NAME,
       voiceHelp: user.voiceHelp ?? false,
       voiceWelcomeSeen: user.voiceWelcomeSeen ?? false,
+      whatsNewSeen: user.whatsNewSeen ?? '',
       isActive: user.isActive,
       emailVerified: user.emailVerified,
       createdAt: user.createdAt,
@@ -237,6 +238,9 @@ export class AuthService {
     if (changes.voiceHelp !== undefined) update.voiceHelp = changes.voiceHelp;
     if (changes.voiceWelcomeSeen !== undefined) {
       update.voiceWelcomeSeen = changes.voiceWelcomeSeen;
+    }
+    if (changes.whatsNewSeen !== undefined) {
+      update.whatsNewSeen = changes.whatsNewSeen;
     }
 
     if (changes.displayCurrency !== undefined) {

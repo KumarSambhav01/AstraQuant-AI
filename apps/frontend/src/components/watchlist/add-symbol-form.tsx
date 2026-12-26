@@ -18,6 +18,7 @@ import {
   type AddSymbolInput,
   type AddSymbolValues,
 } from "@/lib/validations/watchlist";
+import { celebrateSave } from "@/lib/celebrate";
 
 interface AddSymbolFormProps {
   /** Symbols already tracked, to catch duplicates before the request. */
@@ -101,6 +102,7 @@ export function AddSymbolForm({ existingSymbols }: AddSymbolFormProps) {
       await addMutation.mutateAsync(symbol);
       setAdded(symbol);
       filler.stop();
+      celebrateSave(`${symbol} added`);
       reset();
     } catch (error) {
       const messages = getApiErrorMessages(error);

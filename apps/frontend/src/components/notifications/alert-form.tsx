@@ -33,6 +33,7 @@ import {
 } from "@/lib/validations/alerts";
 import { symbolSchema } from "@/lib/validations/watchlist";
 import type { AlertDirection, PriceAlert } from "@/types/notifications";
+import { celebrateSave } from "@/lib/celebrate";
 
 const DIRECTIONS: { value: AlertDirection; label: string }[] = [
   { value: "above", label: "Rises to or above" },
@@ -201,6 +202,7 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel, voiceRequest 
 
       setResult(alert);
       filler.stop();
+      celebrateSave("Alert set");
       reset({ symbol: symbol ?? "", direction: values.direction, targetPrice: "" });
       onCreated?.(alert);
     } catch (error) {

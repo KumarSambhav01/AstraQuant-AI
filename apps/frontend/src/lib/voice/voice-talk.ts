@@ -33,7 +33,3 @@ export async function resolveCompany(query: string, signal?: AbortSignal): Promi
     results.find((r) => r.symbol === upper || r.symbol.split(".")[0] === upper) ?? results[0] ?? null
   );
 }
-
-/** "AAPL" → "A A P L" when read aloud reads better letter by letter (short tickers). */
-export const spellTicker = (symbol: string): string =>
-  symbol.replace(/\.(NS|BO)$/, "").length <= 4 ? symbol.replace(/\.(NS|BO)$/, "").split("").join(" ") : symbol;

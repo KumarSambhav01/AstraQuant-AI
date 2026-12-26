@@ -13,10 +13,13 @@ import { useDisplayCurrency, useExchangeRates } from "@/hooks/use-money";
 import { FormField } from "@/components/auth/form-field";
 import { PasswordInput } from "@/components/auth/password-input";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/common/info-tip";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessages } from "@/lib/api";
 import { changeThemeSmoothly } from "@/lib/theme-transition";
+import { celebrateSave } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
 import {
   changePasswordSchema,
@@ -32,7 +35,8 @@ import { Switch } from "@/components/ui/switch";
 import { VOICE_PRIVACY_NOTE } from "@/components/voice/mic-toggle";
 import { ListenButton } from "@/components/voice/listen-button";
 import { useVoiceSupport } from "@/hooks/use-speech-recognition";
-import { SPEECH_RATES, VOICE_LANGUAGES, useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
+import { useAssistantName } from "@/lib/voice/voice-talk";
+import { SPEECH_RATES, VOICE_MODES, useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
 import { DictateButton } from "@/components/voice/dictate-button";
 import {
   assistantNameSchema,
@@ -66,6 +70,7 @@ function ProfileCard() {
       await updateProfile({ name });
       reset({ name });
       setFeedback({ tone: "info", messages: ["Name updated."] });
+      celebrateSave("Name saved");
     } catch (error) {
       setFeedback({ tone: "error", messages: getApiErrorMessages(error) });
     }
@@ -135,6 +140,7 @@ function PasswordCard() {
     try {
       await changePassword({ currentPassword, newPassword });
       reset();
+      celebrateSave("Password changed");
       setFeedback({
         tone: "info",
         messages: ["Password changed. You’ve been signed out on every other device."],
@@ -276,6 +282,7 @@ function AssistantNameForm() {
     try {
       await updateProfile({ assistantName });
       reset({ assistantName });
+      celebrateSave("Name saved");
       setFeedback({ tone: "info", messages: [`Your assistant is now called ${assistantName}.`] });
     } catch (error) {
       setFeedback({ tone: "error", messages: getApiErrorMessages(error) });
@@ -362,12 +369,49 @@ const choiceClass = (selected: boolean) =>
     selected && "border-primary bg-primary/5 text-primary hover:bg-primary/10",
   );
 
+/** "Answer when I say its name": off by default, with a clear microphone note. */
+function HandsFreeSwitch() {
+  const wakeWord = useVoiceStore((s) => s.wakeWord);
+  const name = useAssistantName();
+
+  return (
+    <div className="space-y-2 rounded-xl border p-3">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <span className="flex items-center gap-2">
+            <label htmlFor="voice-wake-word" className="text-sm font-medium">
+              Answer when I say its name
+            </label>
+            <InfoTip label="Hands-free" hi={GLOSSARY_HI.handsFree}>
+              {GLOSSARY.handsFree}
+            </InfoTip>
+          </span>
+          <p className="text-xs text-muted-foreground">
+            Say “{name}, open portfolio” without tapping. Off by default.
+          </p>
+        </div>
+        <Switch
+          id="voice-wake-word"
+          checked={wakeWord}
+          onCheckedChange={(checked) => useVoiceStore.getState().setWakeWord(checked)}
+        />
+      </div>
+      <p className="text-xs text-muted-foreground">
+        <strong className="font-medium text-foreground">While this is on, the microphone stays on</strong> and your
+        browser may send what it hears to its online speech service. The app only looks for “{name}” and ignores
+        and never keeps anything else. A “Listening for {name}” sign stays on screen with an off button. It pauses
+        while speaking, when this tab is hidden and after 10 idle minutes.
+      </p>
+    </div>
+  );
+}
+
 function VoiceCard() {
   const { recognition, synthesis } = useVoiceSupport();
-  const language = useVoiceStore((s) => s.language);
+  const mode = useVoiceStore((s) => s.mode);
   const speakAnswers = useVoiceStore((s) => s.speakAnswers);
   const rate = useVoiceStore((s) => s.rate);
-  const { setLanguage, setSpeakAnswers, setRate } = useVoiceStore.getState();
+  const { setMode, setSpeakAnswers, setRate } = useVoiceStore.getState();
   // Saved in this browser: known only after hydration.
   const mounted = useSyncExternalStore(
     () => () => {},
@@ -376,7 +420,7 @@ function VoiceCard() {
   );
 
   return (
-    <Card>
+    <Card id="voice" className="scroll-mt-20">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mic className="size-4 text-primary" aria-hidden />
@@ -385,7 +429,10 @@ function VoiceCard() {
         <CardDescription>
           Talk to your assistant, open pages by voice and listen to answers, using your browser&apos;s built-in
           speech. Voice opens pages and fills in forms, but you always tap Save yourself: it never saves, changes
-          or deletes anything.
+          or deletes anything.{" "}
+          <InfoTip label="Voice forms" hi={GLOSSARY_HI.voiceForms}>
+            {GLOSSARY.voiceForms}
+          </InfoTip>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
@@ -408,28 +455,36 @@ function VoiceCard() {
         </ul>
 
         <div className="space-y-2">
-          <p id="voice-language-label" className="text-sm font-medium">
+          <p id="voice-language-label" className="flex items-center gap-2 text-sm font-medium">
             Language
+            <InfoTip label="Voice language" hi={GLOSSARY_HI.voiceLanguage}>
+              {GLOSSARY.voiceLanguage}
+            </InfoTip>
           </p>
           <div role="radiogroup" aria-labelledby="voice-language-label" className="flex flex-wrap gap-2">
-            {VOICE_LANGUAGES.map(({ value, label }) => (
+            {VOICE_MODES.map(({ value, label, hint }) => (
               <button
                 key={value}
                 type="button"
                 role="radio"
-                aria-checked={mounted && language === value}
+                aria-checked={mounted && mode === value}
                 disabled={!mounted}
-                onClick={() => setLanguage(value)}
-                className={choiceClass(mounted && language === value)}
+                onClick={() => setMode(value)}
+                title={hint}
+                lang={value === "hi-IN" ? "hi" : undefined}
+                className={choiceClass(mounted && mode === value)}
               >
                 {label}
               </button>
             ))}
           </div>
           <p className="text-xs text-muted-foreground">
-            Used for speech recognition, reading aloud and Copilot answers. Symbols and numbers stay unchanged.
+            Auto (default) answers in the language you speak, English or Hindi, even when you mix them. Say “answer
+            in English” or “हिंदी में बताओ” to switch for one answer. Symbols and numbers stay unchanged.
           </p>
         </div>
+
+        {mounted && recognition && <HandsFreeSwitch />}
 
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -473,7 +528,7 @@ function VoiceCard() {
         {mounted && synthesis && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm text-muted-foreground">Test the voice:</span>
-            <ListenButton text={VOICE_SAMPLES[language]} label="Play sample" />
+            <ListenButton text={VOICE_SAMPLES[mode === "auto" ? "en-IN" : mode]} label="Play sample" />
           </div>
         )}
 
@@ -493,7 +548,12 @@ function CurrencyCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Display currency</CardTitle>
+        <CardTitle className="flex items-center gap-2">
+          Display currency
+          <InfoTip label="Display currency" hi={GLOSSARY_HI.currency}>
+            {GLOSSARY.currency}
+          </InfoTip>
+        </CardTitle>
         <CardDescription>
           Every amount is shown in this currency, converted at today&apos;s rate. Stocks keep their own currency
           (USD for US, INR for NSE/BSE) in forms and records.

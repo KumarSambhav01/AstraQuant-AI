@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useVoiceSupport } from "@/hooks/use-speech-recognition";
 import { speechPlayer } from "@/lib/voice/speech-player";
 import { cn } from "@/lib/utils";
+import { textLanguage } from "@/lib/voice/language";
 import { SPEECH_RATES, useVoiceStore } from "@/store/voice.store";
 
 interface ListenButtonProps {
@@ -35,7 +36,8 @@ export function ListenButton({ text, label = "Listen", english, playerId, classN
     speechPlayer.getServerSnapshot,
   );
   const chosen = useVoiceStore((s) => s.language);
-  const language = english && chosen === "hi-IN" ? "en-IN" : chosen;
+  // An answer written in Hindi is read with a Hindi voice, one in English with an English voice (Auto mixes both).
+  const language = english ? (chosen === "hi-IN" ? "en-IN" : chosen) : textLanguage(text, chosen);
   const rate = useVoiceStore((s) => s.rate);
   const setRate = useVoiceStore((s) => s.setRate);
 

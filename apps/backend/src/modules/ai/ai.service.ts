@@ -27,6 +27,7 @@ import {
   AiDocumentScope,
   AiMessageRole,
   AiReplyLanguage,
+  type ConcreteReplyLanguage,
   AiVoiceOptions,
   DEFAULT_CONVERSATION_TITLE,
   EXPLAIN_MAX_WORDS,
@@ -36,6 +37,7 @@ import {
   buildSystemPrompt,
   describePageContext,
 } from './ai.constants';
+import { resolveReplyLanguage } from './ai-language';
 import { enforceAiRateLimit } from './ai-rate-limit';
 import { DocumentSearchService } from '../documents';
 
@@ -206,11 +208,12 @@ export class AiService {
 
     await this.enforceRateLimit(userId);
 
+    const language = resolveReplyLanguage(dto.language, dto.content);
     const answer = await this.ask(
       userId,
       [this.toGeminiContent(AiMessageRole.USER, dto.content)],
       scope,
-      dto.language,
+      language,
     );
     const [userMessage, assistantMessage] = this.buildExchange(
       dto.content,
@@ -230,6 +233,7 @@ export class AiService {
       conversation: this.toSummary(created.toObject()),
       userMessage: this.toMessage(userMessage),
       assistantMessage: this.toMessage(assistantMessage),
+      language,
     };
   }
 
@@ -254,6 +258,7 @@ export class AiService {
     await this.enforceRateLimit(userId);
 
     const content = dto.content;
+    const language = resolveReplyLanguage(dto.language, content);
     const history = (conversation.messages ?? []).slice(
       -(AI_LIMITS.HISTORY_MESSAGES - 1),
     );
@@ -264,7 +269,7 @@ export class AiService {
         this.toGeminiContent(AiMessageRole.USER, content),
       ],
       this.scopeOf(conversation),
-      dto.language,
+      language,
     );
 
     // Saved only once Gemini answered, so a failed send can simply be retried.
@@ -300,6 +305,7 @@ export class AiService {
       conversation: this.toSummary(updated),
       userMessage: this.toMessage(userMessage),
       assistantMessage: this.toMessage(assistantMessage),
+      language,
     };
   }
 
@@ -326,6 +332,7 @@ export class AiService {
 
     await this.enforceRateLimit(userId);
 
+    const language = resolveReplyLanguage(dto.language, dto.question ?? '');
     const answer = await this.ask(
       userId,
       [
@@ -335,7 +342,7 @@ export class AiService {
         ),
       ],
       null,
-      dto.language,
+      language,
       spoken && assistantName ? { assistantName } : null,
     );
 
@@ -350,6 +357,7 @@ export class AiService {
         label,
         ok,
       })),
+      language,
     };
   }
 
@@ -373,6 +381,8 @@ export class AiService {
     const firstUser = history.findIndex((m) => m.role === AiMessageRole.USER);
     const usable = firstUser === -1 ? [] : history.slice(firstUser);
     const context = describePageContext(dto.page ?? null, dto.symbol ?? null);
+    // Auto: the language of this question; "answer in English" wins for this answer only.
+    const language = resolveReplyLanguage(dto.language, dto.message);
 
     const answer = await this.ask(
       userId,
@@ -384,7 +394,7 @@ export class AiService {
         ),
       ],
       null,
-      dto.language,
+      language,
       { assistantName },
     );
 
@@ -395,6 +405,7 @@ export class AiService {
         label,
         ok,
       })),
+      language,
     };
   }
 
@@ -409,7 +420,7 @@ export class AiService {
     userId: string,
     baseContents: readonly Content[],
     scope: AiDocumentScope | null = null,
-    language: AiReplyLanguage = AiReplyLanguage.EN_IN,
+    language: ConcreteReplyLanguage = AiReplyLanguage.EN_IN,
     voice: AiVoiceOptions | null = null,
   ): Promise<CopilotAnswer> {
     const controller = new AbortController();
@@ -448,7 +459,7 @@ export class AiService {
     model: string,
     contents: Content[],
     scope: AiDocumentScope | null,
-    language: AiReplyLanguage,
+    language: ConcreteReplyLanguage,
     voice: AiVoiceOptions | null,
     signal: AbortSignal,
   ): Promise<CopilotAnswer> {

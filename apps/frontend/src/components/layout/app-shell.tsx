@@ -7,6 +7,7 @@ import { BottomNav } from "@/components/layout/bottom-nav";
 import { MobileNav } from "@/components/layout/mobile-nav";
 import { Sidebar } from "@/components/layout/sidebar";
 import { TopNavbar } from "@/components/layout/top-navbar";
+import { SaveCelebration } from "@/components/common/save-celebration";
 import { GuidedTour } from "@/components/tour/guided-tour";
 import { VoiceAssistant } from "@/components/voice/voice-assistant";
 import { VoiceHelpReader } from "@/components/voice/voice-help-reader";
@@ -66,6 +67,7 @@ export function AppShell({ children }: AppShellProps) {
 
       <VoiceWelcome />
       <GuidedTour />
+      <SaveCelebration />
       <Suspense fallback={null}>
         <VoiceHelpReader />
       </Suspense>

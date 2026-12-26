@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Bell, Check, ChevronRight, FileText, ListChecks, Sparkles, Star, Wallet, X } from "lucide-react";
+import { Bell, Check, ChevronRight, Coins, FileText, ListChecks, Mic, Sparkles, Star, Tag, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,7 +13,9 @@ import { useAlerts } from "@/hooks/use-notifications";
 import { usePortfolioTransactions } from "@/hooks/use-portfolio";
 import { useWatchlist } from "@/hooks/use-stocks";
 import { cn } from "@/lib/utils";
+import { DEFAULT_ASSISTANT_NAME } from "@/lib/voice/voice-talk";
 import { useAuthStore } from "@/store/auth.store";
+import { useVoiceStore } from "@/store/voice.store";
 
 /** Same filters as the first transactions page, so the query is shared. */
 const ONE_TRANSACTION = { page: 1, limit: 1 };
@@ -21,6 +23,8 @@ const ONE_TRANSACTION = { page: 1, limit: 1 };
 interface ChecklistItem {
   id: string;
   label: string;
+  /** Simple Hindi, shown under the label when the voice language is Hindi. */
+  hi: string;
   href: string;
   icon: typeof Star;
   /** null while loading or when the data can't be read right now. */
@@ -52,18 +56,24 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
   const conversations = useConversations();
   const documents = useDocuments();
   const alerts = useAlerts();
+  const user = useAuthStore((s) => s.user);
+  // Saved in this browser the first time the microphone is used.
+  const voiceUsed = useVoiceStore((s) => s.noticeSeen);
+  const hindi = useVoiceStore((s) => s.language === "hi-IN");
 
   const items: ChecklistItem[] = [
     {
       id: "follow",
-      label: "Follow a stock",
+      label: "Follow a stock (US or Indian)",
+      hi: "कोई शेयर फ़ॉलो करें (अमेरिकी या भारतीय)",
       href: ROUTES.watchlist,
       icon: Star,
       done: watchlist.data ? watchlist.data.length > 0 : null,
     },
     {
       id: "transaction",
-      label: "Add a transaction",
+      label: "Add a trade (see your risk)",
+      hi: "एक सौदा जोड़ें (जोखिम देखें)",
       href: ROUTES.portfolio,
       icon: Wallet,
       done: transactions.data ? transactions.data.pagination.total > 0 : null,
@@ -71,6 +81,7 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
     {
       id: "copilot",
       label: "Ask the Copilot",
+      hi: "कोपायलट से पूछें",
       href: ROUTES.copilot,
       icon: Sparkles,
       done: conversations.data ? conversations.data.length > 0 : null,
@@ -78,6 +89,7 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
     {
       id: "document",
       label: "Upload a document",
+      hi: "एक डॉक्यूमेंट अपलोड करें",
       href: ROUTES.documents,
       icon: FileText,
       done: documents.data ? documents.data.length > 0 : null,
@@ -85,9 +97,34 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
     {
       id: "alert",
       label: "Set a price alert",
+      hi: "कीमत अलर्ट लगाएं",
       href: ROUTES.alerts,
       icon: Bell,
       done: alerts.data ? alerts.data.items.length > 0 : null,
+    },
+    {
+      id: "currency",
+      label: "Choose your currency",
+      hi: "अपनी करेंसी चुनें",
+      href: ROUTES.settings,
+      icon: Coins,
+      done: user ? user.displayCurrency !== "USD" : null,
+    },
+    {
+      id: "voice",
+      label: "Talk to your assistant",
+      hi: "अपने असिस्टेंट से बात करें",
+      href: ROUTES.settings,
+      icon: Mic,
+      done: voiceUsed,
+    },
+    {
+      id: "name",
+      label: "Name your assistant",
+      hi: "असिस्टेंट का नाम रखें",
+      href: ROUTES.settings,
+      icon: Tag,
+      done: user ? user.assistantName !== DEFAULT_ASSISTANT_NAME : null,
     },
   ];
 
@@ -127,7 +164,7 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
           />
         </div>
 
-        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-2">
           {items.map((item) => {
             const Icon = item.icon;
 
@@ -150,6 +187,11 @@ function ChecklistCard({ onHide }: { onHide: () => void }) {
                   </span>
                   <span className={cn("min-w-0 flex-1", item.done && "text-muted-foreground line-through")}>
                     {item.label}
+                    {hindi && (
+                      <span lang="hi" className="block text-xs text-muted-foreground">
+                        {item.hi}
+                      </span>
+                    )}
                     <span className="sr-only">{item.done ? " (done)" : item.done === null ? "" : " (to do)"}</span>
                   </span>
                   {!item.done && <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />}

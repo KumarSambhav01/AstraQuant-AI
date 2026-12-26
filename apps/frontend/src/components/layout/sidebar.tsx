@@ -39,14 +39,14 @@ export const MAIN_NAV: NavItem[] = [
   { label: "Portfolio", href: ROUTES.portfolio, icon: BriefcaseBusiness, tour: "nav-portfolio" },
   { label: "Watchlist", href: ROUTES.watchlist, icon: Star, tour: "nav-watchlist" },
   { label: "News", href: ROUTES.news, icon: Newspaper },
-  { label: "Research", href: ROUTES.research, icon: Search },
+  { label: "Research", href: ROUTES.research, icon: Search, tour: "nav-research" },
   { label: "Documents", href: ROUTES.documents, icon: FileText, tour: "nav-documents" },
-  { label: "Alerts", href: ROUTES.notifications, icon: Bell },
+  { label: "Alerts", href: ROUTES.notifications, icon: Bell, tour: "nav-alerts" },
 ];
 
 export const SECONDARY_NAV: NavItem[] = [
   { label: "AI Copilot", href: ROUTES.copilot, icon: Sparkles, tour: "nav-copilot" },
-  { label: "Settings", href: ROUTES.settings, icon: Settings },
+  { label: "Settings", href: ROUTES.settings, icon: Settings, tour: "nav-settings" },
 ];
 
 export const isActivePath = (pathname: string, href: string) =>

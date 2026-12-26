@@ -14,7 +14,8 @@ import type { VoiceFormKind } from "@/lib/voice/voice-commands";
 const PLAYER_ID = "voice-form";
 /** Tries per question before the user is asked to type the answer instead. */
 const MAX_TRIES = 3;
-const CANCEL = /^(?:stop|cancel|quit|exit|never mind|रुको|बंद करो|रद्द करो|कैंसल)$/i;
+// English, Hindi, Hinglish ("ruko") and English heard in Devanagari ("कैंसल", "बाय").
+const CANCEL = /^(?:stop|cancel|quit|exit|never mind|ruko|band karo|रुको|बंद करो|रद्द करो|कैंसल|स्टॉप)$/i;
 
 export type FillPhase = "idle" | "speaking" | "listening" | "checking" | "waiting" | "review" | "manual";
 
@@ -52,10 +53,10 @@ interface Options {
 
 // --------------------------------------------------------------- parsers
 
-const BUY = /\b(?:buy|bought|purchase|purchased|bye)\b|खरीद/i;
-const SELL = /\b(?:sell|sold|cell)\b|बेच/i;
-const ABOVE = /\b(?:above|over|up|rises?|higher|more)\b|ऊपर|ज़?्यादा/i;
-const BELOW = /\b(?:below|under|down|falls?|drops?|lower|less)\b|नीचे|कम|गिर/i;
+const BUY = /\b(?:buy|bought|purchase|purchased|bye|kharid\w*|khareed\w*)\b|खरीद|बाय|बॉट/i;
+const SELL = /\b(?:sell|sold|cell|bech\w*)\b|बेच|सेल|सोल्ड/i;
+const ABOVE = /\b(?:above|over|up|rises?|higher|more|upar|zyada|jyada)\b|ऊपर|ज़?्यादा|अबव|(?:^|\s)अप(?:\s|$)/i;
+const BELOW = /\b(?:below|under|down|falls?|drops?|lower|less|neeche|niche|kam)\b|नीचे|कम|गिर|बिलो|डाउन/i;
 
 export const parseNumberAnswer = async (spoken: string): Promise<ParsedAnswer | null> => {
   const value = parseSpokenNumber(spoken);

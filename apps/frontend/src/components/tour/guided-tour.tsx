@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Compass, X } from "lucide-react";
 
+import { SpotIllustration } from "@/components/common/illustration";
 import { findTourTarget, TOUR_STEPS } from "@/components/tour/tour-steps";
 import { Button } from "@/components/ui/button";
 import {
@@ -91,7 +92,8 @@ function TourOffer() {
           </div>
           <DialogTitle>Welcome to AstraQuant AI</DialogTitle>
           <DialogDescription>
-            A quick look at search, your watchlist and portfolio, currency, the AI Copilot and documents.
+            Eight quick stops: search, portfolio and risk, currency, research, alerts, the AI Copilot, voice, and
+            your assistant&apos;s name.
           </DialogDescription>
         </DialogHeader>
         <DialogFooter>
@@ -107,7 +109,7 @@ function TourOffer() {
   );
 }
 
-/** The 6-step spotlight tour over the real controls. */
+/** The 8-step spotlight tour over the real controls. */
 function TourSteps() {
   const { active, step, goTo, stop } = useTourStore();
   const save = useSaveTourStatus();
@@ -118,6 +120,7 @@ function TourSteps() {
   const bodyId = useId();
 
   const current = TOUR_STEPS[step];
+  const voiceLanguage = useVoiceStore((s) => s.language);
   const last = step === TOUR_STEPS.length - 1;
   const voiceHelp = useAuthStore((s) => s.user?.voiceHelp ?? false);
 
@@ -233,6 +236,8 @@ function TourSteps() {
   }
 
   const body = spot?.viaMenu ? `${current.body} Tap More to find ${current.title}.` : current.body;
+  // Hindi under the English when the voice language is Hindi.
+  const hindiStep = voiceLanguage === "hi-IN" ? TOUR_HINDI[current.id] : undefined;
 
   return (
     <div className="fixed inset-0 z-[60]" role="presentation">
@@ -263,7 +268,8 @@ function TourSteps() {
         )}
       >
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <SpotIllustration icon={current.icon} compact className="-ml-1" />
+          <div className="min-w-0 flex-1">
             <p className="text-xs font-medium text-highlight-text">
               Step {step + 1} of {TOUR_STEPS.length}
             </p>
@@ -279,6 +285,11 @@ function TourSteps() {
         <p id={bodyId} className="mt-2 text-sm text-muted-foreground" aria-live="polite">
           {body}
         </p>
+        {hindiStep && (
+          <p lang="hi" className="mt-1.5 text-sm text-muted-foreground">
+            {hindiStep.body}
+          </p>
+        )}
 
         <div className="mt-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-1.5" aria-hidden>

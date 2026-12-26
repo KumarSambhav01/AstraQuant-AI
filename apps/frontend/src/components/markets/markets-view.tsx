@@ -2,7 +2,7 @@
 
 import { InfoTip } from "@/components/common/info-tip";
 import { QueryError } from "@/components/common/query-error";
-import { GLOSSARY } from "@/lib/glossary";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
 import { EtfCards } from "@/components/markets/etf-cards";
@@ -63,7 +63,7 @@ export function MarketsView() {
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="etf-heading" className="flex items-center gap-1.5 text-lg font-semibold">
                 Index ETFs
-                <InfoTip label="ETF">{GLOSSARY.etf}</InfoTip>
+                <InfoTip label="ETF" hi={GLOSSARY_HI.etf}>{GLOSSARY.etf}</InfoTip>
               </h2>
               <p className="text-xs text-muted-foreground">
                 Exchange-traded funds that track an index, not the index values.
@@ -77,8 +77,11 @@ export function MarketsView() {
           {(overview.data.indices?.length ?? 0) > 0 && (
             <section aria-labelledby="india-heading" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 id="india-heading" className="text-lg font-semibold">
+                <h2 id="india-heading" className="flex items-center gap-2 text-lg font-semibold">
                   Indian indices
+                  <InfoTip label="NIFTY 50 and SENSEX" hi={GLOSSARY_HI.indices}>
+                    {GLOSSARY.indices}
+                  </InfoTip>
                 </h2>
                 <p className="text-xs text-muted-foreground">NSE and BSE benchmark levels, in points.</p>
               </div>

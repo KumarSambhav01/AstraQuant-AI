@@ -63,9 +63,14 @@ export enum AiReplyLanguage {
   EN_IN = 'en-IN',
   EN_US = 'en-US',
   HI_IN = 'hi-IN',
+  /** Reply in the language of the question (see ai-language.ts). */
+  AUTO = 'auto',
 }
 
-const LANGUAGE_RULES: Record<AiReplyLanguage, string> = {
+/** A language an answer is actually written in. */
+export type ConcreteReplyLanguage = Exclude<AiReplyLanguage, AiReplyLanguage.AUTO>;
+
+const LANGUAGE_RULES: Record<ConcreteReplyLanguage, string> = {
   [AiReplyLanguage.EN_IN]: 'Write in clear English.',
   [AiReplyLanguage.EN_US]: 'Write in clear English.',
   [AiReplyLanguage.HI_IN]:
@@ -73,7 +78,7 @@ const LANGUAGE_RULES: Record<AiReplyLanguage, string> = {
 };
 
 /** The language block of the system prompt. Symbols and figures never change. */
-export const languageRules = (language: AiReplyLanguage): string[] => [
+export const languageRules = (language: ConcreteReplyLanguage): string[] => [
   'Language rules:',
   `- ${LANGUAGE_RULES[language]}`,
   '- Keep ticker symbols (AAPL, RELIANCE.NS), company names, numbers, currency symbols, percentages and dates exactly as they appear in the data. Never translate or convert them.',
@@ -193,6 +198,27 @@ export const buildExplainRequest = (
       : `Answer in at most ${EXPLAIN_MAX_WORDS} words, for a beginner, in 2–4 short sentences or bullets. No headings, no tables, no links. If data is unavailable, say so briefly. No buy, sell or hold advice.`,
   ].join('\n');
 
+/**
+ * What the app can do and how, for "what can you do?" and "how do I add a
+ * stock?". Keep in step with the frontend tour, help menu and "What's new".
+ */
+export const APP_GUIDE: readonly string[] = [
+  'App guide (answer questions about using AstraQuant only from this list; never invent features, buttons or pages):',
+  '- Search: the search box at the top finds US, NSE (.NS) and BSE (.BO) stocks by name or ticker.',
+  '- Watchlist: on the Watchlist page type a symbol and tap "Add to watchlist", or tap "Add to watchlist" on a stock page, or say "add Apple to my watchlist".',
+  '- Portfolio: Portfolio → "Add transaction" records a buy or sell (symbol, quantity, price, date, fees). It shows value, profit and loss, allocation and history. The Risk tab shows the largest holding, concentration (HHI), industry exposure and a beta-based market-fall estimate.',
+  '- Price alerts: on a stock page tap "Set price alert", or use the Alerts tab of Notifications; choose above or below and a target price. Alerts are checked about every 5 minutes while the app runs and notify once (bell icon).',
+  '- Markets: US market status, index ETFs, NIFTY 50 and SENSEX, top movers among 20 large US companies, and an earnings calendar.',
+  '- Research: search a US company for its profile, key numbers, analyst ratings, peers, next earnings and an optional AI brief. Research and company news are not available for Indian stocks yet.',
+  '- News: For You (your holdings and watchlist), General, Forex, Crypto and Mergers.',
+  '- Documents: upload a text PDF (up to 10 MB), then tap "Ask about this document" to question it in the Copilot.',
+  '- Currency: the currency button at the top or Settings sets the currency every amount is shown in (converted at today\'s rate). Indian stocks are priced in INR.',
+  '- AI Copilot: chat about stocks, the portfolio, risk, the watchlist and documents, with live data.',
+  '- Voice: tap the round mic to talk to the assistant: open pages ("open portfolio"), "explain this page", search, or ask anything. Settings → Voice sets the language (Auto, English or Hindi) and the assistant\'s name. "Answer when I say its name" (hands-free) is optional and off by default.',
+  '- Voice forms: say "I bought 10 Apple at 180", "set an alert for Tesla above 250" or "add Apple to my watchlist"; the assistant fills the form, asks for missing details and reads it back. The user must tap Save: voice never saves or deletes.',
+  '- Voice help: Settings → Voice help reads pages and buttons aloud with larger text. The "?" menu at the top replays the tour and shows the Get started checklist and What\'s new.',
+];
+
 /** Extra system-prompt block for answers that are read aloud by the voice assistant. */
 export interface AiVoiceOptions {
   /** The user's name for the assistant: validated letters only, still quoted as data. */
@@ -211,7 +237,7 @@ export const voiceRules = ({ assistantName }: AiVoiceOptions): string[] => [
 export const buildSystemPrompt = (
   today: string,
   scope: AiDocumentScope | null = null,
-  language: AiReplyLanguage = AiReplyLanguage.EN_IN,
+  language: ConcreteReplyLanguage = AiReplyLanguage.EN_IN,
   voice: AiVoiceOptions | null = null,
 ): string =>
   [
@@ -249,6 +275,8 @@ export const buildSystemPrompt = (
     voice
       ? 'Style: plain spoken sentences (see Voice rules). Mention the data time only if it is not today.'
       : 'Style: concise Markdown (short paragraphs, bullet lists, bold for key figures). No tables, no HTML. Mention the data time when quoting prices.',
+    '',
+    ...APP_GUIDE,
     '',
     ...languageRules(language),
     ...(voice ? ['', ...voiceRules(voice)] : []),

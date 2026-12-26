@@ -2,6 +2,7 @@ import { SectionBoundary } from "@/components/common/section-boundary";
 
 import { DashboardHero } from "@/components/dashboard/dashboard-hero";
 import { GetStartedChecklist } from "@/components/dashboard/get-started-checklist";
+import { WhatsNewCard } from "@/components/dashboard/whats-new-card";
 import { HealthCard } from "@/components/dashboard/health-card";
 import { LatestNews } from "@/components/dashboard/latest-news";
 import { MarketStatusStatCard } from "@/components/dashboard/market-status-stat-card";
@@ -25,6 +26,7 @@ export default function HomePage() {
       </SectionBoundary>
 
       <SectionBoundary label="Get started">
+        <WhatsNewCard />
         <GetStartedChecklist />
       </SectionBoundary>
 

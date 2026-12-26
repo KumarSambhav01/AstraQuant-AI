@@ -7,6 +7,9 @@ export const TOUR_STATUSES = ['pending', 'completed', 'skipped'] as const;
 export type TourStatus = (typeof TOUR_STATUSES)[number];
 
 /** The voice assistant's default name. */
+/** A "What's new" release key, e.g. 2026-12. */
+export const WHATS_NEW_KEY_PATTERN = /^[A-Za-z0-9._-]{1,20}$/;
+
 export const DEFAULT_ASSISTANT_NAME = 'Astra';
 
 /** 2–20 letters in any script (combining marks allowed for Devanagari etc.), no spaces, digits or symbols. */
@@ -91,6 +94,13 @@ export class User {
     default: false,
   })
   voiceWelcomeSeen!: boolean;
+
+  /** Release key of the last "What's new" card the user closed ('' = none yet). */
+  @Prop({
+    default: '',
+    maxlength: 20,
+  })
+  whatsNewSeen!: string;
 
   @Prop({
     default: true,

@@ -10,6 +10,8 @@ import { QueryError } from "@/components/common/query-error";
 import { AlertForm, ALERT_CHECK_NOTE } from "@/components/notifications/alert-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/common/info-tip";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Dialog,
@@ -148,7 +150,12 @@ export function AlertsPanel() {
     <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
       <Card className="h-fit">
         <CardHeader>
-          <CardTitle>New price alert</CardTitle>
+          <CardTitle className="flex items-center gap-2">
+            New price alert
+            <InfoTip label="Price alerts" hi={GLOSSARY_HI.priceAlert}>
+              {GLOSSARY.priceAlert}
+            </InfoTip>
+          </CardTitle>
           <CardDescription>
             {alerts.data
               ? `${alerts.data.activeCount} of ${alerts.data.maxActive} active alerts used.`

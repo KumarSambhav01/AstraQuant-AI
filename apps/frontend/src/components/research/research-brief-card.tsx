@@ -6,6 +6,8 @@ import { FormAlert } from "@/components/auth/form-alert";
 import { CopilotMarkdown } from "@/components/copilot/copilot-markdown-lazy";
 import { ListenButton } from "@/components/voice/listen-button";
 import { Button } from "@/components/ui/button";
+import { InfoTip } from "@/components/common/info-tip";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { useResearchBrief } from "@/hooks/use-research";
 import { getApiErrorMessages } from "@/lib/api";
@@ -22,6 +24,9 @@ export function ResearchBriefCard({ symbol }: { symbol: string }) {
         <CardTitle className="flex items-center gap-2">
           <Sparkles className="size-4 text-primary" aria-hidden />
           AI brief
+          <InfoTip label="AI brief" hi={GLOSSARY_HI.aiBrief}>
+            {GLOSSARY.aiBrief}
+          </InfoTip>
         </CardTitle>
         <CardDescription>
           Written by AI from this report and recent news only. Not investment advice; no buy or sell recommendations.

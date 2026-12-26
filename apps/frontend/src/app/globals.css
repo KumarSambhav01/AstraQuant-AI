@@ -617,6 +617,133 @@
 }
 
 /*
+ * Assistant orb (voice): a glowing sphere in brand colours. State via
+ * data-state; all movement is transform/opacity and stops with reduced motion.
+ */
+@layer components {
+.assistant-orb {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+}
+.assistant-orb-core,
+.assistant-orb-ring {
+  grid-area: 1 / 1;
+  border-radius: 9999px;
+}
+.assistant-orb-core {
+  width: 100%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 32% 28%, color-mix(in oklab, white 80%, transparent) 0 12%, transparent 34%),
+    radial-gradient(circle at 70% 75%, var(--highlight) 0 8%, transparent 45%),
+    conic-gradient(from 200deg, var(--primary), var(--brand-deep), var(--highlight), var(--primary));
+  box-shadow:
+    0 0 0.75rem color-mix(in oklab, var(--primary) 55%, transparent),
+    inset 0 0 0.5rem color-mix(in oklab, black 25%, transparent);
+  transition: transform 200ms ease-out, opacity 200ms ease-out;
+}
+.assistant-orb-ring {
+  width: 100%;
+  height: 100%;
+  border: 2px solid color-mix(in oklab, var(--primary) 60%, transparent);
+  opacity: 0;
+}
+.assistant-orb[data-state="waiting"] .assistant-orb-core {
+  opacity: 0.7;
+  transform: scale(0.85);
+}
+.assistant-orb[data-state="listening"] .assistant-orb-ring {
+  animation: orb-ring 1.4s ease-out infinite;
+}
+.assistant-orb[data-state="listening"] .assistant-orb-core {
+  animation: orb-breathe 1.4s ease-in-out infinite;
+}
+.assistant-orb[data-state="thinking"] .assistant-orb-core {
+  animation: orb-spin 2.4s linear infinite;
+}
+.assistant-orb[data-state="speaking"] .assistant-orb-core {
+  animation: orb-talk 0.6s ease-in-out infinite alternate;
+}
+}
+@keyframes orb-ring {
+  from {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+  to {
+    opacity: 0;
+    transform: scale(1.6);
+  }
+}
+@keyframes orb-breathe {
+  50% {
+    transform: scale(1.08);
+  }
+}
+@keyframes orb-spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+@keyframes orb-talk {
+  from {
+    transform: scale(0.94);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+/* Success tick after saving: circle draws, tick draws, then it fades. */
+.success-check circle {
+  stroke-dasharray: 76;
+  stroke-dashoffset: 76;
+  animation: check-draw 350ms ease-out forwards;
+}
+.success-check path {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: check-draw 250ms 250ms ease-out forwards;
+}
+.success-pop {
+  animation: success-pop 1.6s ease-out forwards;
+}
+@keyframes check-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes success-pop {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0.5rem) scale(0.9);
+  }
+  15%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -0.25rem) scale(0.98);
+  }
+}
+
+/* Small line illustrations (tour steps, empty states) float gently. */
+.illustration-float {
+  animation: illustration-float 4s ease-in-out infinite;
+}
+@keyframes illustration-float {
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+/*
  * Stat cards: as many columns as really fit (about 220 px each, at most 3),
  * so 3 on laptops, 2 on tablets, 2 or 1 on phones.
  */
@@ -653,5 +780,12 @@ main h1 {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  /* The saved tick stays still (its timer hides it). */
+  .success-pop {
+    animation: none !important;
+    transform: translateX(-50%);
   }
 }

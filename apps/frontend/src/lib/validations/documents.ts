@@ -1,6 +1,5 @@
 /** Mirrors the backend DocumentsModule limits. */
 export const DOCUMENT_MAX_BYTES = 10 * 1024 * 1024;
-export const DOCUMENT_MAX_PAGES = 100;
 
 /**
  * Quick client-side check before uploading. The backend checks again

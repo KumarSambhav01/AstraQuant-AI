@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FileSearch } from "lucide-react";
 
+import { InfoTip } from "@/components/common/info-tip";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { SymbolCombobox } from "@/components/research/symbol-combobox";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
@@ -19,7 +21,12 @@ export function ResearchHome() {
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Research</h1>
+        <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
+          Research
+          <InfoTip label="Indian stocks" hi={GLOSSARY_HI.indianStocks}>
+            {GLOSSARY.indianStocks}
+          </InfoTip>
+        </h1>
         <p className="mt-1 text-sm text-muted-foreground">
           Company profile, key metrics, analyst ratings, peers and earnings from Finnhub, plus an optional AI brief.
         </p>

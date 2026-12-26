@@ -12,7 +12,7 @@ import { usePortfolioRisk } from "@/hooks/use-portfolio";
 import { InfoTip } from "@/components/common/info-tip";
 import { Money } from "@/components/common/amount";
 import { useMoney } from "@/hooks/use-money";
-import { GLOSSARY } from "@/lib/glossary";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { formatPercent, formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import type { ConcentrationLevel, PortfolioRisk } from "@/types/risk";
@@ -40,14 +40,14 @@ function RiskStat({
   badge?: ReactNode;
   explanation: ReactNode;
   /** [term, plain-words explanation] for the "?" tip. */
-  tip?: [string, string];
+  tip?: [string, string, string?];
 }) {
   return (
     <Card size="sm">
       <CardHeader>
         <CardDescription className="flex items-center gap-1">
           {label}
-          {tip && <InfoTip label={tip[0]}>{tip[1]}</InfoTip>}
+          {tip && <InfoTip label={tip[0]} hi={tip[2]}>{tip[1]}</InfoTip>}
         </CardDescription>
         <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-number font-semibold tabular-nums">
           {value}
@@ -198,7 +198,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         />
         <RiskStat
           label="Concentration (HHI)"
-          tip={["HHI", GLOSSARY.hhi]}
+          tip={["HHI", GLOSSARY.hhi, GLOSSARY_HI.hhi]}
           value={concentration ? concentration.hhi.toLocaleString("en-US") : "—"}
           badge={
             concentration && (
@@ -215,7 +215,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         />
         <RiskStat
           label="Portfolio beta (estimate)"
-          tip={["Beta", GLOSSARY.beta]}
+          tip={["Beta", GLOSSARY.beta, GLOSSARY_HI.beta]}
           value={beta ? beta.value : "—"}
           explanation={
             betaNumber !== null

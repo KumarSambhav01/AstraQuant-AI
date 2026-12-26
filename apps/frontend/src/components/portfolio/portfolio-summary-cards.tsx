@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 
 import { InfoTip } from "@/components/common/info-tip";
 import { PnlValue } from "@/components/portfolio/pnl-value";
-import { GLOSSARY } from "@/lib/glossary";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Money } from "@/components/common/amount";
@@ -18,16 +18,17 @@ interface SummaryTileProps {
   hint: string;
   /** Plain-words "?" explanation. */
   tip?: string;
+  tipHi?: string;
   children: ReactNode;
 }
 
-function SummaryTile({ title, hint, tip, children }: SummaryTileProps) {
+function SummaryTile({ title, hint, tip, tipHi, children }: SummaryTileProps) {
   return (
     <Card size="sm">
       <CardHeader>
         <CardTitle className="eyebrow flex items-center gap-1">
           {title}
-          {tip && <InfoTip label={title}>{tip}</InfoTip>}
+          {tip && <InfoTip label={title} hi={tipHi}>{tip}</InfoTip>}
         </CardTitle>
       </CardHeader>
       <CardContent>
@@ -75,11 +76,11 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
         <Money value={totals.currentValue} />
       </SummaryTile>
 
-      <SummaryTile title="Unrealised P/L" hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl}>
+      <SummaryTile title="Unrealised P/L" hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl} tipHi={GLOSSARY_HI.unrealisedPnl}>
         <PnlValue amount={totals.unrealizedPnl} />
       </SummaryTile>
 
-      <SummaryTile title="Realised P/L" hint="Locked in by sells" tip={GLOSSARY.realisedPnl}>
+      <SummaryTile title="Realised P/L" hint="Locked in by sells" tip={GLOSSARY.realisedPnl} tipHi={GLOSSARY_HI.realisedPnl}>
         <PnlValue amount={totals.realizedPnl} />
       </SummaryTile>
 

@@ -9,7 +9,7 @@ import type {
   VoiceAskPayload,
   VoiceAskResult,
 } from "@/types/ai";
-import type { VoiceLanguage } from "@/store/voice.store";
+import type { VoiceMode } from "@/store/voice.store";
 
 /** Gemini may run several tool rounds; the backend gives up after 45 s. */
 const SEND_TIMEOUT_MS = 60_000;
@@ -29,11 +29,11 @@ export const aiService = {
 
   /** First message: the conversation is created only if an answer arrives. */
   /** With documentId the conversation only searches that document. */
-  /** `language` = the voice setting; the answer comes back in it (symbols and figures unchanged). */
+  /** `language` = the voice setting (auto = the question's language); the result says which was used. */
   startConversation: (
     content: string,
     documentId?: string,
-    language?: VoiceLanguage,
+    language?: VoiceMode,
   ): Promise<CopilotSendResult> =>
     unwrap(
       apiClient.post<ApiResponse<CopilotSendResult>>(
@@ -43,7 +43,7 @@ export const aiService = {
       ),
     ),
 
-  sendMessage: (id: string, content: string, language?: VoiceLanguage): Promise<CopilotSendResult> =>
+  sendMessage: (id: string, content: string, language?: VoiceMode): Promise<CopilotSendResult> =>
     unwrap(
       apiClient.post<ApiResponse<CopilotSendResult>>(
         `${path(id)}/messages`,

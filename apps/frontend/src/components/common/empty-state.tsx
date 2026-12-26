@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { LucideIcon } from "lucide-react";
 
+import { SpotIllustration } from "@/components/common/illustration";
 import { cn } from "@/lib/utils";
 
 interface EmptyStateProps {
@@ -15,7 +16,7 @@ interface EmptyStateProps {
 }
 
 /**
- * Shared empty state: an icon on a soft brand tile with rings, a short title,
+ * Shared empty state: a small illustration around the icon, a short title,
  * one sentence on what to do next and the action that does it.
  */
 export function EmptyState({ icon: Icon, title, description, action, className, compact = false }: EmptyStateProps) {
@@ -27,15 +28,7 @@ export function EmptyState({ icon: Icon, title, description, action, className, 
         className,
       )}
     >
-      <div className="relative mb-4">
-        <span
-          aria-hidden
-          className="absolute inset-0 -m-3 rounded-[1.4rem] bg-primary/5 ring-1 ring-primary/10"
-        />
-        <div className="relative flex size-12 items-center justify-center rounded-2xl bg-primary/10 text-primary ring-1 ring-primary/20">
-          <Icon className="size-5" aria-hidden />
-        </div>
-      </div>
+      <SpotIllustration icon={Icon} compact={compact} className="mb-4" />
 
       <p className="font-semibold tracking-tight">{title}</p>
 

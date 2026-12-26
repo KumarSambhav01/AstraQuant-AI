@@ -2,12 +2,16 @@
 
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { Loader2, MessageSquareText, Mic, RotateCcw, Square, Volume2, X } from "lucide-react";
+import { MessageSquareText, Mic, RotateCcw, Square, Volume2, X } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { AssistantOrb, type OrbState } from "@/components/voice/assistant-orb";
 import { MicToggle, VOICE_PRIVACY_NOTE, useVoiceNotice } from "@/components/voice/mic-toggle";
 import { ROUTES } from "@/constants/routes";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
+import { useWakeWord } from "@/hooks/use-wake-word";
+import { playChime } from "@/lib/voice/chime";
+import { replyLanguageFor, textLanguage } from "@/lib/voice/language";
 import { getApiErrorMessages } from "@/lib/api";
 import { usePageTabStore, pageContextFor, type PageContext } from "@/lib/voice/page-context";
 import { VOICE_ERROR_MESSAGES } from "@/lib/voice/speech-api";
@@ -24,7 +28,7 @@ import { cn } from "@/lib/utils";
 import { aiService } from "@/services/ai.service";
 import { useAssistantStore, type VoiceFormPrefill } from "@/store/assistant.store";
 import { useAuthStore } from "@/store/auth.store";
-import { useVoiceStore } from "@/store/voice.store";
+import { VOICE_MODES, useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
 
 type Phase = "idle" | "listening" | "thinking" | "speaking" | "done";
 
@@ -36,6 +40,8 @@ interface Reply {
   speakable: boolean;
   /** An error message (shown in the error colour). */
   error?: boolean;
+  /** Language it is written in (Replay reads it with that voice). */
+  language?: VoiceLanguage;
 }
 
 /** The player id of the assistant's own speech (Listen buttons elsewhere use other ids). */
@@ -88,13 +94,15 @@ export function VoiceAssistant() {
   const player = useSyncExternalStore(speechPlayer.subscribe, speechPlayer.getSnapshot, speechPlayer.getServerSnapshot);
   const speaking = player.ownerId === PLAYER_ID && player.status !== "idle";
 
-  const language = () => useVoiceStore.getState().language;
+  /** Language of the request being handled: replies to it are spoken in it. */
+  const currentLanguage = useRef<VoiceLanguage | null>(null);
+  const language = (): VoiceLanguage => currentLanguage.current ?? useVoiceStore.getState().language;
 
   const context = (): PageContext | null =>
     pageContextFor(pathname, currentSearch(), usePageTabStore.getState().tab);
 
   /** Speaks (if the setting is on) and reports blocked autoplay / missing Hindi voice. */
-  const speak = useCallback(async (text: string, force = false): Promise<SpeakOutcome | "off"> => {
+  const speak = useCallback(async (text: string, force = false, lang?: VoiceLanguage): Promise<SpeakOutcome | "off"> => {
     const voice = useVoiceStore.getState();
 
     if (!force && !voice.speakAnswers) return "off";
@@ -103,7 +111,9 @@ export function VoiceAssistant() {
     setNoVoice(false);
     setPhase("speaking");
 
-    const outcome = await speechPlayer.speak(PLAYER_ID, text, voice.language, voice.rate);
+    // The reply's own language, else whatever script the text is in.
+    const spokenIn = lang ?? textLanguage(text, voice.language);
+    const outcome = await speechPlayer.speak(PLAYER_ID, text, spokenIn, voice.rate);
 
     if (outcome === "blocked") setBlocked(true);
     if (outcome === "no-voice") setNoVoice(true);
@@ -114,10 +124,12 @@ export function VoiceAssistant() {
 
   const show = useCallback(
     async (next: Reply, options: { thenListen?: boolean } = {}) => {
-      setReply(next);
+      const withLanguage = { ...next, language: next.language ?? currentLanguage.current ?? undefined };
+
+      setReply(withLanguage);
       setPhase("done");
 
-      const outcome = await speak(next.text);
+      const outcome = await speak(withLanguage.text, false, withLanguage.language);
 
       if (options.thenListen && (outcome === "ended" || outcome === "off" || outcome === "no-voice")) {
         listenAgain.current();
@@ -231,10 +243,15 @@ export function VoiceAssistant() {
     const signal = newRequest();
 
     try {
-      const result = await aiService.explainPageSpoken({ page: ctx.page, symbol: ctx.symbol, language: lang }, signal);
+      // Auto: the server answers in the language of the question (sent only to pick it).
+      const result = await aiService.explainPageSpoken(
+        { page: ctx.page, symbol: ctx.symbol, language: useVoiceStore.getState().mode, question: question.slice(0, 500) },
+        signal,
+      );
 
+      useVoiceStore.getState().noteReplyLanguage(result.language);
       useAssistantStore.getState().pushExchange(question, result.text);
-      await show({ question, text: result.text, speakable: true });
+      await show({ question, text: result.text, speakable: true, language: result.language ?? lang });
     } catch (error) {
       if (signal.aborted) return;
       await show({ question, text: getApiErrorMessages(error).join(" "), speakable: true, error: true });
@@ -253,14 +270,16 @@ export function VoiceAssistant() {
         {
           message: question.slice(0, 500),
           ...(ctx ? { page: ctx.page, ...(ctx.symbol ? { symbol: ctx.symbol } : {}) } : {}),
-          language: lang,
+          language: useVoiceStore.getState().mode,
           history: useAssistantStore.getState().history,
         },
         signal,
       );
 
+      // The server says which language it answered in; the matching voice reads it.
+      useVoiceStore.getState().noteReplyLanguage(result.language);
       useAssistantStore.getState().pushExchange(question, result.text);
-      await show({ question, text: result.text, speakable: true });
+      await show({ question, text: result.text, speakable: true, language: result.language ?? lang });
     } catch (error) {
       if (signal.aborted) return;
       await show({ question, text: getApiErrorMessages(error).join(" "), speakable: true, error: true });
@@ -285,8 +304,12 @@ export function VoiceAssistant() {
   };
 
   const handle = async (spoken: string) => {
-    const lang = language();
     const question = stripAssistantName(spoken, name);
+    const voiceState = useVoiceStore.getState();
+
+    // English or Hindi (or a mix): short replies follow the question; "answer in English" wins once.
+    currentLanguage.current = replyLanguageFor(question || spoken, voiceState.mode, voiceState.language);
+    const lang = language();
 
     if (!question) {
       await show({ question: null, text: say(lang, `Yes? I'm ${name}. How can I help?`, `जी? मैं ${name} हूं। बताइए, क्या मदद करूं?`), speakable: true });
@@ -396,7 +419,7 @@ export function VoiceAssistant() {
   };
 
   const replay = () => {
-    if (reply) void speak(reply.text, true);
+    if (reply) void speak(reply.text, true, reply.language);
   };
 
   const openInCopilot = () => {
@@ -411,10 +434,54 @@ export function VoiceAssistant() {
   // A page change ends listening (shell); an open request keeps going.
   useEffect(() => () => request.current?.abort(), []);
 
-  if (!voice.supported || formFilling) return null;
-
   // Listening comes straight from the recogniser; the rest is our own state.
   const phase: Phase = voice.listening ? "listening" : rawPhase;
+
+  // ------------------------------------------------------------ hands-free
+
+  const wakeWord = useVoiceStore((s) => s.wakeWord);
+  const mode = useVoiceStore((s) => s.mode);
+  const handleRef = useRef(handle);
+  const listenRef = useRef(listen);
+
+  useEffect(() => {
+    handleRef.current = handle;
+    listenRef.current = listen;
+  });
+
+  const onWake = useCallback((rest: string) => {
+    playChime();
+    // Give the name listener a moment to release the microphone.
+    window.setTimeout(() => {
+      if (rest) {
+        setOpen(true);
+        void handleRef.current(rest);
+      } else {
+        listenRef.current();
+      }
+    }, 350);
+  }, []);
+
+  const wake = useWakeWord({
+    enabled: wakeWord,
+    // Paused while anything listens or speaks (never hears our own voice), and while a form is filled by voice.
+    busy: voice.listening || phase === "thinking" || player.status !== "idle" || formFilling,
+    name,
+    onWake,
+  });
+
+  if (!voice.supported || formFilling) return null;
+
+  const orbState: OrbState =
+    phase === "listening"
+      ? "listening"
+      : phase === "thinking"
+        ? "thinking"
+        : speaking
+          ? "speaking"
+          : wake.state === "listening"
+            ? "waiting"
+            : "idle";
   const live = voice.listening ? [voice.finalText, voice.interim].filter(Boolean).join(" ") : "";
   const busy = phase === "thinking";
   const showPanel = open;
@@ -436,12 +503,30 @@ export function VoiceAssistant() {
           )}
         >
           <div className="flex items-center justify-between gap-2">
-            <p className="flex items-center gap-2 font-semibold">
-              <span aria-hidden className="flex size-7 items-center justify-center rounded-full bg-primary/10 text-primary">
-                <Mic className="size-4" />
-              </span>
+            <p className="flex items-center gap-2.5 font-semibold">
+              <AssistantOrb state={orbState} className="size-8" />
               {name}
             </p>
+            {/* Quick language switch (same setting as Settings → Voice). */}
+            <div role="radiogroup" aria-label="Reply language" className="ml-auto flex rounded-lg bg-muted p-0.5 text-xs">
+              {VOICE_MODES.map(({ value, label, hint }) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === value}
+                  title={hint}
+                  lang={value === "hi-IN" ? "hi" : undefined}
+                  onClick={() => useVoiceStore.getState().setMode(value)}
+                  className={cn(
+                    "min-h-8 rounded-md px-2 font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    mode === value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {value === "hi-IN" ? "हिन्दी" : label}
+                </button>
+              ))}
+            </div>
             <Button type="button" variant="ghost" size="icon-sm" onClick={close} aria-label={`Close ${name}`}>
               <X />
             </Button>
@@ -464,14 +549,16 @@ export function VoiceAssistant() {
                 </p>
               </div>
             ) : phase === "thinking" ? (
-              <p className="flex items-center gap-2">
-                <Loader2 className="size-4 animate-spin" aria-hidden />
-                Thinking…
-              </p>
+              <p className="text-muted-foreground">Thinking…</p>
             ) : reply ? (
               <div className="space-y-2">
                 {reply.question && <p className="text-muted-foreground">“{reply.question}”</p>}
-                <p className={cn("text-base leading-relaxed", reply.error && "text-destructive")}>{reply.text}</p>
+                <p
+                  lang={reply.language === "hi-IN" ? "hi" : undefined}
+                  className={cn("text-base leading-relaxed", reply.error && "text-destructive")}
+                >
+                  {reply.text}
+                </p>
               </div>
             ) : (
               <p className="text-muted-foreground">Hi, I&apos;m {name}. Tap the mic and speak.</p>
@@ -535,10 +622,48 @@ export function VoiceAssistant() {
       )}
 
       <div
-        className={cn("fixed right-4 z-30 md:right-6", showPanel && "max-md:hidden")}
+        className={cn("fixed right-4 z-30 flex items-center gap-2 md:right-6", showPanel && "max-md:hidden")}
         style={{ bottom: "calc(var(--app-bottom) + 1rem)" }}
       >
-        <div data-tour="voice" className="rounded-full">
+        {wake.state !== "off" && wake.state !== "blocked" && (
+          // Always visible while hands-free is on, with a one-tap off.
+          <div
+            role="status"
+            className="flex items-center gap-1 rounded-full bg-popover py-1 pr-1 pl-2.5 text-xs font-medium elevation-lift ring-1 ring-border"
+          >
+            <span
+              aria-hidden
+              className={cn(
+                "size-2 rounded-full",
+                wake.state === "listening" ? "animate-pulse bg-gain" : "bg-muted-foreground",
+              )}
+            />
+            {wake.state === "listening" ? (
+              <span>Listening for {name}</span>
+            ) : wake.state === "idle" ? (
+              <button type="button" onClick={wake.resume} className="min-h-8 rounded-full px-1 underline-offset-4 hover:underline">
+                Paused (idle) · Resume
+              </button>
+            ) : (
+              <span className="text-muted-foreground">{name} paused</span>
+            )}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="rounded-full"
+              aria-label={`Stop listening for ${name}`}
+              onClick={() => useVoiceStore.getState().setWakeWord(false)}
+            >
+              <X />
+            </Button>
+          </div>
+        )}
+        <div data-tour="voice" className="relative rounded-full">
+          <AssistantOrb
+            state={orbState}
+            className="pointer-events-none absolute -inset-1 size-auto opacity-60 [&_.assistant-orb-core]:opacity-40"
+          />
           <MicToggle
             listening={voice.listening}
             onToggle={onMic}

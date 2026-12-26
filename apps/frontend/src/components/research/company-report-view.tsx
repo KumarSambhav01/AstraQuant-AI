@@ -20,7 +20,7 @@ import { getErrorStatus } from "@/hooks/use-stocks";
 import { useMoney } from "@/hooks/use-money";
 import { getApiErrorMessages } from "@/lib/api";
 import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
-import { GLOSSARY } from "@/lib/glossary";
+import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import {
   formatDateOnly,
   formatMillions,
@@ -61,13 +61,13 @@ function Stat({
   value: ReactNode;
   hint?: string;
   /** [term, plain-words explanation] for the "?" tip. */
-  tip?: [string, string];
+  tip?: [string, string, string?];
 }) {
   return (
     <div className="rounded-lg border p-3">
       <dt className="flex items-center gap-1 text-xs text-muted-foreground">
         {label}
-        {tip && <InfoTip label={tip[0]}>{tip[1]}</InfoTip>}
+        {tip && <InfoTip label={tip[0]} hi={tip[2]}>{tip[1]}</InfoTip>}
       </dt>
       <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
       {hint && <dd className="mt-0.5 text-[11px] text-muted-foreground">{hint}</dd>}
@@ -177,13 +177,13 @@ function ReportBody({ report }: { report: CompanyReport }) {
         <CardContent>
           {metrics ? (
             <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
-              <Stat label="P/E (TTM)" value={formatNumber(metrics.peTTM)} tip={["P/E", GLOSSARY.pe]} />
+              <Stat label="P/E (TTM)" value={formatNumber(metrics.peTTM)} tip={["P/E", GLOSSARY.pe, GLOSSARY_HI.pe]} />
               <Stat label="Forward P/E" value={formatNumber(metrics.forwardPE)} />
               <Stat label="P/B" value={formatNumber(metrics.pb)} />
               <Stat label="P/S (TTM)" value={formatNumber(metrics.psTTM)} />
               <Stat label="EPS (TTM)" value={price(metrics.epsTTM)} />
               <Stat label="Dividend yield" value={formatOptionalPercent(metrics.dividendYield)} />
-              <Stat label="Beta" value={formatNumber(metrics.beta)} tip={["Beta", GLOSSARY.beta]} />
+              <Stat label="Beta" value={formatNumber(metrics.beta)} tip={["Beta", GLOSSARY.beta, GLOSSARY_HI.beta]} />
               <Stat label="Avg. volume (10 day)" value={formatMillions(metrics.averageVolume10Day)} />
               <Stat
                 label="52-week high"

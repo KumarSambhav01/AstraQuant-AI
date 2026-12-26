@@ -12,7 +12,7 @@ import {
   type VoiceErrorKind,
 } from "@/lib/voice/speech-api";
 import { speechPlayer } from "@/lib/voice/speech-player";
-import { useVoiceStore } from "@/store/voice.store";
+import { recognitionLanguage, useVoiceStore } from "@/store/voice.store";
 
 const noop = () => () => {};
 
@@ -85,7 +85,8 @@ export function useSpeechRecognition({ continuous = false, onResult, onEnd }: Op
     // Don't talk over the user, and don't let the mic hear our own speech.
     speechPlayer.stop();
 
-    recognition.lang = useVoiceStore.getState().language;
+    // Auto listens in hi-IN (it also writes English, in Devanagari); the server picks the reply language.
+    recognition.lang = recognitionLanguage(useVoiceStore.getState().mode);
     recognition.continuous = continuous;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;

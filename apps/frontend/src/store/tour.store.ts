@@ -13,6 +13,9 @@ interface TourState {
   goTo: (step: number) => void;
   stop: () => void;
   handleOffer: () => void;
+  /** "What's new" reopened from the ? menu (this session only). */
+  whatsNewOpen: boolean;
+  setWhatsNewOpen: (open: boolean) => void;
 }
 
 /** Client-only tour state; whether it was finished is saved on the user profile. */
@@ -26,4 +29,6 @@ export const useTourStore = create<TourState>()((set) => ({
   goTo: (step) => set({ step }),
   stop: () => set({ active: false, step: 0 }),
   handleOffer: () => set({ offerHandled: true }),
+  whatsNewOpen: false,
+  setWhatsNewOpen: (whatsNewOpen) => set({ whatsNewOpen }),
 }));

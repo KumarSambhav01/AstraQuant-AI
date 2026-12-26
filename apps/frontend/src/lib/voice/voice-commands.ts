@@ -93,6 +93,7 @@ const FORM_WORDS = new Set([
   "सेट", "बनाओ", "जब", "ऊपर", "नीचे", "से", "ज़्यादा", "ज्यादा", "कम", "जाए", "जाये", "हो", "पर", "के", "का", "की", "को",
   "शेयर", "शेयर्स", "खरीदे", "खरीदा", "खरीदो", "खरीदें", "बेचे", "बेचा", "बेचो", "बेचें", "मैंने", "ने", "रुपये", "रुपए",
   "डॉलर", "भाव", "दाम", "कीमत", "तो", "अगर", "मुझे", "दें", "देना", "दो", "कर", "दीजिए", "ट्रांजैक्शन", "सौदा", "लिखो", "बताना", "बताओ", "पार", "गिरे", "गिर", "मेरी", "मेरा", "मेरे",
+  "दिए", "दिया", "लिए", "लिया", "बेच",
 ]);
 
 function normalise(text: string): string {
@@ -126,7 +127,8 @@ function numbersIn(words: string[]): { value: string; start: number; end: number
 
     for (let j = Math.min(words.length, i + 6); j > i; j--) {
       const slice = words.slice(i, j);
-      if (!slice.every((w) => NUMBER_WORD.test(w))) continue;
+      // Form words ("शेयर") are never part of a number: "10 शेयर 180" is two numbers.
+      if (!slice.every((w) => NUMBER_WORD.test(w) && !FORM_WORDS.has(w))) continue;
 
       const value = parseSpokenNumber(slice.join(" "));
       if (value !== null) {
@@ -218,9 +220,7 @@ export function stripAssistantName(spoken: string, name: string): string {
   return after.replace(/^[\s,.!?।:;-]+/u, "").trim();
 }
 
-/** Turns one spoken sentence into a safe action. */
-export function parseVoiceCommand(spoken: string): VoiceCommand {
-  const text = normalise(spoken);
+function parseOne(spoken: string, text: string): VoiceCommand {
 
   if (!text) return { kind: "question", text: spoken.trim() };
   if (STOP.test(text)) return { kind: "stop" };
@@ -250,6 +250,61 @@ export function parseVoiceCommand(spoken: string): VoiceCommand {
   }
 
   return { kind: "question", text: spoken.trim() };
+}
+
+/**
+ * Mixed Hindi and English: a hi-IN recogniser writes English words in
+ * Devanagari ("ओपन सेटिंग्स") and people mix scripts ("Apple ke 10 shares
+ * kharide"). Each sentence is also tried with those words mapped to one
+ * language, so the same patterns match.
+ */
+const DEVANAGARI_ENGLISH: Record<string, string> = Object.fromEntries(
+  (
+    "ओपन:open शो:show मी:me गो:go टू:to एक्सप्लेन:explain दिस:this द:the पेज:page स्क्रीन:screen सर्च:search " +
+    "फाइंड:find फॉर:for ऐड:add माय:my वॉचलिस्ट:watchlist पोर्टफोलियो:portfolio सेटिंग्स:settings सेटिंग:settings " +
+    "मार्केट:market मार्केट्स:markets न्यूज़:news न्यूज:news अलर्ट:alert अलर्ट्स:alerts रिसर्च:research कोपायलट:copilot " +
+    "डॉक्यूमेंट्स:documents डॉक्यूमेंट:documents नोटिफिकेशंस:notifications नोटिफिकेशन:notifications बाय:buy बॉट:bought " +
+    "सेल:sell सोल्ड:sold शेयर्स:shares शेयर:shares एट:at अबव:above बिलो:below सेट:set व्हेन:when गोज़:goes अप:up " +
+    "डाउन:down इट:it आई:i स्टॉप:stop कैंसल:cancel वॉट:what व्हाट:what इज:is होम:home डैशबोर्ड:dashboard वॉइस:voice " +
+    "हेल्प:help ऑन:on ऑफ:off टर्न:turn प्राइस:price"
+  )
+    .split(" ")
+    .map((pair) => pair.split(":")),
+);
+const LATIN_HINDI: Record<string, string> = Object.fromEntries(
+  (
+    "kholo:खोलो kholiye:खोलिए dikhao:दिखाओ jao:जाओ chalo:चलो khojo:खोजो dhundo:ढूंढो karo:करो kharido:खरीदो " +
+    "kharide:खरीदे kharida:खरीदा khareede:खरीदे becho:बेचो beche:बेचे becha:बेचा lagao:लगाओ jodo:जोड़ो daalo:डालो " +
+    "dalo:डालो samjhao:समझाओ batao:बताओ ke:के ka:का ki:की ko:को mein:में pe:पर par:पर upar:ऊपर neeche:नीचे niche:नीचे " +
+    "jab:जब se:से zyada:ज़्यादा jyada:ज़्यादा kam:कम is:इस ye:ये yeh:यह page:पेज mera:मेरा meri:मेरी maine:मैंने " +
+    "shares:शेयर share:शेयर rupaye:रुपये rupees:रुपये alert:अलर्ट watchlist:वॉचलिस्ट search:सर्च ruko:रुको band:बंद " +
+    "voice:वॉइस help:हेल्प chalu:चालू portfolio:पोर्टफोलियो bech:बेच diye:दिए diya:दिया liye:लिए liya:लिया " +
+    "jaye:जाए jaaye:जाए toh:तो agar:अगर"
+  )
+    .split(" ")
+    .map((pair) => pair.split(":")),
+);
+
+const mapWords = (text: string, table: Record<string, string>) =>
+  text
+    .split(" ")
+    .map((word) => table[word] ?? word)
+    .join(" ");
+
+/** Turns one spoken sentence (English, Hindi or a mix) into a safe action. */
+export function parseVoiceCommand(spoken: string): VoiceCommand {
+  const text = normalise(spoken);
+  const variants = [text, mapWords(text, LATIN_HINDI), mapWords(text, DEVANAGARI_ENGLISH)];
+  let first: VoiceCommand | null = null;
+
+  for (const variant of new Set(variants)) {
+    const command = parseOne(spoken, variant);
+
+    if (command.kind !== "question") return command;
+    first ??= command;
+  }
+
+  return first ?? { kind: "question", text: spoken.trim() };
 }
 
 export const VOICE_COMMAND_EXAMPLES = [

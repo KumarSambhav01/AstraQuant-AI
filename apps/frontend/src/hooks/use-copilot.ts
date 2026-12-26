@@ -88,8 +88,8 @@ export function useSendMessage() {
       /** Only for a new conversation: limit it to this document. */
       documentId?: string;
     }) => {
-      // Answers come back in the voice language setting (English by default).
-      const language = useVoiceStore.getState().language;
+      // Auto = the question's language; "answer in English" wins for that answer.
+      const language = useVoiceStore.getState().mode;
 
       return id
         ? aiService.sendMessage(id, content, language)
@@ -101,10 +101,17 @@ export function useSendMessage() {
     onSuccess: (result: CopilotSendResult, { id }) => {
       const voice = useVoiceStore.getState();
 
-      // The question was dictated: read the answer aloud (Listen shows it playing).
+      voice.noteReplyLanguage(result.language);
+
+      // The question was dictated: read the answer aloud (Listen shows it playing), in the answer's language.
       if (voice.speakNextCopilotAnswer) {
         voice.setSpeakNextCopilotAnswer(false);
-        speechPlayer.play(result.assistantMessage.id, result.assistantMessage.content, voice.language, voice.rate);
+        speechPlayer.play(
+          result.assistantMessage.id,
+          result.assistantMessage.content,
+          result.language ?? voice.language,
+          voice.rate,
+        );
       }
 
       queryClient.setQueryData<CopilotConversation>(
@@ -134,7 +141,7 @@ export function useSendMessage() {
 export function useExplainPage() {
   return useMutation({
     mutationFn: (payload: Omit<ExplainPagePayload, "language">) =>
-      aiService.explainPage({ ...payload, language: useVoiceStore.getState().language }),
+      aiService.explainPage({ ...payload, language: useVoiceStore.getState().mode }),
     retry: false,
   });
 }

@@ -14,6 +14,7 @@ import {
   ASSISTANT_NAME_PATTERN,
   TOUR_STATUSES,
   type TourStatus,
+  WHATS_NEW_KEY_PATTERN,
 } from '../../users/user.schema';
 
 const trim = ({ value }: { value: unknown }) =>
@@ -84,6 +85,15 @@ export class UpdateProfileDto {
   @IsOptional()
   @IsBoolean()
   voiceWelcomeSeen?: boolean;
+
+  @ApiPropertyOptional({
+    example: '2026-12',
+    description: 'Release key of the "What\'s new" card the user closed',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(WHATS_NEW_KEY_PATTERN, { message: 'whatsNewSeen must be 1–20 letters, digits, dots, dashes or underscores' })
+  whatsNewSeen?: string;
 }
 
 /** newPassword follows the RegisterDto.password rules. */
@@ -111,6 +121,7 @@ export class UserProfileResponse {
   @ApiProperty({ example: 'Astra' }) assistantName!: string;
   @ApiProperty({ example: false }) voiceHelp!: boolean;
   @ApiProperty({ example: false }) voiceWelcomeSeen!: boolean;
+  @ApiProperty({ example: '' }) whatsNewSeen!: string;
   @ApiProperty() isActive!: boolean;
   @ApiProperty() emailVerified!: boolean;
   @ApiProperty() createdAt!: Date;

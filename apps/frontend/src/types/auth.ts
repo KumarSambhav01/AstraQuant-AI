@@ -23,6 +23,8 @@ export interface AuthUser {
   voiceHelp: boolean;
   /** The first-login voice welcome was shown (finished or skipped). */
   voiceWelcomeSeen: boolean;
+  /** Release key of the last "What's new" card closed ('' = none). */
+  whatsNewSeen: string;
   isActive: boolean;
   emailVerified: boolean;
   createdAt: string;
@@ -51,6 +53,7 @@ export interface UpdateProfilePayload {
   assistantName?: string;
   voiceHelp?: boolean;
   voiceWelcomeSeen?: boolean;
+  whatsNewSeen?: string;
 }
 
 /** Body of POST /auth/change-password (backend ChangePasswordDto). */

@@ -43,10 +43,6 @@ export function setSessionExpiredHandler(handler: (() => void) | null): void {
   sessionExpiredHandler = handler;
 }
 
-export function isUnauthorizedError(error: unknown): boolean {
-  return axios.isAxiosError(error) && error.response?.status === 401;
-}
-
 /**
  * No HTTP answer at all: server down, network lost or timed out. A cancelled
  * request (navigation away) is not a network error.

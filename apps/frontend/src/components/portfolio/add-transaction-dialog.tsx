@@ -38,6 +38,7 @@ import {
   type CreateTransactionValues,
 } from "@/lib/validations/portfolio";
 import type { CreateTransactionPayload, TransactionType } from "@/types/portfolio";
+import { celebrateSave } from "@/lib/celebrate";
 
 /** Local "YYYY-MM-DDTHH:mm" for a datetime-local input. */
 function toLocalInputValue(date: Date): string {
@@ -198,6 +199,7 @@ export function AddTransactionDialog() {
       await createMutation.mutateAsync(payload);
       filler.stop();
       setOpen(false);
+      celebrateSave("Transaction saved");
     } catch (error) {
       const unmatched: string[] = [];
       const messages = getApiErrorMessages(error);

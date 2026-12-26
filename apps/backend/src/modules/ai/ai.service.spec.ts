@@ -580,7 +580,71 @@ describe('AiService', () => {
       const prompt = ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction;
 
       expect(prompt).toContain('Write in clear English.');
-      expect(prompt).not.toContain('Hindi');
+      expect(prompt).not.toContain('Hindi (Devanagari');
+    });
+
+    it('in auto answers Hinglish in Hindi and says so', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('ठीक है'));
+
+      const result = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'mera portfolio kaisa hai',
+        language: AiReplyLanguage.AUTO,
+      });
+
+      expect(result.language).toBe('hi-IN');
+      expect(ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction).toContain('Hindi (Devanagari script)');
+    });
+
+    it('in auto answers English written in Devanagari in English', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('Fine'));
+
+      const result = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'व्हाट इज माय पोर्टफोलियो वैल्यू',
+        language: AiReplyLanguage.AUTO,
+      });
+
+      expect(result.language).toBe('en-IN');
+    });
+
+    it('lets "answer in English" win over a Hindi setting for that answer only', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValue(text('ok'));
+
+      const english = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'मेरा पोर्टफोलियो अंग्रेज़ी में बताओ',
+        language: AiReplyLanguage.HI_IN,
+      });
+      const next = await ctx.service.askVoice(USER_ID, 'Astra', {
+        message: 'और आज?',
+        language: AiReplyLanguage.HI_IN,
+      });
+
+      expect(english.language).toBe('en-IN');
+      expect(next.language).toBe('hi-IN');
+    });
+
+    it('returns the reply language from the Copilot and tells the model what the app can do', async () => {
+      const ctx = setup();
+
+      ctx.gemini.generateTurn.mockResolvedValueOnce(text('Use Add transaction.'));
+
+      const result = await ctx.service.startConversation(USER_ID, {
+        content: 'how do I add a stock?',
+        language: AiReplyLanguage.AUTO,
+      });
+
+      expect(result.language).toBe('en-IN');
+
+      const prompt = ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction;
+
+      expect(prompt).toContain('App guide');
+      expect(prompt).toContain('Add to watchlist');
+      expect(prompt).toContain('voice never saves or deletes');
     });
   });
 
@@ -603,6 +667,7 @@ describe('AiService', () => {
         sources: [
           { tool: AiToolName.GET_PORTFOLIO, label: 'Your portfolio', ok: true },
         ],
+        language: 'en-IN',
       });
       expect(ctx.portfolioService.getSummary).toHaveBeenCalledWith(USER_ID);
       expect(ctx.cacheService.increment).toHaveBeenCalledTimes(1);
@@ -713,7 +778,7 @@ describe('AiService', () => {
         history,
       });
 
-      expect(result).toEqual({ text: 'It rose 2 percent.', sources: [] });
+      expect(result).toEqual({ text: 'It rose 2 percent.', sources: [], language: 'en-IN' });
 
       const request = ctx.gemini.generateTurn.mock.calls[0][0];
       const texts = request.contents.map((c) => c.parts?.[0].text);

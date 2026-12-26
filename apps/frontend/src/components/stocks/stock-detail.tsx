@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowLeft, SearchX } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
+import { CompanyNews } from "@/components/news/company-news";
 import { PriceChange } from "@/components/market/price-change";
 import { WatchlistToggleButton } from "@/components/stocks/watchlist-toggle-button";
 import { buttonVariants } from "@/components/ui/button";
@@ -142,6 +143,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
     <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
       {header}
       {body}
+      {valid.success && !(quote.isError && getErrorStatus(quote.error) === 404) && (
+        <CompanyNews symbol={valid.data} />
+      )}
     </div>
   );
 }

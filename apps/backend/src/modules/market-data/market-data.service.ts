@@ -6,10 +6,7 @@ import {
 
 import { env } from '@astraquant/shared-config';
 
-import {
-  CacheService,
-  CACHE_TTL,
-} from '../../infrastructure/cache';
+import { CacheService, CACHE_TTL } from '../../infrastructure/cache';
 
 export interface MarketQuote {
   symbol: string;
@@ -34,69 +31,50 @@ interface FinnhubQuoteResponse {
   t: number;
 }
 
+/** Raw Finnhub news item (market and company news share this shape). */
+export interface FinnhubNewsItem {
+  category?: unknown;
+  datetime?: unknown;
+  headline?: unknown;
+  id?: unknown;
+  image?: unknown;
+  related?: unknown;
+  source?: unknown;
+  summary?: unknown;
+  url?: unknown;
+}
+
+/** Finnhub market-news categories. */
+export type FinnhubNewsCategory = 'general' | 'forex' | 'crypto' | 'merger';
+
 @Injectable()
 export class MarketDataService {
   private readonly baseUrl = 'https://finnhub.io/api/v1';
 
-  constructor(
-    private readonly cacheService: CacheService,
-  ) {}
+  constructor(private readonly cacheService: CacheService) {}
 
   async getQuote(symbol: string): Promise<MarketQuote> {
     const normalizedSymbol = symbol.trim().toUpperCase();
 
-    if (
-      !normalizedSymbol ||
-      !/^[A-Z0-9.-]+$/.test(normalizedSymbol)
-    ) {
+    if (!normalizedSymbol || !/^[A-Z0-9.-]+$/.test(normalizedSymbol)) {
       throw new NotFoundException('Invalid stock symbol');
     }
 
     const cacheKey = `market:quote:${normalizedSymbol}`;
 
     // Check Redis first.
-    const cachedQuote =
-      await this.cacheService.get<MarketQuote>(cacheKey);
+    const cachedQuote = await this.cacheService.get<MarketQuote>(cacheKey);
 
     if (cachedQuote) {
       return cachedQuote;
     }
 
     // Redis miss — fetch fresh data from Finnhub.
-    const url = new URL(`${this.baseUrl}/quote`);
-    url.searchParams.set('symbol', normalizedSymbol);
-    url.searchParams.set('token', env.FINNHUB_API_KEY);
+    const data = await this.request<FinnhubQuoteResponse>('/quote', {
+      symbol: normalizedSymbol,
+    });
 
-    let response: Response;
-
-    try {
-      response = await fetch(url);
-    } catch {
-      throw new BadGatewayException(
-        'Unable to connect to market data provider',
-      );
-    }
-
-    if (!response.ok) {
-      throw new BadGatewayException(
-        'Market data provider request failed',
-      );
-    }
-
-    let data: FinnhubQuoteResponse;
-
-    try {
-      data = (await response.json()) as FinnhubQuoteResponse;
-    } catch {
-      throw new BadGatewayException(
-        'Invalid response from market data provider',
-      );
-    }
-
-    if (
-      typeof data.c !== 'number' ||
-      typeof data.t !== 'number'
-    ) {
+    if (typeof data.c !== 'number' || typeof data.t !== 'number') {
       throw new BadGatewayException(
         'Invalid market data received from provider',
       );
@@ -121,12 +99,85 @@ export class MarketDataService {
     };
 
     // Cache successful quote for 5 minutes.
-    await this.cacheService.set(
-      cacheKey,
-      quote,
-      CACHE_TTL.MARKET_QUOTE,
-    );
+    await this.cacheService.set(cacheKey, quote, CACHE_TTL.MARKET_QUOTE);
 
     return quote;
+  }
+
+  /**
+   * Finnhub market news for a category. Uncached: callers cache the
+   * normalised result (see NewsService).
+   */
+  async getMarketNews(
+    category: FinnhubNewsCategory,
+  ): Promise<FinnhubNewsItem[]> {
+    return this.requestList<FinnhubNewsItem>('/news', { category });
+  }
+
+  /**
+   * Finnhub company news between two dates (YYYY-MM-DD, inclusive).
+   * Uncached: callers cache the normalised result (see NewsService).
+   */
+  async getCompanyNews(
+    symbol: string,
+    from: string,
+    to: string,
+  ): Promise<FinnhubNewsItem[]> {
+    return this.requestList<FinnhubNewsItem>('/company-news', {
+      symbol,
+      from,
+      to,
+    });
+  }
+
+  private async requestList<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<T[]> {
+    const data = await this.request<unknown>(path, params);
+
+    if (!Array.isArray(data)) {
+      throw new BadGatewayException(
+        'Invalid market data received from provider',
+      );
+    }
+
+    return data as T[];
+  }
+
+  /** GET a Finnhub endpoint with the configured API key. */
+  private async request<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<T> {
+    const url = new URL(`${this.baseUrl}${path}`);
+
+    for (const [key, value] of Object.entries(params)) {
+      url.searchParams.set(key, value);
+    }
+
+    url.searchParams.set('token', env.FINNHUB_API_KEY);
+
+    let response: Response;
+
+    try {
+      response = await fetch(url);
+    } catch {
+      throw new BadGatewayException(
+        'Unable to connect to market data provider',
+      );
+    }
+
+    if (!response.ok) {
+      throw new BadGatewayException('Market data provider request failed');
+    }
+
+    try {
+      return (await response.json()) as T;
+    } catch {
+      throw new BadGatewayException(
+        'Invalid response from market data provider',
+      );
+    }
   }
 }

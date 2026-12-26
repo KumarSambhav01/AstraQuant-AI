@@ -1,17 +1,22 @@
 import type { Holding } from "@/types/portfolio";
 
-/** Fixed categorical order (see --series-* in globals.css). A 8th+ holding folds into "Other". */
+/**
+ * Fixed categorical order (see --series-* in globals.css; the dark theme overrides them).
+ * Each var() carries its light-theme hex as a fallback: if the variable is missing (e.g. a
+ * stale stylesheet), an SVG fill would otherwise default to black and the legend to nothing.
+ * A 8th+ holding folds into "Other".
+ */
 const SERIES_COLORS = [
-  "var(--series-1)",
-  "var(--series-2)",
-  "var(--series-3)",
-  "var(--series-4)",
-  "var(--series-5)",
-  "var(--series-6)",
-  "var(--series-7)",
+  "var(--series-1, #257de0)",
+  "var(--series-2, #f47230)",
+  "var(--series-3, #00b894)",
+  "var(--series-4, #f2a600)",
+  "var(--series-5, #ee7fac)",
+  "var(--series-6, #008a17)",
+  "var(--series-7, #6a4ce2)",
 ] as const;
 
-export const OTHER_COLOR = "var(--series-other)";
+export const OTHER_COLOR = "var(--series-other, #a3a3a3)";
 
 export interface AllocationSlice {
   key: string;

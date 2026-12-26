@@ -65,3 +65,34 @@ export function formatDateTime(value: string): string {
     ? "—"
     : date.toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" });
 }
+
+const relative = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+
+const RELATIVE_STEPS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["minute", 60],
+  ["hour", 60 * 60],
+  ["day", 24 * 60 * 60],
+];
+
+/**
+ * Short relative time for recent dates ("5 minutes ago", "yesterday"),
+ * falling back to a medium date after a week, e.g. "Dec 1, 2026".
+ */
+export function formatRelativeTime(value: string, now: number = Date.now()): string {
+  const date = new Date(value);
+
+  if (Number.isNaN(date.getTime())) return "—";
+
+  const seconds = Math.round((date.getTime() - now) / 1000);
+  const elapsed = Math.abs(seconds);
+
+  if (elapsed < 60) return "just now";
+  if (elapsed >= 7 * 24 * 60 * 60) {
+    return date.toLocaleDateString("en-US", { dateStyle: "medium" });
+  }
+
+  const [unit, size] =
+    [...RELATIVE_STEPS].reverse().find(([, step]) => elapsed >= step) ?? RELATIVE_STEPS[0];
+
+  return relative.format(Math.trunc(seconds / size), unit);
+}

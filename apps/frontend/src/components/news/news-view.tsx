@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+
+import { NewsFeed } from "@/components/news/news-feed";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { NewsFeedKey } from "@/hooks/use-news";
+
+const TABS: { value: NewsFeedKey; label: string }[] = [
+  { value: "for-you", label: "For You" },
+  { value: "general", label: "General" },
+  { value: "forex", label: "Forex" },
+  { value: "crypto", label: "Crypto" },
+  { value: "merger", label: "Mergers" },
+];
+
+export function NewsView() {
+  const [tab, setTab] = useState<NewsFeedKey>("for-you");
+
+  return (
+    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">News</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Headlines from Finnhub. Articles open on the publisher&apos;s site.
+        </p>
+      </div>
+
+      <Tabs value={tab} onValueChange={(value) => setTab(value as NewsFeedKey)} className="gap-4">
+        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <TabsList>
+            {TABS.map((item) => (
+              <TabsTrigger key={item.value} value={item.value} className="px-3">
+                {item.label}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </div>
+
+        {TABS.map((item) => (
+          <TabsContent key={item.value} value={item.value}>
+            {tab === item.value && <NewsFeed feed={item.value} />}
+          </TabsContent>
+        ))}
+      </Tabs>
+    </div>
+  );
+}

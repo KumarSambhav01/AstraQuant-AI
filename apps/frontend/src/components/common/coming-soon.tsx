@@ -4,7 +4,6 @@ import {
   BarChart3,
   Clock,
   FileText,
-  Newspaper,
   Search,
   Settings,
   Sparkles,
@@ -20,7 +19,6 @@ import {
 
 const ICONS: Record<ComingSoonSection, LucideIcon> = {
   markets: BarChart3,
-  news: Newspaper,
   research: Search,
   documents: FileText,
   ai: Sparkles,

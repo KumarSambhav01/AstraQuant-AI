@@ -1,6 +1,7 @@
 import { BarChart3 } from "lucide-react";
 
 import { HealthCard } from "@/components/dashboard/health-card";
+import { LatestNews } from "@/components/dashboard/latest-news";
 import { PortfolioStatCard } from "@/components/dashboard/portfolio-stat-card";
 import { QuickActions } from "@/components/dashboard/quick-actions";
 import { StatCard } from "@/components/dashboard/stat-card";
@@ -30,8 +31,10 @@ export default function HomePage() {
 
       <section className="grid gap-4 lg:grid-cols-2">
         <WatchlistPreview />
-        <QuickActions />
+        <LatestNews />
       </section>
+
+      <QuickActions />
     </div>
   );
 }

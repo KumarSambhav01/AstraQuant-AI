@@ -10,6 +10,7 @@ import { CacheModule } from './infrastructure/cache';
 import { StocksModule } from './modules/stocks';
 import { WatchlistsModule } from './modules/watchlists';
 import { PortfolioModule } from './modules/portfolio';
+import { NewsModule } from './modules/news';
 
 @Module({
   imports: [
@@ -23,6 +24,7 @@ import { PortfolioModule } from './modules/portfolio';
     StocksModule,
     WatchlistsModule,
     PortfolioModule,
+    NewsModule,
   ],
 })
 export class AppModule {}

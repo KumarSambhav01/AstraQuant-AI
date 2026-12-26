@@ -356,6 +356,15 @@ export class PortfolioService {
     };
   }
 
+  /** Symbols with an open position, without pricing them. */
+  async getOpenSymbols(userId: string): Promise<string[]> {
+    const ledger = await this.loadLedger(new Types.ObjectId(userId));
+
+    return [...replayTransactions(ledger).values()]
+      .filter((p) => p.quantity.greaterThan(0))
+      .map((p) => p.symbol);
+  }
+
   // --------------------------------------------------------------- helpers
 
   private async valuate(userId: string): Promise<PortfolioValuation> {

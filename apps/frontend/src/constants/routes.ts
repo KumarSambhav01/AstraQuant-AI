@@ -25,10 +25,6 @@ export const COMING_SOON_SECTIONS = {
     title: "Markets",
     description: "Indices, top gainers and losers, and live market movement.",
   },
-  news: {
-    title: "News",
-    description: "Financial news for markets, companies and your holdings.",
-  },
   research: {
     title: "Research",
     description: "A workspace for company and market research.",

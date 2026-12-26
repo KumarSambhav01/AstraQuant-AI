@@ -7,6 +7,7 @@ jest.mock('../portfolio', () => ({ PortfolioService: class {} }));
 jest.mock('../watchlists', () => ({ WatchlistService: class {} }));
 jest.mock('../news', () => ({ NewsService: class {} }));
 jest.mock('../documents', () => ({ DocumentSearchService: class {} }));
+jest.mock('../research', () => ({ ResearchService: class {} }));
 jest.mock('../../infrastructure/cache', () => ({ CacheService: class {} }));
 jest.mock('../../infrastructure/ai', () => ({
   GeminiClient: class {},
@@ -203,12 +204,17 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     getReadyDocument: jest.fn(),
   };
 
+  const researchService = {
+    getReport: jest.fn(),
+  };
+
   const tools = new AiToolsService(
     marketDataService as never,
     portfolioService as never,
     watchlistService as never,
     newsService as never,
     documentSearch as never,
+    researchService as never,
   );
   const service = new AiService(
     conversationModel as never,
@@ -231,6 +237,7 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     watchlistService,
     newsService,
     documentSearch,
+    researchService,
   };
 }
 
@@ -543,6 +550,51 @@ describe('AiService', () => {
 });
 
 describe('AiToolsService', () => {
+  it('returns the company report without logos and labels the source', async () => {
+    const { tools, researchService } = setup();
+
+    researchService.getReport.mockResolvedValueOnce({
+      symbol: 'AAPL',
+      profile: {
+        name: 'Apple Inc.',
+        exchange: 'NASDAQ',
+        country: 'US',
+        currency: 'USD',
+        industry: 'Technology',
+        ipo: '1980-12-12',
+        marketCapitalization: 5_000_000,
+        shareOutstanding: 14_000,
+        logo: 'https://logo',
+        website: 'https://www.apple.com/',
+      },
+      metrics: null,
+      recommendations: [],
+      peers: ['DELL'],
+      nextEarnings: null,
+      unavailable: ['metrics'],
+      stale: false,
+      fetchedAt: '2026-12-26T00:00:00.000Z',
+    });
+
+    const result = await tools.execute(USER_ID, AiToolName.GET_COMPANY_REPORT, {
+      symbol: 'aapl',
+    });
+
+    expect(researchService.getReport).toHaveBeenCalledWith('AAPL');
+    expect(result.response).toMatchObject({
+      symbol: 'AAPL',
+      keyMetrics: null,
+      peers: ['DELL'],
+      unavailableParts: ['metrics'],
+    });
+    expect(result.response.profile).not.toHaveProperty('logo');
+    expect(result.source).toEqual({
+      tool: AiToolName.GET_COMPANY_REPORT,
+      label: 'Company report: AAPL',
+      ok: true,
+    });
+  });
+
   it('marks news as untrusted and trims long summaries', async () => {
     const { tools, newsService } = setup();
 

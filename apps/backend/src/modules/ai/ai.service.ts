@@ -26,9 +26,9 @@ import {
   AiDocumentScope,
   AiMessageRole,
   DEFAULT_CONVERSATION_TITLE,
-  aiRateLimitKey,
   buildSystemPrompt,
 } from './ai.constants';
+import { enforceAiRateLimit } from './ai-rate-limit';
 import { DocumentSearchService } from '../documents';
 
 import {
@@ -457,21 +457,8 @@ export class AiService {
     }
   }
 
-  private async enforceRateLimit(userId: string): Promise<void> {
-    const windowMs = AI_LIMITS.RATE_LIMIT_WINDOW_SECONDS * 1000;
-    const windowStart = Math.floor(Date.now() / windowMs);
-    const count = await this.cacheService.increment(
-      aiRateLimitKey(userId, windowStart),
-      AI_LIMITS.RATE_LIMIT_WINDOW_SECONDS,
-    );
-
-    // Redis down: allow the message (Gemini still enforces its own quota).
-    if (count !== null && count > AI_LIMITS.RATE_LIMIT_MESSAGES) {
-      throw new HttpException(
-        `You can send up to ${AI_LIMITS.RATE_LIMIT_MESSAGES} messages per minute. Please wait a moment.`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
+  private enforceRateLimit(userId: string): Promise<void> {
+    return enforceAiRateLimit(this.cacheService, userId);
   }
 
   // --------------------------------------------------------------- helpers

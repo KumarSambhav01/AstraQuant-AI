@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowLeft,
-  BarChart3,
-  Clock,
-  Search,
-  Settings,
-  type LucideIcon,
-} from "lucide-react";
+import { ArrowLeft, Clock, Settings, type LucideIcon } from "lucide-react";
 
 import { buttonVariants } from "@/components/ui/button";
 import {
@@ -16,8 +9,6 @@ import {
 } from "@/constants/routes";
 
 const ICONS: Record<ComingSoonSection, LucideIcon> = {
-  markets: BarChart3,
-  research: Search,
   settings: Settings,
 };
 

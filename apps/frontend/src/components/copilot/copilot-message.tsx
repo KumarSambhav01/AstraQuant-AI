@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Building2,
   BriefcaseBusiness,
   Database,
   FileText,
@@ -20,6 +21,7 @@ const SOURCE_ICONS: Record<CopilotToolName, LucideIcon> = {
   getWatchlist: Star,
   getCompanyNews: Newspaper,
   searchDocuments: FileText,
+  getCompanyReport: Building2,
 };
 
 export function UserBubble({ content, muted }: { content: string; muted?: boolean }) {

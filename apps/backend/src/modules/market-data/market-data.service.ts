@@ -1,12 +1,54 @@
 import {
   BadGatewayException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
 import { env } from '@astraquant/shared-config';
 
 import { CacheService, CACHE_TTL } from '../../infrastructure/cache';
+
+import { ConcurrencyLimiter } from './concurrency-limiter';
+import type {
+  CachedResult,
+  FinnhubBasicFinancials,
+  FinnhubCompanyProfile,
+  FinnhubEarningsItem,
+  FinnhubMarketStatus,
+  FinnhubRecommendation,
+  FinnhubSymbolSearchItem,
+} from './finnhub.types';
+
+export const FINNHUB_LIMITS = {
+  /** Finnhub calls in flight at once (the free plan has a low per-minute quota). */
+  MAX_CONCURRENT: 4,
+  /** After a 429, calls fail fast for this long instead of hitting Finnhub. */
+  RATE_LIMIT_COOLDOWN_MS: 15_000,
+} as const;
+
+/** Stored by cached(): the data plus when it was fetched. */
+interface CacheEnvelope<T> {
+  data: T;
+  fetchedAt: number;
+}
+
+const isEnvelope = <T>(value: unknown): value is CacheEnvelope<T> =>
+  typeof value === 'object' &&
+  value !== null &&
+  'data' in value &&
+  typeof (value as { fetchedAt?: unknown }).fetchedAt === 'number';
+
+/** Provider failures worth answering with stale data: 429, 5xx, network. */
+const isProviderFailure = (error: unknown): boolean => {
+  if (!(error instanceof HttpException)) return true;
+
+  const status: number = error.getStatus();
+
+  return status === 429 || status >= 500;
+};
 
 export interface MarketQuote {
   symbol: string;
@@ -50,8 +92,78 @@ export type FinnhubNewsCategory = 'general' | 'forex' | 'crypto' | 'merger';
 @Injectable()
 export class MarketDataService {
   private readonly baseUrl = 'https://finnhub.io/api/v1';
+  private readonly logger = new Logger(MarketDataService.name);
+  private readonly limiter = new ConcurrencyLimiter(
+    FINNHUB_LIMITS.MAX_CONCURRENT,
+  );
+  private rateLimitedUntil = 0;
 
   constructor(private readonly cacheService: CacheService) {}
+
+  /**
+   * Shared read-through cache for provider data. Fresh for `ttlSeconds`; the
+   * last good copy is kept for CACHE_TTL.STALE_RETENTION and returned with
+   * `stale: true` when the provider rate-limits (429) or fails. With no
+   * copy, the error is thrown. Client errors (e.g. 404) are never masked.
+   */
+  async cached<T>(
+    key: string,
+    ttlSeconds: number,
+    load: () => Promise<T>,
+  ): Promise<CachedResult<T>> {
+    const hit = await this.cacheService.get<unknown>(key);
+    const envelope = isEnvelope<T>(hit) ? hit : null;
+
+    if (envelope && Date.now() - envelope.fetchedAt < ttlSeconds * 1000) {
+      return {
+        data: envelope.data,
+        stale: false,
+        fetchedAt: new Date(envelope.fetchedAt).toISOString(),
+      };
+    }
+
+    try {
+      const data = await load();
+      const fetchedAt = Date.now();
+
+      await this.cacheService.set<CacheEnvelope<T>>(
+        key,
+        { data, fetchedAt },
+        CACHE_TTL.STALE_RETENTION,
+      );
+
+      return {
+        data,
+        stale: false,
+        fetchedAt: new Date(fetchedAt).toISOString(),
+      };
+    } catch (error) {
+      if (envelope && isProviderFailure(error)) {
+        this.logger.warn(`Serving stale "${key}": provider unavailable`);
+
+        return {
+          data: envelope.data,
+          stale: true,
+          fetchedAt: new Date(envelope.fetchedAt).toISOString(),
+        };
+      }
+
+      throw error;
+    }
+  }
+
+  /** getQuote through cached(): falls back to the last quote on 429/outage. */
+  async getQuoteWithFallback(
+    symbol: string,
+  ): Promise<CachedResult<MarketQuote>> {
+    const normalized = symbol.trim().toUpperCase();
+
+    return this.cached(
+      `market:quote:last:${normalized}`,
+      CACHE_TTL.MARKET_QUOTE,
+      () => this.getQuote(normalized),
+    );
+  }
 
   async getQuote(symbol: string): Promise<MarketQuote> {
     const normalizedSymbol = symbol.trim().toUpperCase();
@@ -130,6 +242,92 @@ export class MarketDataService {
     });
   }
 
+  /** Exchange status, e.g. US: open/closed and session. Uncached. */
+  async getMarketStatus(exchange = 'US'): Promise<FinnhubMarketStatus> {
+    return this.requestObject<FinnhubMarketStatus>('/stock/market-status', {
+      exchange,
+    });
+  }
+
+  /** Company profile; `{}` for an unknown symbol. Uncached. */
+  async getCompanyProfile(symbol: string): Promise<FinnhubCompanyProfile> {
+    return this.requestObject<FinnhubCompanyProfile>('/stock/profile2', {
+      symbol,
+    });
+  }
+
+  /** Basic financials (all metrics). Uncached. */
+  async getBasicFinancials(symbol: string): Promise<FinnhubBasicFinancials> {
+    return this.requestObject<FinnhubBasicFinancials>('/stock/metric', {
+      symbol,
+      metric: 'all',
+    });
+  }
+
+  /** Monthly analyst recommendation trends, newest first. Uncached. */
+  async getRecommendationTrends(
+    symbol: string,
+  ): Promise<FinnhubRecommendation[]> {
+    return this.requestList<FinnhubRecommendation>('/stock/recommendation', {
+      symbol,
+    });
+  }
+
+  /** Peer tickers (usually including the symbol itself). Uncached. */
+  async getPeers(symbol: string): Promise<unknown[]> {
+    return this.requestList<unknown>('/stock/peers', { symbol });
+  }
+
+  /**
+   * Earnings calendar between two dates (YYYY-MM-DD, inclusive), for one
+   * symbol or, without one, every company. Uncached.
+   */
+  async getEarningsCalendar(
+    from: string,
+    to: string,
+    symbol?: string,
+  ): Promise<FinnhubEarningsItem[]> {
+    const data = await this.requestObject<{ earningsCalendar?: unknown }>(
+      '/calendar/earnings',
+      { from, to, ...(symbol && { symbol }) },
+    );
+
+    if (!Array.isArray(data.earningsCalendar)) {
+      throw new BadGatewayException(
+        'Invalid market data received from provider',
+      );
+    }
+
+    return data.earningsCalendar as FinnhubEarningsItem[];
+  }
+
+  /** Symbol search by name or ticker on US exchanges. Uncached. */
+  async searchSymbols(query: string): Promise<FinnhubSymbolSearchItem[]> {
+    const data = await this.requestObject<{ result?: unknown }>('/search', {
+      q: query,
+      exchange: 'US',
+    });
+
+    return Array.isArray(data.result)
+      ? (data.result as FinnhubSymbolSearchItem[])
+      : [];
+  }
+
+  private async requestObject<T extends object>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<T> {
+    const data = await this.request<unknown>(path, params);
+
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+      throw new BadGatewayException(
+        'Invalid market data received from provider',
+      );
+    }
+
+    return data as T;
+  }
+
   private async requestList<T>(
     path: string,
     params: Record<string, string>,
@@ -145,11 +343,33 @@ export class MarketDataService {
     return data as T[];
   }
 
-  /** GET a Finnhub endpoint with the configured API key. */
+  /**
+   * GET a Finnhub endpoint with the configured API key, at most
+   * FINNHUB_LIMITS.MAX_CONCURRENT at a time. A 429 becomes a 429 and pauses
+   * further calls for a short cooldown.
+   */
   private async request<T>(
     path: string,
     params: Record<string, string>,
   ): Promise<T> {
+    return this.limiter.run(() => this.send<T>(path, params));
+  }
+
+  private rateLimitError(): HttpException {
+    return new HttpException(
+      'Market data provider rate limit reached. Please try again in a minute.',
+      HttpStatus.TOO_MANY_REQUESTS,
+    );
+  }
+
+  private async send<T>(
+    path: string,
+    params: Record<string, string>,
+  ): Promise<T> {
+    if (Date.now() < this.rateLimitedUntil) {
+      throw this.rateLimitError();
+    }
+
     const url = new URL(`${this.baseUrl}${path}`);
 
     for (const [key, value] of Object.entries(params)) {
@@ -166,6 +386,14 @@ export class MarketDataService {
       throw new BadGatewayException(
         'Unable to connect to market data provider',
       );
+    }
+
+    if (response.status === 429) {
+      this.rateLimitedUntil =
+        Date.now() + FINNHUB_LIMITS.RATE_LIMIT_COOLDOWN_MS;
+      this.logger.warn(`Finnhub rate limit hit on ${path}`);
+
+      throw this.rateLimitError();
     }
 
     if (!response.ok) {

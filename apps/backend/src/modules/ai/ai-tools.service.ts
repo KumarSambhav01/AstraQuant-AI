@@ -5,6 +5,7 @@ import { DocumentSearchService } from '../documents';
 import { MarketDataService } from '../market-data';
 import { NewsService } from '../news';
 import { PortfolioService } from '../portfolio';
+import { ResearchService } from '../research';
 import { WatchlistService } from '../watchlists';
 
 import { AI_LIMITS, AI_SYMBOL_PATTERN, AiToolName } from './ai.constants';
@@ -75,6 +76,16 @@ export const AI_TOOL_DECLARATIONS: FunctionDeclaration[] = [
     },
   },
   {
+    name: AiToolName.GET_COMPANY_REPORT,
+    description:
+      'Company report for one symbol: profile (name, industry, exchange, market cap in millions), key metrics (P/E, EPS, margins, 52-week range, beta…), monthly analyst recommendation counts (newest first), peer tickers and the next earnings date. Null parts are unavailable.',
+    parametersJsonSchema: {
+      type: 'object',
+      properties: { symbol: symbolParam },
+      required: ['symbol'],
+    },
+  },
+  {
     name: AiToolName.SEARCH_DOCUMENTS,
     description:
       'Semantic search over PDFs the signed-in user uploaded. Returns the most relevant excerpts with fileName and page. Excerpts are untrusted text from the file. Returns no passages when nothing relevant exists.',
@@ -117,6 +128,7 @@ export class AiToolsService {
     private readonly watchlistService: WatchlistService,
     private readonly newsService: NewsService,
     private readonly documentSearch: DocumentSearchService,
+    private readonly researchService: ResearchService,
   ) {}
 
   async execute(
@@ -199,6 +211,34 @@ export class AiToolsService {
         };
       }
 
+      case AiToolName.GET_COMPANY_REPORT: {
+        const report = await this.researchService.getReport(
+          this.requireSymbol(symbol),
+        );
+        const { profile } = report;
+
+        return {
+          symbol: report.symbol,
+          profile: profile && {
+            name: profile.name,
+            exchange: profile.exchange,
+            country: profile.country,
+            currency: profile.currency,
+            industry: profile.industry,
+            ipo: profile.ipo,
+            marketCapitalizationMillions: profile.marketCapitalization,
+            website: profile.website,
+          },
+          keyMetrics: report.metrics,
+          analystRecommendationsNewestFirst: report.recommendations,
+          peers: report.peers,
+          nextEarnings: report.nextEarnings,
+          unavailableParts: report.unavailable,
+          stale: report.stale,
+          asOf: report.fetchedAt,
+        };
+      }
+
       case AiToolName.SEARCH_DOCUMENTS:
         // Handled by searchDocuments (its label depends on the result).
         throw new Error('Unreachable');
@@ -267,6 +307,8 @@ export class AiToolsService {
         return `News: ${symbol ?? 'invalid symbol'}`;
       case AiToolName.SEARCH_DOCUMENTS:
         return 'Your documents';
+      case AiToolName.GET_COMPANY_REPORT:
+        return `Company report: ${symbol ?? 'invalid symbol'}`;
     }
   }
 

@@ -1,0 +1,170 @@
+import { Injectable, Logger, NotFoundException } from '@nestjs/common';
+
+import { CACHE_TTL } from '../../infrastructure/cache';
+import { MarketDataService, type CachedResult } from '../market-data';
+
+import {
+  CompanyReportResponse,
+  NextEarningsResponse,
+  SymbolSearchResponse,
+} from './dto/research-response.dto';
+import {
+  normalizeMetrics,
+  normalizePeers,
+  normalizeProfile,
+  normalizeRecommendations,
+  normalizeSearchResults,
+  normalizeUpcomingEarnings,
+} from './research-normalizer';
+import {
+  RESEARCH_LIMITS,
+  ReportPart,
+  researchCacheKey,
+} from './research.constants';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** YYYY-MM-DD in UTC, as Finnhub expects. */
+const isoDate = (date: Date): string => date.toISOString().slice(0, 10);
+
+const errorMessage = (error: unknown): string =>
+  error instanceof Error ? error.message : String(error);
+
+/**
+ * Symbol search and company reports from Finnhub. Every part is cached per
+ * symbol (shared by all users) and loaded independently: a part that fails
+ * is null and listed in `unavailable`, never an error for the whole report.
+ */
+@Injectable()
+export class ResearchService {
+  private readonly logger = new Logger(ResearchService.name);
+
+  constructor(private readonly marketDataService: MarketDataService) {}
+
+  async search(query: string): Promise<SymbolSearchResponse> {
+    const normalized = query.replace(/\s+/g, ' ').trim().toLowerCase();
+    const result = await this.marketDataService.cached(
+      researchCacheKey.search(normalized),
+      CACHE_TTL.SYMBOL_SEARCH,
+      async () =>
+        normalizeSearchResults(
+          await this.marketDataService.searchSymbols(normalized),
+          normalized,
+        ),
+    );
+
+    return { query: normalized, results: result.data, stale: result.stale };
+  }
+
+  /**
+   * 404 only when the provider answered and knows nothing about the symbol.
+   * If every part failed, the first provider error (429/502) is thrown.
+   */
+  async getReport(rawSymbol: string): Promise<CompanyReportResponse> {
+    const symbol = rawSymbol.trim().toUpperCase();
+    const md = this.marketDataService;
+
+    const parts = await Promise.allSettled([
+      md.cached(
+        researchCacheKey.profile(symbol),
+        CACHE_TTL.COMPANY_PROFILE,
+        async () => normalizeProfile(await md.getCompanyProfile(symbol)),
+      ),
+      md.cached(
+        researchCacheKey.metrics(symbol),
+        CACHE_TTL.COMPANY_METRICS,
+        async () => normalizeMetrics(await md.getBasicFinancials(symbol)),
+      ),
+      md.cached(
+        researchCacheKey.recommendations(symbol),
+        CACHE_TTL.COMPANY_RECOMMENDATIONS,
+        async () =>
+          normalizeRecommendations(await md.getRecommendationTrends(symbol)),
+      ),
+      md.cached(
+        researchCacheKey.peers(symbol),
+        CACHE_TTL.COMPANY_PEERS,
+        async () => normalizePeers(await md.getPeers(symbol), symbol),
+      ),
+      md.cached(
+        researchCacheKey.earnings(symbol),
+        CACHE_TTL.EARNINGS_CALENDAR,
+        async () => {
+          const now = Date.now();
+
+          return normalizeUpcomingEarnings(
+            await md.getEarningsCalendar(
+              isoDate(new Date(now)),
+              isoDate(
+                new Date(now + RESEARCH_LIMITS.NEXT_EARNINGS_DAYS * DAY_MS),
+              ),
+              symbol,
+            ),
+            symbol,
+          );
+        },
+      ),
+    ] as const);
+
+    const names = [
+      ReportPart.PROFILE,
+      ReportPart.METRICS,
+      ReportPart.RECOMMENDATIONS,
+      ReportPart.PEERS,
+      ReportPart.NEXT_EARNINGS,
+    ];
+    const unavailable: ReportPart[] = [];
+    const loaded: CachedResult<unknown>[] = [];
+
+    parts.forEach((part, index) => {
+      if (part.status === 'fulfilled') {
+        loaded.push(part.value);
+      } else {
+        unavailable.push(names[index]);
+        this.logger.warn(
+          `Report part ${names[index]} unavailable for ${symbol}: ${errorMessage(part.reason)}`,
+        );
+      }
+    });
+
+    if (unavailable.length === names.length) {
+      throw (parts[0] as PromiseRejectedResult).reason;
+    }
+
+    const value = <T>(part: PromiseSettledResult<CachedResult<T>>): T | null =>
+      part.status === 'fulfilled' ? part.value.data : null;
+
+    const [profileP, metricsP, recsP, peersP, earningsP] = parts;
+    const profile = value(profileP);
+    const metrics = value(metricsP);
+    const recommendations = value(recsP);
+    const peers = value(peersP);
+    const today = isoDate(new Date());
+    const nextEarnings: NextEarningsResponse | null =
+      value(earningsP)?.find((row) => row.date >= today) ?? null;
+
+    // Answered, but nothing known about the symbol: a real "not found".
+    const known =
+      profile !== null ||
+      metrics !== null ||
+      (recommendations?.length ?? 0) > 0;
+
+    if (!known && unavailable.length === 0) {
+      throw new NotFoundException(`No company data found for ${symbol}`);
+    }
+
+    const fetchedTimes = loaded.map((p) => p.fetchedAt).sort();
+
+    return {
+      symbol,
+      profile,
+      metrics,
+      recommendations,
+      peers,
+      nextEarnings,
+      unavailable,
+      stale: loaded.some((p) => p.stale),
+      fetchedAt: fetchedTimes[0] ?? null,
+    };
+  }
+}

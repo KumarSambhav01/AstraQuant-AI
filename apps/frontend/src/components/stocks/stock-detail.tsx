@@ -2,11 +2,12 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowLeft, SearchX } from "lucide-react";
+import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
 import { CompanyNews } from "@/components/news/company-news";
 import { PriceChange } from "@/components/market/price-change";
+import { TradingViewChart } from "@/components/stocks/tradingview-chart";
 import { WatchlistToggleButton } from "@/components/stocks/watchlist-toggle-button";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -54,7 +55,15 @@ export function StockDetail({ symbol }: { symbol: string }) {
         </Link>
         <h1 className="truncate text-2xl font-semibold tracking-tight">{symbol}</h1>
       </div>
-      {valid.success && quote.isSuccess && <WatchlistToggleButton symbol={valid.data} />}
+      {valid.success && quote.isSuccess && (
+        <div className="flex flex-wrap gap-2">
+          <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
+            <FileSearch />
+            Research
+          </Link>
+          <WatchlistToggleButton symbol={valid.data} />
+        </div>
+      )}
     </div>
   );
 
@@ -144,7 +153,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
       {header}
       {body}
       {valid.success && !(quote.isError && getErrorStatus(quote.error) === 404) && (
-        <CompanyNews symbol={valid.data} />
+        <>
+          <TradingViewChart symbol={valid.data} />
+          <CompanyNews symbol={valid.data} />
+        </>
       )}
     </div>
   );

@@ -1,0 +1,74 @@
+"use client";
+
+import { QueryError } from "@/components/common/query-error";
+import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
+import { EtfCards } from "@/components/markets/etf-cards";
+import { MarketStatusCard } from "@/components/markets/market-status-card";
+import { MoversCard } from "@/components/markets/movers-card";
+import { StaleNotice } from "@/components/markets/stale-notice";
+import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { useMarketOverview } from "@/hooks/use-markets";
+
+function OverviewSkeleton() {
+  return (
+    <div className="space-y-6">
+      <Skeleton className="h-16 rounded-xl" />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {Array.from({ length: 4 }, (_, i) => (
+          <Skeleton key={i} className="h-44 rounded-xl" />
+        ))}
+      </div>
+      <Skeleton className="h-72 rounded-xl" />
+    </div>
+  );
+}
+
+export function MarketsView() {
+  const overview = useMarketOverview();
+
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight">Markets</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          US market snapshot from Finnhub. Prices in USD; quotes refresh every minute.
+        </p>
+      </div>
+
+      {overview.isPending ? (
+        <OverviewSkeleton />
+      ) : overview.isError ? (
+        <Card>
+          <CardContent>
+            <QueryError error={overview.error} onRetry={() => overview.refetch()} retrying={overview.isFetching} />
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="space-y-6">
+          <MarketStatusCard status={overview.data.status} />
+
+          <section aria-labelledby="etf-heading" className="space-y-3">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <h2 id="etf-heading" className="text-lg font-semibold">
+                Index ETFs
+              </h2>
+              <p className="text-xs text-muted-foreground">
+                Exchange-traded funds that track an index, not the index values.
+              </p>
+            </div>
+            <EtfCards etfs={overview.data.etfs} />
+          </section>
+
+          <MoversCard movers={overview.data.movers} />
+
+          {overview.data.stale && (
+            <StaleNotice>Some quotes are the last known values: the market data provider is busy.</StaleNotice>
+          )}
+        </div>
+      )}
+
+      <EarningsCalendarCard />
+    </div>
+  );
+}

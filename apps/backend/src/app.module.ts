@@ -13,6 +13,8 @@ import { PortfolioModule } from './modules/portfolio';
 import { NewsModule } from './modules/news';
 import { AiModule } from './modules/ai';
 import { DocumentsModule } from './modules/documents';
+import { MarketsModule } from './modules/markets';
+import { ResearchModule } from './modules/research';
 
 @Module({
   imports: [
@@ -29,6 +31,8 @@ import { DocumentsModule } from './modules/documents';
     NewsModule,
     AiModule,
     DocumentsModule,
+    MarketsModule,
+    ResearchModule,
   ],
 })
 export class AppModule {}

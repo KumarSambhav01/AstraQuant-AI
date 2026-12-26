@@ -1,0 +1,94 @@
+export interface SymbolSearchResult {
+  symbol: string;
+  name: string;
+  type: string | null;
+}
+
+export interface SymbolSearchResponse {
+  query: string;
+  results: SymbolSearchResult[];
+  stale: boolean;
+}
+
+export interface CompanyProfile {
+  name: string;
+  exchange: string | null;
+  country: string | null;
+  currency: string | null;
+  industry: string | null;
+  ipo: string | null;
+  /** Millions, in the profile currency. */
+  marketCapitalization: number | null;
+  /** Millions of shares. */
+  shareOutstanding: number | null;
+  logo: string | null;
+  website: string | null;
+}
+
+export interface KeyMetrics {
+  marketCapitalization: number | null;
+  peTTM: number | null;
+  forwardPE: number | null;
+  pb: number | null;
+  psTTM: number | null;
+  epsTTM: number | null;
+  dividendYield: number | null;
+  beta: number | null;
+  week52High: number | null;
+  week52HighDate: string | null;
+  week52Low: number | null;
+  week52LowDate: string | null;
+  revenueGrowthTTMYoy: number | null;
+  epsGrowthTTMYoy: number | null;
+  grossMarginTTM: number | null;
+  netProfitMarginTTM: number | null;
+  roeTTM: number | null;
+  currentRatio: number | null;
+  debtToEquity: number | null;
+  averageVolume10Day: number | null;
+}
+
+export interface RecommendationTrend {
+  period: string;
+  strongBuy: number;
+  buy: number;
+  hold: number;
+  sell: number;
+  strongSell: number;
+}
+
+export interface NextEarnings {
+  date: string;
+  hour: string | null;
+  quarter: number | null;
+  year: number | null;
+  epsEstimate: number | null;
+  revenueEstimate: number | null;
+}
+
+export type ReportPart = "profile" | "metrics" | "recommendations" | "peers" | "nextEarnings";
+
+/** Mirrors backend CompanyReportResponse (GET /research/:symbol). */
+export interface CompanyReport {
+  symbol: string;
+  profile: CompanyProfile | null;
+  metrics: KeyMetrics | null;
+  /** Newest first. */
+  recommendations: RecommendationTrend[] | null;
+  peers: string[] | null;
+  nextEarnings: NextEarnings | null;
+  /** Parts that failed to load (they are null). */
+  unavailable: ReportPart[];
+  stale: boolean;
+  fetchedAt: string | null;
+}
+
+export interface ResearchBrief {
+  symbol: string;
+  /** Markdown. */
+  content: string;
+  generatedAt: string;
+  cached: boolean;
+  newsCount: number;
+  newsAvailable: boolean;
+}

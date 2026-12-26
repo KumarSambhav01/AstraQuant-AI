@@ -1,0 +1,323 @@
+"use client";
+
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft, ExternalLink, LineChart, SearchX } from "lucide-react";
+
+import { QueryError } from "@/components/common/query-error";
+import { StaleNotice } from "@/components/markets/stale-notice";
+import { RecommendationsChart } from "@/components/research/recommendations-chart";
+import { ResearchBriefCard } from "@/components/research/research-brief-card";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
+import { ROUTES } from "@/constants/routes";
+import { useCompanyReport } from "@/hooks/use-research";
+import { getErrorStatus } from "@/hooks/use-stocks";
+import { getApiErrorMessages } from "@/lib/api";
+import {
+  formatDateOnly,
+  formatMillions,
+  formatNumber,
+  formatOptionalPercent,
+} from "@/lib/format";
+import { symbolSchema } from "@/lib/validations/watchlist";
+import type { CompanyReport, ReportPart } from "@/types/research";
+
+const PART_LABELS: Record<ReportPart, string> = {
+  profile: "profile",
+  metrics: "key metrics",
+  recommendations: "analyst ratings",
+  peers: "peers",
+  nextEarnings: "next earnings",
+};
+
+const HOUR_LABELS: Record<string, string> = {
+  bmo: "before market open",
+  amc: "after market close",
+  dmh: "during market hours",
+};
+
+function Stat({ label, value, hint }: { label: string; value: ReactNode; hint?: string }) {
+  return (
+    <div className="rounded-lg border p-3">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="mt-1 font-semibold tabular-nums">{value}</dd>
+      {hint && <dd className="mt-0.5 text-[11px] text-muted-foreground">{hint}</dd>}
+    </div>
+  );
+}
+
+function Unavailable({ what, failed }: { what: string; failed: boolean }) {
+  return (
+    <p className="rounded-lg border border-dashed p-4 text-center text-sm text-muted-foreground">
+      {failed ? `Couldn't load ${what} right now.` : `No ${what} available.`}
+    </p>
+  );
+}
+
+function StateCard({ title, message }: { title: string; message: string }) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col items-center py-12 text-center">
+        <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
+          <SearchX className="size-5 text-muted-foreground" />
+        </div>
+        <p className="mt-4 font-medium">{title}</p>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">{message}</p>
+      </CardContent>
+    </Card>
+  );
+}
+
+function ReportSkeleton() {
+  return (
+    <div className="space-y-4">
+      <Skeleton className="h-40 rounded-xl" />
+      <Skeleton className="h-64 rounded-xl" />
+      <Skeleton className="h-72 rounded-xl" />
+    </div>
+  );
+}
+
+function ReportBody({ report }: { report: CompanyReport }) {
+  const { profile, metrics, recommendations, peers, nextEarnings } = report;
+  const failed = (part: ReportPart) => report.unavailable.includes(part);
+  const currency = profile?.currency ?? null;
+  const price = (value: number | null) =>
+    value === null ? "—" : currency && currency !== "USD" ? `${formatNumber(value)} ${currency}` : formatNumber(value);
+
+  return (
+    <div className="space-y-4">
+      {(report.stale || report.unavailable.length > 0) && (
+        <div className="space-y-1 rounded-lg border bg-muted/40 px-3 py-2">
+          {report.stale && <StaleNotice />}
+          {report.unavailable.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Not loaded this time: {report.unavailable.map((p) => PART_LABELS[p]).join(", ")}.
+            </p>
+          )}
+        </div>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Company profile</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {profile ? (
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Stat label="Industry" value={profile.industry ?? "—"} />
+              <Stat label="Exchange" value={profile.exchange ?? "—"} />
+              <Stat label="Country" value={profile.country ?? "—"} />
+              <Stat label="Currency" value={profile.currency ?? "—"} />
+              <Stat label="Market cap" value={formatMillions(profile.marketCapitalization, currency)} />
+              <Stat label="Shares outstanding" value={formatMillions(profile.shareOutstanding)} />
+              <Stat label="IPO" value={formatDateOnly(profile.ipo)} />
+              <Stat
+                label="Website"
+                value={
+                  profile.website ? (
+                    <a
+                      href={profile.website}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex max-w-full items-center gap-1 truncate font-medium text-primary hover:underline"
+                    >
+                      <span className="truncate">{new URL(profile.website).hostname}</span>
+                      <ExternalLink className="size-3 shrink-0" aria-hidden />
+                    </a>
+                  ) : (
+                    "—"
+                  )
+                }
+              />
+            </dl>
+          ) : (
+            <Unavailable what="company profile" failed={failed("profile")} />
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Key metrics</CardTitle>
+          <CardDescription>Trailing twelve months (TTM) unless noted. Percentages are as reported.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {metrics ? (
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              <Stat label="P/E (TTM)" value={formatNumber(metrics.peTTM)} />
+              <Stat label="Forward P/E" value={formatNumber(metrics.forwardPE)} />
+              <Stat label="P/B" value={formatNumber(metrics.pb)} />
+              <Stat label="P/S (TTM)" value={formatNumber(metrics.psTTM)} />
+              <Stat label="EPS (TTM)" value={price(metrics.epsTTM)} />
+              <Stat label="Dividend yield" value={formatOptionalPercent(metrics.dividendYield)} />
+              <Stat label="Beta" value={formatNumber(metrics.beta)} />
+              <Stat label="Avg. volume (10 day)" value={formatMillions(metrics.averageVolume10Day)} />
+              <Stat
+                label="52-week high"
+                value={price(metrics.week52High)}
+                hint={metrics.week52HighDate ? formatDateOnly(metrics.week52HighDate) : undefined}
+              />
+              <Stat
+                label="52-week low"
+                value={price(metrics.week52Low)}
+                hint={metrics.week52LowDate ? formatDateOnly(metrics.week52LowDate) : undefined}
+              />
+              <Stat label="Revenue growth (YoY)" value={formatOptionalPercent(metrics.revenueGrowthTTMYoy)} />
+              <Stat label="EPS growth (YoY)" value={formatOptionalPercent(metrics.epsGrowthTTMYoy)} />
+              <Stat label="Gross margin" value={formatOptionalPercent(metrics.grossMarginTTM)} />
+              <Stat label="Net margin" value={formatOptionalPercent(metrics.netProfitMarginTTM)} />
+              <Stat label="Return on equity" value={formatOptionalPercent(metrics.roeTTM)} />
+              <Stat label="Debt / equity" value={formatNumber(metrics.debtToEquity)} hint={`Current ratio ${formatNumber(metrics.currentRatio)}`} />
+            </dl>
+          ) : (
+            <Unavailable what="key metrics" failed={failed("metrics")} />
+          )}
+        </CardContent>
+      </Card>
+
+      <div className="grid gap-4 lg:grid-cols-5">
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>Analyst ratings</CardTitle>
+            <CardDescription>Number of analysts per recommendation, by month.</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {recommendations && recommendations.length > 0 ? (
+              <RecommendationsChart trends={recommendations} />
+            ) : (
+              <Unavailable what="analyst ratings" failed={failed("recommendations")} />
+            )}
+          </CardContent>
+        </Card>
+
+        <div className="space-y-4 lg:col-span-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>Next earnings</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {nextEarnings ? (
+                <dl className="grid grid-cols-2 gap-3">
+                  <Stat
+                    label="Date"
+                    value={formatDateOnly(nextEarnings.date)}
+                    hint={nextEarnings.hour ? HOUR_LABELS[nextEarnings.hour] : undefined}
+                  />
+                  <Stat
+                    label="Quarter"
+                    value={
+                      nextEarnings.quarter !== null && nextEarnings.year !== null
+                        ? `Q${nextEarnings.quarter} ${nextEarnings.year}`
+                        : "—"
+                    }
+                  />
+                  <Stat label="EPS estimate" value={price(nextEarnings.epsEstimate)} />
+                  <Stat
+                    label="Revenue estimate"
+                    value={
+                      nextEarnings.revenueEstimate === null
+                        ? "—"
+                        : formatMillions(nextEarnings.revenueEstimate / 1_000_000, currency)
+                    }
+                  />
+                </dl>
+              ) : (
+                <Unavailable
+                  what={failed("nextEarnings") ? "next earnings" : "earnings date in the next 120 days"}
+                  failed={failed("nextEarnings")}
+                />
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>Peers</CardTitle>
+              <CardDescription>Companies in the same industry, per Finnhub.</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {peers && peers.length > 0 ? (
+                <ul className="flex flex-wrap gap-2">
+                  {peers.map((peer) => (
+                    <li key={peer}>
+                      <Link
+                        href={ROUTES.researchCompany(peer)}
+                        className="inline-block rounded-full border px-3 py-1 text-sm font-medium transition-colors hover:bg-accent"
+                      >
+                        {peer}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <Unavailable what="peers" failed={failed("peers")} />
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <ResearchBriefCard symbol={report.symbol} />
+    </div>
+  );
+}
+
+export function CompanyReportView({ symbol }: { symbol: string }) {
+  const valid = symbolSchema.safeParse(symbol);
+  const report = useCompanyReport(valid.success ? valid.data : "");
+  const profile = report.data?.profile;
+
+  let body: ReactNode;
+
+  if (!valid.success) {
+    body = <StateCard title="Invalid symbol" message={valid.error.issues[0]?.message ?? "Check the symbol and try again."} />;
+  } else if (report.isPending) {
+    body = <ReportSkeleton />;
+  } else if (report.isError) {
+    body =
+      getErrorStatus(report.error) === 404 ? (
+        <StateCard title="Company not found" message={getApiErrorMessages(report.error)[0]} />
+      ) : (
+        <Card>
+          <CardContent>
+            <QueryError error={report.error} onRetry={() => report.refetch()} retrying={report.isFetching} />
+          </CardContent>
+        </Card>
+      );
+  } else {
+    body = <ReportBody report={report.data} />;
+  }
+
+  return (
+    <div className="mx-auto w-full max-w-5xl space-y-6 p-4 md:p-6">
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0">
+          <Link
+            href={ROUTES.research}
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "-ml-2.5 mb-2" })}
+          >
+            <ArrowLeft />
+            Research
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{profile?.name ?? symbol}</h1>
+            {profile && <Badge variant="secondary">{symbol}</Badge>}
+          </div>
+          {profile?.industry && <p className="mt-1 text-sm text-muted-foreground">{profile.industry}</p>}
+        </div>
+        {valid.success && (
+          <Link href={ROUTES.stock(valid.data)} className={buttonVariants({ variant: "outline" })}>
+            <LineChart />
+            Price & chart
+          </Link>
+        )}
+      </div>
+
+      {body}
+    </div>
+  );
+}

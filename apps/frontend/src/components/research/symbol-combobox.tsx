@@ -1,0 +1,217 @@
+"use client";
+
+import { useId, useState, type KeyboardEvent } from "react";
+import { Loader2, Search } from "lucide-react";
+
+import { Input } from "@/components/ui/input";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
+import { useSymbolSearch } from "@/hooks/use-research";
+import { getApiErrorMessages } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { SEARCH_QUERY_MAX_LENGTH, searchQuerySchema } from "@/lib/validations/research";
+import { symbolSchema } from "@/lib/validations/watchlist";
+
+const DEBOUNCE_MS = 300;
+
+interface SymbolComboboxProps {
+  /** Called with an upper-case ticker. */
+  onSelect: (symbol: string) => void;
+  label: string;
+  placeholder: string;
+  className?: string;
+  inputClassName?: string;
+  autoFocus?: boolean;
+}
+
+/**
+ * Search by company name or ticker with debounced suggestions.
+ * Keyboard: ↑/↓ move, Enter opens the highlighted (or best) match, Esc closes.
+ */
+export function SymbolCombobox({
+  onSelect,
+  label,
+  placeholder,
+  className,
+  inputClassName,
+  autoFocus,
+}: SymbolComboboxProps) {
+  const id = useId();
+  const listboxId = `${id}-listbox`;
+  const [value, setValue] = useState("");
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const [error, setError] = useState<string | null>(null);
+
+  const parsed = searchQuerySchema.safeParse(value);
+  const query = parsed.success ? parsed.data : "";
+  const debounced = useDebouncedValue(query, DEBOUNCE_MS);
+  const search = useSymbolSearch(debounced);
+
+  const results = query && !search.isError ? (search.data?.results ?? []) : [];
+  const resultsAreCurrent = search.data?.query === query.toLowerCase() && !search.isPlaceholderData;
+  const waiting = query !== "" && (debounced !== query || search.isFetching);
+  const showList = open && value.trim() !== "";
+
+  const choose = (symbol: string) => {
+    setValue("");
+    setOpen(false);
+    setActiveIndex(-1);
+    setError(null);
+    onSelect(symbol);
+  };
+
+  const submit = () => {
+    if (value.trim() === "") return;
+
+    const active = results[activeIndex];
+
+    if (active) return choose(active.symbol);
+
+    const typed = value.trim().toUpperCase();
+    const exact = results.find((r) => r.symbol === typed);
+
+    if (exact) return choose(exact.symbol);
+    if (resultsAreCurrent && results.length > 0) return choose(results[0].symbol);
+
+    const ticker = symbolSchema.safeParse(value);
+
+    if (ticker.success && !/\s/.test(value.trim())) return choose(ticker.data);
+
+    setError(parsed.success ? "No matching company found" : (parsed.error.issues[0]?.message ?? "Invalid search"));
+    setOpen(false);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    switch (event.key) {
+      case "ArrowDown":
+        event.preventDefault();
+        setOpen(true);
+        if (results.length > 0) setActiveIndex((i) => (i + 1) % results.length);
+        break;
+      case "ArrowUp":
+        event.preventDefault();
+        setOpen(true);
+        if (results.length > 0) setActiveIndex((i) => (i <= 0 ? results.length - 1 : i - 1));
+        break;
+      case "Enter":
+        event.preventDefault();
+        submit();
+        break;
+      case "Escape":
+        if (open) {
+          event.preventDefault();
+          setOpen(false);
+          setActiveIndex(-1);
+        } else {
+          setValue("");
+        }
+        break;
+      case "Home":
+      case "End":
+        setActiveIndex(-1);
+        break;
+    }
+  };
+
+  let status: string | null = null;
+
+  if (!parsed.success) {
+    status = parsed.error.issues[0]?.message ?? "Invalid search";
+  } else if (waiting) {
+    status = results.length === 0 ? "Searching…" : null;
+  } else if (search.isError) {
+    status = getApiErrorMessages(search.error)[0];
+  } else if (resultsAreCurrent && results.length === 0) {
+    status = "No matching US companies";
+  }
+
+  const activeId = activeIndex >= 0 && results[activeIndex] ? `${id}-option-${activeIndex}` : undefined;
+
+  return (
+    <div role="search" className={cn("relative w-full", className)}>
+      <label htmlFor={`${id}-input`} className="sr-only">
+        {label}
+      </label>
+      <Search
+        className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground"
+        aria-hidden
+      />
+      <Input
+        id={`${id}-input`}
+        type="text"
+        role="combobox"
+        aria-expanded={showList}
+        aria-controls={listboxId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeId}
+        aria-invalid={error !== null}
+        aria-describedby={error ? `${id}-error` : undefined}
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value);
+          setOpen(true);
+          setActiveIndex(-1);
+          setError(null);
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={onKeyDown}
+        placeholder={placeholder}
+        autoComplete="off"
+        spellCheck={false}
+        maxLength={SEARCH_QUERY_MAX_LENGTH}
+        autoFocus={autoFocus}
+        className={cn("h-9 pr-8 pl-8", inputClassName)}
+      />
+      {waiting && showList && (
+        <Loader2
+          className="absolute top-1/2 right-2.5 size-4 -translate-y-1/2 animate-spin text-muted-foreground"
+          aria-hidden
+        />
+      )}
+
+      {showList && (
+        <div className="absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md">
+          <ul id={listboxId} role="listbox" aria-label="Matching companies" className="max-h-80 overflow-y-auto py-1">
+            {results.map((result, index) => (
+              <li
+                key={result.symbol}
+                id={`${id}-option-${index}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseEnter={() => setActiveIndex(index)}
+                onClick={() => choose(result.symbol)}
+                className={cn(
+                  "flex cursor-pointer items-center gap-3 px-3 py-2 text-sm",
+                  index === activeIndex && "bg-accent text-accent-foreground",
+                )}
+              >
+                <span className="w-16 shrink-0 font-semibold">{result.symbol}</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">{result.name}</span>
+                {result.type && (
+                  <span className="hidden shrink-0 text-[11px] text-muted-foreground sm:inline">{result.type}</span>
+                )}
+              </li>
+            ))}
+          </ul>
+          {status && (
+            <p className="px-3 py-2 text-sm text-muted-foreground" role="status">
+              {status}
+            </p>
+          )}
+        </div>
+      )}
+
+      {error && (
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="absolute top-full left-0 z-10 mt-1 rounded-md border bg-popover px-2 py-1 text-xs text-destructive shadow-sm"
+        >
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}

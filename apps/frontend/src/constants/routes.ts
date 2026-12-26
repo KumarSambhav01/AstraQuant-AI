@@ -7,6 +7,7 @@ export const ROUTES = {
   watchlist: "/watchlist",
   news: "/news",
   research: "/research",
+  researchCompany: (symbol: string) => `/research/${encodeURIComponent(symbol.toUpperCase())}`,
   documents: "/documents",
   copilot: "/copilot",
   /** Copilot limited to one uploaded document. */
@@ -24,14 +25,6 @@ export const GUEST_ROUTES: readonly string[] = [ROUTES.login, ROUTES.register];
  * through app/(app)/[section]/page.tsx. Remove an entry once its real page exists.
  */
 export const COMING_SOON_SECTIONS = {
-  markets: {
-    title: "Markets",
-    description: "Indices, top gainers and losers, and live market movement.",
-  },
-  research: {
-    title: "Research",
-    description: "A workspace for company and market research.",
-  },
   settings: {
     title: "Settings",
     description: "Profile, security and notification preferences.",

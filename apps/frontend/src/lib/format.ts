@@ -96,3 +96,50 @@ export function formatRelativeTime(value: string, now: number = Date.now()): str
 
   return relative.format(Math.trunc(seconds / size), unit);
 }
+
+const decimal = new Intl.NumberFormat("en-US", { maximumFractionDigits: 2 });
+
+/** Plain number with up to 2 decimals, or "—" when missing. */
+export function formatNumber(value: number | null | undefined): string {
+  return typeof value === "number" && Number.isFinite(value) ? decimal.format(value) : "—";
+}
+
+/** Like formatPercent, but "—" for null/undefined. */
+export function formatOptionalPercent(value: number | null | undefined): string {
+  return typeof value === "number" ? formatPercent(value) : "—";
+}
+
+/** Like formatMoney, but "—" for null/undefined. */
+export function formatOptionalMoney(value: number | null | undefined): string {
+  return typeof value === "number" ? formatMoney(value) : "—";
+}
+
+const compact = new Intl.NumberFormat("en-US", {
+  notation: "compact",
+  maximumFractionDigits: 2,
+});
+
+/**
+ * A value given in millions (Finnhub market cap, shares, volume), compact,
+ * e.g. 5023339 → "5.02T". Prefix with a currency code when one is known.
+ */
+export function formatMillions(value: number | null | undefined, currency?: string | null): string {
+  if (typeof value !== "number" || !Number.isFinite(value)) return "—";
+
+  const text = compact.format(value * 1_000_000);
+
+  if (!currency) return text;
+
+  return currency === "USD" ? `$${text}` : `${text} ${currency}`;
+}
+
+/** A date-only value "2027-01-27" → "Jan 27, 2027" (no timezone shift). */
+export function formatDateOnly(value: string | null | undefined): string {
+  const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
+
+  if (!match) return "—";
+
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
+
+  return date.toLocaleDateString("en-US", { dateStyle: "medium", timeZone: "UTC" });
+}

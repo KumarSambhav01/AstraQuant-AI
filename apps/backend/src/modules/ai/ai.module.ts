@@ -8,6 +8,7 @@ import { JwtAuthGuard } from '../auth/guards';
 import { MarketDataModule } from '../market-data';
 import { NewsModule } from '../news';
 import { PortfolioModule } from '../portfolio';
+import { ResearchModule } from '../research';
 import { UserModule } from '../users';
 import { WatchlistsModule } from '../watchlists';
 
@@ -29,6 +30,7 @@ import {
     WatchlistsModule,
     NewsModule,
     DocumentsModule,
+    ResearchModule,
     MongooseModule.forFeature([
       { name: AiConversation.name, schema: AiConversationSchema },
     ]),

@@ -197,14 +197,17 @@ export class GeminiClient {
         contents: request.contents,
         config: {
           systemInstruction: request.systemInstruction,
-          tools: [{ functionDeclarations: request.functionDeclarations }],
-          toolConfig: {
-            functionCallingConfig: {
-              mode: request.allowTools
-                ? FunctionCallingConfigMode.AUTO
-                : FunctionCallingConfigMode.NONE,
+          // No declarations = plain text generation (no tools block at all).
+          ...(request.functionDeclarations.length > 0 && {
+            tools: [{ functionDeclarations: request.functionDeclarations }],
+            toolConfig: {
+              functionCallingConfig: {
+                mode: request.allowTools
+                  ? FunctionCallingConfigMode.AUTO
+                  : FunctionCallingConfigMode.NONE,
+              },
             },
-          },
+          }),
           temperature: 0.3,
           abortSignal: signal,
         },

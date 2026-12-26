@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { QuoteChange } from "@/components/markets/quote-change";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,7 +16,7 @@ export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
   const money = useMoney();
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       {etfs.map((etf) => (
         <Link
           key={etf.symbol}
@@ -25,13 +26,16 @@ export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
           <Card className="interactive-card h-full hover:bg-accent/40">
             <CardContent className="space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold">{etf.symbol}</span>
-                <Badge variant="secondary">ETF</Badge>
+                <span className="flex min-w-0 items-center gap-2">
+                  <SymbolBadge symbol={etf.symbol} />
+                  <span className="truncate font-semibold">{etf.symbol}</span>
+                </span>
+                <Badge variant="secondary" className="max-sm:hidden">ETF</Badge>
               </div>
               <p className="truncate text-xs text-muted-foreground" title={etf.name}>
                 {etf.name}
               </p>
-              <p className="text-2xl font-semibold tracking-tight tabular-nums">
+              <p className="text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
                 {money.format(etf.price, etf.currency)}
               </p>
               <QuoteChange

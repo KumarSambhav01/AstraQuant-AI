@@ -50,7 +50,7 @@ export function MarketsView() {
           </CardContent>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="stagger space-y-6">
           <SectionBoundary label="Market status">
             <MarketStatusCard status={overview.data.status} />
           </SectionBoundary>

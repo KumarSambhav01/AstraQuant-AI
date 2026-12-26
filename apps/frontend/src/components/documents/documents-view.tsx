@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FileText, X } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { DeleteDocumentDialog } from "@/components/documents/delete-document-dialog";
 import { DocumentDropzone } from "@/components/documents/document-dropzone";
@@ -125,13 +126,11 @@ export function DocumentsView() {
                   />
                 </div>
               ) : documents.data.length === 0 ? (
-                <div className="flex flex-col items-center px-6 py-12 text-center">
-                  <FileText className="mb-3 size-8 text-muted-foreground" aria-hidden />
-                  <p className="text-sm font-medium">No documents yet</p>
-                  <p className="mt-1 max-w-sm text-xs text-muted-foreground">
-                    Upload an annual report, 10-K or research note above to ask questions about it.
-                  </p>
-                </div>
+                <EmptyState
+                  icon={FileText}
+                  title="No documents yet"
+                  description="Upload an annual report, 10-K or research note above, then ask the Copilot about it."
+                />
               ) : (
                 <ul className="divide-y">
                   {documents.data.map((document) => (

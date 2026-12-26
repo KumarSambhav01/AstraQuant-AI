@@ -3,6 +3,7 @@
 import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Loader2, Search } from "lucide-react";
 
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useSymbolSearch } from "@/hooks/use-research";
@@ -26,6 +27,8 @@ interface SymbolComboboxProps {
   placeholder: string;
   className?: string;
   inputClassName?: string;
+  /** e.g. a taller list in the full-screen phone search. */
+  listClassName?: string;
   autoFocus?: boolean;
 }
 
@@ -39,6 +42,7 @@ export function SymbolCombobox({
   placeholder,
   className,
   inputClassName,
+  listClassName,
   autoFocus,
 }: SymbolComboboxProps) {
   const id = useId();
@@ -186,8 +190,13 @@ export function SymbolCombobox({
       )}
 
       {showList && (
-        <div className="absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-lg border bg-popover text-popover-foreground shadow-md">
-          <ul id={listboxId} role="listbox" aria-label="Matching companies" className="max-h-80 overflow-y-auto py-1">
+        <div className="absolute top-full right-0 left-0 z-50 mt-1 overflow-hidden rounded-xl border bg-popover text-popover-foreground elevation-lift">
+          <ul
+            id={listboxId}
+            role="listbox"
+            aria-label="Matching companies"
+            className={cn("max-h-80 overflow-y-auto py-1", listClassName)}
+          >
             {results.map((result, index) => (
               <li
                 key={result.symbol}
@@ -198,10 +207,11 @@ export function SymbolCombobox({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => choose(result.symbol)}
                 className={cn(
-                  "flex cursor-pointer items-center gap-3 px-3 py-2 text-sm",
+                  "flex min-h-11 cursor-pointer items-center gap-3 px-3 py-2 text-sm",
                   index === activeIndex && "bg-accent text-accent-foreground",
                 )}
               >
+                <SymbolBadge symbol={result.symbol} />
                 <span className="w-24 shrink-0 truncate font-semibold">{result.symbol}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">{result.name}</span>
                 <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { AlertCircle, RotateCw, Trash2 } from "lucide-react";
 
 import { PriceFlash } from "@/components/common/price-flash";
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { PriceChange } from "@/components/market/price-change";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,12 +26,15 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
   const money = useMoney();
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3">
+    <li className="flex min-h-14 items-center gap-3 px-4 py-2.5 transition-colors hover:bg-muted/40">
       <Link
         href={ROUTES.stock(symbol)}
-        className="min-w-0 flex-1 truncate font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
+        className="group flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
       >
-        {symbol}
+        <SymbolBadge symbol={symbol} />
+        <span className="truncate font-semibold underline-offset-4 transition-colors group-hover:text-primary group-hover:underline">
+          {symbol}
+        </span>
       </Link>
 
       <div className="flex min-w-0 flex-col items-end text-right text-sm sm:flex-row sm:items-center sm:gap-4">

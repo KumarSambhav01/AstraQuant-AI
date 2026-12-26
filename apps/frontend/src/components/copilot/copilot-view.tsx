@@ -133,7 +133,9 @@ export function CopilotView() {
   const isEmpty = activeId === null || (conversation.isSuccess && messageCount === 0);
 
   return (
-    <div className="flex h-[calc(100dvh-4rem)] min-h-0">
+    // Full height between the top bar and the phone bottom bar (which steps aside, and
+    // --app-bottom drops to 0, while the keyboard is open, so the input sits right above it).
+    <div className="flex h-[calc(100dvh-var(--app-header)-var(--app-bottom))] min-h-0">
       <aside className="hidden w-64 shrink-0 border-r md:block">{list}</aside>
 
       <section className="flex min-w-0 flex-1 flex-col">

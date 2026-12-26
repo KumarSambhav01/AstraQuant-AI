@@ -5,6 +5,7 @@ import Link from "next/link";
 import { BellOff, Loader2, Trash2 } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { AlertForm, ALERT_CHECK_NOTE } from "@/components/notifications/alert-form";
 import { Badge } from "@/components/ui/badge";
@@ -185,15 +186,12 @@ export function AlertsPanel() {
               retrying={alerts.isFetching}
             />
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center py-8 text-center">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
-                <BellOff className="size-5 text-muted-foreground" />
-              </div>
-              <p className="mt-4 font-medium">No alerts yet</p>
-              <p className="mt-1 max-w-xs text-sm text-muted-foreground">
-                Create one here or with &quot;Set price alert&quot; on any stock page.
-              </p>
-            </div>
+            <EmptyState
+              compact
+              icon={BellOff}
+              title="No alerts yet"
+              description={<>Create one here or with &quot;Set price alert&quot; on any stock page.</>}
+            />
           ) : (
             <div className="space-y-4">
               {active.length > 0 && (

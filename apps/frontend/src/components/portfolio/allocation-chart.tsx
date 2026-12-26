@@ -50,7 +50,7 @@ export function AllocationChart({ slices, currentValue }: AllocationChartProps) 
   return (
     <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center lg:flex-col xl:flex-row">
       <div
-        className="relative shrink-0"
+        className="chart-reveal relative shrink-0"
         style={{ width: SIZE, height: SIZE }}
         role="img"
         aria-label={`Allocation: ${slices

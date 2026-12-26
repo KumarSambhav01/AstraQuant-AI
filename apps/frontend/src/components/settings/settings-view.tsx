@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { getApiErrorMessages } from "@/lib/api";
+import { changeThemeSmoothly } from "@/lib/theme-transition";
 import { cn } from "@/lib/utils";
 import {
   changePasswordSchema,
@@ -216,7 +217,7 @@ function AppearanceCard() {
                 role="radio"
                 aria-checked={selected}
                 disabled={!mounted}
-                onClick={() => setTheme(value)}
+                onClick={() => changeThemeSmoothly(value, setTheme)}
                 className={cn(
                   "flex flex-col items-center gap-2 rounded-lg border px-3 py-3 text-sm font-medium transition-colors outline-none hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50",
                   selected && "border-primary bg-primary/5 text-primary hover:bg-primary/10",

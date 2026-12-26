@@ -23,7 +23,8 @@ export function InfoTip({ label, children, className }: InfoTipProps) {
             type="button"
             aria-label={`What is ${label}?`}
             className={cn(
-              "inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle text-muted-foreground transition-colors duration-150 hover:text-primary focus-visible:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
+              // 16 px icon, 44 px tap area (the ::after extends the hit box without moving layout).
+              "relative inline-flex size-4 shrink-0 items-center justify-center rounded-full align-middle after:absolute after:-inset-3.5 after:content-[''] text-muted-foreground transition-colors duration-150 hover:text-primary focus-visible:text-primary focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none",
               className,
             )}
             onClick={(event) => event.stopPropagation()}

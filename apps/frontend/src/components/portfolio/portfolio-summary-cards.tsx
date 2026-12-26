@@ -24,13 +24,13 @@ function SummaryTile({ title, hint, tip, children }: SummaryTileProps) {
   return (
     <Card size="sm">
       <CardHeader>
-        <CardTitle className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+        <CardTitle className="eyebrow flex items-center gap-1">
           {title}
           {tip && <InfoTip label={title}>{tip}</InfoTip>}
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="text-xl font-semibold tracking-tight tabular-nums sm:text-2xl">
+        <div className="text-lg font-semibold tracking-tight tabular-nums break-words sm:text-2xl xl:text-3xl">
           {children}
         </div>
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
@@ -39,7 +39,7 @@ function SummaryTile({ title, hint, tip, children }: SummaryTileProps) {
   );
 }
 
-const GRID = "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6";
+const GRID = "stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6";
 
 export function PortfolioSummaryCardsSkeleton() {
   return (

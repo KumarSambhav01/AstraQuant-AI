@@ -4,15 +4,22 @@ import * as React from "react"
 
 import { cn } from "@/lib/utils"
 
-function Table({ className, ...props }: React.ComponentProps<"table">) {
+function Table({
+  className,
+  cards = false,
+  ...props
+}: React.ComponentProps<"table"> & {
+  /** Below 768 px each row becomes a card; give every TableCell a `data-label`. */
+  cards?: boolean
+}) {
   return (
     <div
       data-slot="table-container"
-      className="relative w-full overflow-x-auto"
+      className={cn("relative w-full overflow-x-auto", cards && "max-md:overflow-visible")}
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-sm", className)}
+        className={cn("w-full caption-bottom text-sm", cards && "table-cards", className)}
         {...props}
       />
     </div>

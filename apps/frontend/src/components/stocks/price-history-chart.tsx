@@ -105,7 +105,7 @@ export function PriceHistoryChart({ symbol }: { symbol: string }) {
           </div>
         ) : (
           <div
-            className={cn("h-72 w-full transition-opacity", history.isPlaceholderData && "opacity-60")}
+            className={cn("chart-reveal relative h-64 w-full transition-opacity sm:h-72", history.isPlaceholderData && "opacity-60")}
             role="img"
             aria-label={`${symbol} closing price over ${range}: from ${money.format(first, currency)} to ${money.format(last, currency)}`}
           >

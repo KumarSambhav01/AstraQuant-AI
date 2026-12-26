@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { BellOff, CheckCheck, ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { AlertsPanel } from "@/components/notifications/alerts-panel";
 import { ALERT_CHECK_NOTE } from "@/components/notifications/alert-form";
@@ -74,15 +75,11 @@ function NotificationsPanel() {
         ) : list.isError ? (
           <QueryError error={list.error} onRetry={() => list.refetch()} retrying={list.isFetching} />
         ) : data && data.items.length === 0 ? (
-          <div className="flex flex-col items-center py-10 text-center">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-muted">
-              <BellOff className="size-5 text-muted-foreground" />
-            </div>
-            <p className="mt-4 font-medium">No notifications yet</p>
-            <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-              When a price alert fires you&apos;ll see it here. {ALERT_CHECK_NOTE}
-            </p>
-          </div>
+          <EmptyState
+            icon={BellOff}
+            title="No notifications yet"
+            description={<>When a price alert fires you&apos;ll see it here. {ALERT_CHECK_NOTE}</>}
+          />
         ) : (
           <>
             <div className="-mx-3 space-y-1">

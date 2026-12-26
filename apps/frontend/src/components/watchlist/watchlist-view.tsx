@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Star } from "lucide-react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -67,15 +68,11 @@ export function WatchlistView() {
               />
             </div>
           ) : symbols.length === 0 ? (
-            <div className="flex flex-col items-center px-4 py-10 text-center">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
-                <Star className="size-5 text-primary" />
-              </div>
-              <p className="mt-4 font-medium">Your watchlist is empty</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Add a symbol above to start tracking its price.
-              </p>
-            </div>
+            <EmptyState
+              icon={Star}
+              title="Your watchlist is empty"
+              description="Add a symbol above, or search for a company, to start tracking its price."
+            />
           ) : (
             <ul className="divide-y border-t">
               {symbols.map((symbol) => (

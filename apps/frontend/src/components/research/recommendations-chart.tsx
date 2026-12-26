@@ -61,7 +61,7 @@ export function RecommendationsChart({ trends }: { trends: RecommendationTrend[]
         ))}
       </ul>
 
-      <div className="h-56 w-full" aria-hidden>
+      <div className="chart-reveal relative h-56 w-full" aria-hidden>
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={data} margin={{ top: 4, right: 4, bottom: 0, left: -20 }} barCategoryGap="25%">
             <CartesianGrid vertical={false} stroke="var(--border)" />

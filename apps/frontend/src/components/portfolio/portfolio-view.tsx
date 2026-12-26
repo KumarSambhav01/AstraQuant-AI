@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { AlertTriangle, BriefcaseBusiness, Info } from "lucide-react";
 
 import { InfoTip } from "@/components/common/info-tip";
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { GLOSSARY } from "@/lib/glossary";
 import { SectionBoundary } from "@/components/common/section-boundary";
@@ -88,14 +89,12 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
   if (summary.holdings.length === 0) {
     return (
       <Card>
-        <CardContent className="flex flex-col items-center py-10 text-center">
-          <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
-            <BriefcaseBusiness className="size-5 text-primary" />
-          </div>
-          <p className="mt-4 font-medium">No open positions</p>
-          <p className="mt-1 max-w-sm text-sm text-muted-foreground">
-            Add a buy transaction to see your holdings, P/L and allocation here.
-          </p>
+        <CardContent>
+          <EmptyState
+            icon={BriefcaseBusiness}
+            title="No open positions"
+            description="Use “Add transaction” to record a buy. Your holdings, P/L and allocation appear here."
+          />
         </CardContent>
       </Card>
     );

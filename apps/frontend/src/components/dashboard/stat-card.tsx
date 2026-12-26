@@ -18,20 +18,20 @@ interface StatCardProps {
 
 export function StatCard({ title, value, description, icon: Icon, href, tip }: StatCardProps) {
   const card = (
-    <Card className="interactive-card h-full">
-      <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-        <CardTitle className="flex items-center gap-1 text-sm font-medium text-muted-foreground">
+    <Card className="interactive-card h-full gap-2">
+      <CardHeader className="flex flex-row items-center justify-between space-y-0">
+        <CardTitle className="eyebrow flex items-center gap-1">
           {title}
           {tip && <InfoTip label={title}>{tip}</InfoTip>}
         </CardTitle>
 
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary/10 text-primary">
+        <span className="flex size-8 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/15">
           <Icon className="size-4" aria-hidden />
         </span>
       </CardHeader>
 
       <CardContent>
-        <div className="text-2xl font-semibold tracking-tight">{value}</div>
+        <div className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">{value}</div>
 
         <div className="mt-1 text-xs text-muted-foreground">{description}</div>
       </CardContent>

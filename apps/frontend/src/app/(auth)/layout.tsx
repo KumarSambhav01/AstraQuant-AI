@@ -1,6 +1,7 @@
 import { Suspense, type ReactNode } from "react";
 import { BarChart3, BriefcaseBusiness, ShieldCheck, Sparkles } from "lucide-react";
 
+import { AuthChart } from "@/components/auth/auth-chart";
 import { FullScreenLoader } from "@/components/auth/full-screen-loader";
 import { GuestGuard } from "@/components/auth/guest-guard";
 import { ThemeToggle } from "@/components/common/theme-toggle";
@@ -35,30 +36,15 @@ function BrandPanel() {
         aria-hidden
         className="pointer-events-none absolute -right-24 -bottom-40 size-[30rem] rounded-full bg-[oklch(0.6_0.17_256)]/30 blur-3xl"
       />
-      <svg
+      <div
         aria-hidden
-        viewBox="0 0 600 200"
-        preserveAspectRatio="none"
-        className="pointer-events-none absolute inset-x-0 bottom-28 h-48 w-full opacity-60"
-      >
-        <defs>
-          <linearGradient id="auth-line-fill" x1="0" x2="0" y1="0" y2="1">
-            <stop offset="0%" stopColor="var(--highlight)" stopOpacity="0.3" />
-            <stop offset="100%" stopColor="var(--highlight)" stopOpacity="0" />
-          </linearGradient>
-        </defs>
-        <path
-          d="M0 160 L50 150 L90 158 L140 120 L190 130 L240 95 L290 110 L340 70 L390 85 L440 50 L490 62 L540 30 L600 40 L600 200 L0 200 Z"
-          fill="url(#auth-line-fill)"
-        />
-        <path
-          d="M0 160 L50 150 L90 158 L140 120 L190 130 L240 95 L290 110 L340 70 L390 85 L440 50 L490 62 L540 30 L600 40"
-          fill="none"
-          stroke="var(--highlight)"
-          strokeWidth="2"
-          vectorEffect="non-scaling-stroke"
-        />
-      </svg>
+        className="pointer-events-none absolute inset-0 animate-drift opacity-70 motion-reduce:animate-none"
+        style={{
+          background:
+            "radial-gradient(30% 35% at 70% 40%, oklch(0.6 0.17 256 / 35%), transparent 70%), radial-gradient(25% 30% at 20% 70%, oklch(0.45 0.16 285 / 45%), transparent 70%)",
+        }}
+      />
+      <AuthChart id="panel" className="absolute inset-x-0 bottom-32 h-52 opacity-90" />
 
       <div className="relative flex items-center gap-3">
         <div className="flex size-10 items-center justify-center rounded-xl bg-highlight text-highlight-foreground">
@@ -101,14 +87,14 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
     <Suspense fallback={<FullScreenLoader label="Loading" />}>
       <GuestGuard>
-        <div className="grid min-h-screen bg-background lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+        <div className="grid min-h-dvh bg-background lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
           <BrandPanel />
 
-          <main className="relative flex flex-col bg-[radial-gradient(80%_60%_at_100%_0%,var(--brand-soft),transparent)] px-4 py-6 sm:px-8">
+          <main className="relative flex flex-col bg-[radial-gradient(80%_60%_at_100%_0%,var(--brand-soft),transparent)] px-4 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-8">
             <div className="flex items-center justify-between lg:justify-end">
               <div className="flex items-center gap-2 lg:hidden">
-                <div className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-                  <Sparkles className="size-4" />
+                <div className="flex size-9 items-center justify-center rounded-xl bg-primary text-primary-foreground">
+                  <Sparkles className="size-4" aria-hidden />
                 </div>
                 <span className="text-sm font-semibold tracking-tight">
                   AstraQuant AI
@@ -117,8 +103,16 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
               <ThemeToggle />
             </div>
 
-            <div className="flex flex-1 items-center justify-center py-10">
-              <div className="w-full max-w-sm animate-enter rounded-2xl border bg-card p-6 shadow-lg shadow-primary/5 sm:p-8">
+            {/* Phones and tablets: a compact brand strip with the animated chart. */}
+            <div className="relative mt-4 h-28 overflow-hidden rounded-3xl bg-brand-deep px-5 py-4 text-white lg:hidden">
+              <p className="relative z-[1] max-w-[14rem] text-sm font-medium">
+                Research markets and manage investments in one workspace.
+              </p>
+              <AuthChart id="strip" className="absolute inset-x-0 -bottom-2 h-16" />
+            </div>
+
+            <div className="flex flex-1 items-center justify-center py-8 lg:py-10">
+              <div className="glow w-full max-w-sm animate-enter rounded-3xl border bg-card p-6 sm:p-8">
                 {children}
               </div>
             </div>

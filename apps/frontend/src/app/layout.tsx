@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 
 import "./globals.css";
@@ -27,6 +27,22 @@ export const metadata: Metadata = {
   description: "AI Powered Financial Intelligence Platform",
 };
 
+/**
+ * viewport-fit=cover exposes the safe-area insets (notch, home indicator);
+ * resizes-content shrinks the page above the on-screen keyboard (Android),
+ * so the Copilot input stays visible. Zoom stays allowed for accessibility.
+ */
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  interactiveWidget: "resizes-content",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f3f5fb" },
+    { media: "(prefers-color-scheme: dark)", color: "#0b1122" },
+  ],
+};
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -38,7 +54,7 @@ export default function RootLayout({
       suppressHydrationWarning
       className={`${geistSans.variable} ${geistMono.variable}`}
     >
-      <body className="min-h-screen bg-background text-foreground antialiased">
+      <body className="min-h-dvh bg-background text-foreground antialiased">
         <ThemeProvider>
           <QueryProvider>
             <ConnectionBanner />

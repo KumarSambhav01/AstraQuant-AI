@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Star } from "lucide-react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -50,12 +51,17 @@ export function WatchlistPreview() {
             />
           </div>
         ) : watchlist.data.length === 0 ? (
-          <p className="px-4 py-6 text-center text-sm text-muted-foreground">
-            No symbols yet.{" "}
-            <Link href={ROUTES.watchlist} className="font-medium text-primary underline underline-offset-4">
-              Add your first one
-            </Link>
-          </p>
+          <EmptyState
+            compact
+            icon={Star}
+            title="Your watchlist is empty"
+            description="Follow companies to see their live prices here."
+            action={
+              <Link href={ROUTES.watchlist} className={buttonVariants({ size: "lg" })}>
+                Add a symbol
+              </Link>
+            }
+          />
         ) : (
           <ul className="divide-y">
             {watchlist.data.slice(0, PREVIEW_SIZE).map((item) => (

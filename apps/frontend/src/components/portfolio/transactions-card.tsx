@@ -4,7 +4,9 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, History, Loader2, Search, Trash2, X } from "lucide-react";
 
+import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { DeleteTransactionDialog } from "@/components/portfolio/delete-transaction-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -223,22 +225,26 @@ export function TransactionsCard() {
             />
           </div>
         ) : data!.items.length === 0 ? (
-          <div className="flex flex-col items-center border-t px-4 py-10 text-center">
-            <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
-              <History className="size-5 text-primary" />
-            </div>
-            <p className="mt-4 font-medium">
-              {hasFilters ? "No transactions match these filters" : "No transactions yet"}
-            </p>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {hasFilters
+          <EmptyState
+            className="border-t"
+            icon={History}
+            title={hasFilters ? "No transactions match these filters" : "No transactions yet"}
+            description={
+              hasFilters
                 ? "Try a different symbol, type or date range."
-                : "Add your first buy to start tracking your portfolio."}
-            </p>
-          </div>
+                : "Add your first buy to start tracking your portfolio."
+            }
+            action={
+              hasFilters ? (
+                <Button variant="outline" onClick={clearFilters}>
+                  Clear filters
+                </Button>
+              ) : undefined
+            }
+          />
         ) : (
           <div className={cn("border-t transition-opacity", transactions.isPlaceholderData && "opacity-60")}>
-            <Table className="min-w-[760px]">
+            <Table cards className="md:min-w-[760px] max-md:pt-4">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Date</TableHead>
@@ -256,10 +262,10 @@ export function TransactionsCard() {
               <TableBody>
                 {data!.items.map((transaction) => (
                   <TableRow key={transaction.id}>
-                    <TableCell className="pl-4 whitespace-nowrap text-muted-foreground">
+                    <TableCell className="pl-4 whitespace-nowrap text-muted-foreground max-md:text-sm! max-md:font-medium!">
                       {formatDateTime(transaction.executedAt)}
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Type">
                       <Badge
                         variant={transaction.type === "BUY" ? "secondary" : "outline"}
                         className={cn(
@@ -271,28 +277,29 @@ export function TransactionsCard() {
                         {transaction.type}
                       </Badge>
                     </TableCell>
-                    <TableCell>
+                    <TableCell data-label="Symbol">
                       <Link
                         href={ROUTES.stock(transaction.symbol)}
-                        className="font-medium underline-offset-4 transition-colors hover:text-primary hover:underline"
+                        className="inline-flex min-h-11 items-center gap-2 font-semibold underline-offset-4 transition-colors hover:text-primary hover:underline md:min-h-0"
                       >
+                        <SymbolBadge symbol={transaction.symbol} className="max-md:hidden" />
                         {transaction.symbol}
                       </Link>
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell data-label="Quantity" className="text-right tabular-nums">
                       {formatQuantity(transaction.quantity)}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums">
+                    <TableCell data-label="Price" className="text-right tabular-nums">
                       {/* Recorded in the stock's own currency; converted for display, original alongside. */}
                       {money.format(transaction.price, transaction.currency, { precise: true, withOriginal: true })}
                     </TableCell>
-                    <TableCell className="text-right tabular-nums text-muted-foreground">
+                    <TableCell data-label="Fees" className="text-right tabular-nums text-muted-foreground">
                       {money.format(transaction.fees, transaction.currency, { precise: true })}
                     </TableCell>
-                    <TableCell className="text-right font-medium tabular-nums">
+                    <TableCell data-label="Net amount" className="text-right font-semibold tabular-nums">
                       {money.format(transaction.netAmount, transaction.currency, { withOriginal: true })}
                     </TableCell>
-                    <TableCell className="pr-4">
+                    <TableCell className="pr-4 max-md:justify-end!">
                       <Button
                         variant="ghost"
                         size="icon-sm"

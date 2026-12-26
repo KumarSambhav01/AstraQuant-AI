@@ -190,7 +190,7 @@ function TourSteps() {
     }
   }
 
-  const body = spot?.viaMenu ? `${current.body} Open the menu (☰) to find ${current.title}.` : current.body;
+  const body = spot?.viaMenu ? `${current.body} Tap More to find ${current.title}.` : current.body;
 
   return (
     <div className="fixed inset-0 z-[60]" role="presentation">
@@ -214,8 +214,9 @@ function TourSteps() {
         tabIndex={-1}
         style={cardStyle}
         className={cn(
-          "fixed w-[calc(100vw-1.5rem)] max-w-[320px] animate-enter rounded-xl bg-popover p-4 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none",
-          mobile && "inset-x-3 bottom-3 mx-auto max-w-none",
+          "fixed w-[calc(100vw-1.5rem)] max-w-[320px] animate-enter rounded-2xl bg-popover p-4 text-popover-foreground elevation-lift ring-1 ring-border outline-none",
+          // Phones: above the bottom bar, so its highlighted items stay visible and tappable-looking.
+          mobile && "inset-x-3 bottom-[calc(var(--app-bottom)+0.75rem)] mx-auto max-w-none",
           !cardStyle && !mobile && "top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2",
         )}
       >

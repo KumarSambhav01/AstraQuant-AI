@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { TrendingDown, TrendingUp } from "lucide-react";
 
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { QuoteChange } from "@/components/markets/quote-change";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
@@ -36,9 +37,10 @@ function MoverList({
             <li key={item.symbol}>
               <Link
                 href={ROUTES.stock(item.symbol)}
-                className="flex items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
+                className="flex min-h-14 items-center justify-between gap-3 px-3 py-2.5 transition-colors hover:bg-accent/50 focus-visible:bg-accent/50 focus-visible:outline-none"
               >
-                <div className="min-w-0">
+                <SymbolBadge symbol={item.symbol} />
+                <div className="min-w-0 flex-1">
                   <p className="font-medium">{item.symbol}</p>
                   <p className="truncate text-xs text-muted-foreground">{item.name}</p>
                 </div>

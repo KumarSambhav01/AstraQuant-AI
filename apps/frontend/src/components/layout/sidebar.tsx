@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -24,7 +25,7 @@ import { Logo } from "@/components/common/logo";
 import { ROUTES } from "@/constants/routes";
 import { cn } from "@/lib/utils";
 
-interface NavItem {
+export interface NavItem {
   label: string;
   href: string;
   icon: LucideIcon;
@@ -48,25 +49,33 @@ export const SECONDARY_NAV: NavItem[] = [
   { label: "Settings", href: ROUTES.settings, icon: Settings },
 ];
 
-const isActivePath = (pathname: string, href: string) =>
+export const isActivePath = (pathname: string, href: string) =>
   href === ROUTES.home ? pathname === "/" : pathname.startsWith(href);
 
-/** One navigation link; shared by the desktop sidebar and the mobile menu. */
+/** One navigation link; shared by the sidebar and the phone "More" sheet. */
 export function NavLink({
   item,
   collapsed = false,
+  responsive = false,
+  withIndicator = false,
   onNavigate,
   tour = true,
 }: {
   item: NavItem;
+  /** Icon only. */
   collapsed?: boolean;
+  /** Icon only on tablets, full label from 1024 px. */
+  responsive?: boolean;
+  /** The sidebar's sliding marker draws the active background instead of the link. */
+  withIndicator?: boolean;
   onNavigate?: () => void;
-  /** Only the desktop copy carries the tour mark (the mobile menu is closed during the tour). */
+  /** Only one copy carries the tour mark per screen size (the first visible one wins). */
   tour?: boolean;
 }) {
   const pathname = usePathname();
   const active = isActivePath(pathname, item.href);
   const Icon = item.icon;
+  const iconOnly = collapsed || responsive;
 
   return (
     <Link
@@ -74,34 +83,59 @@ export function NavLink({
       prefetch
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      title={collapsed ? item.label : undefined}
+      title={iconOnly ? item.label : undefined}
       data-tour={tour ? item.tour : undefined}
       className={cn(
-        "group relative flex h-10 items-center gap-3 rounded-lg px-3 text-sm font-medium transition-colors duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "group relative z-[1] flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         active
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+          ? cn("text-sidebar-accent-foreground", !withIndicator && "bg-sidebar-accent")
+          : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
         collapsed && "justify-center px-0",
+        responsive && !collapsed && "max-lg:justify-center max-lg:px-0",
       )}
     >
-      {/* Active marker: a brand bar on the left edge. */}
-      <span
-        aria-hidden
-        className={cn(
-          "absolute top-2 bottom-2 left-0 w-1 rounded-r-full bg-primary transition-opacity duration-200",
-          active ? "opacity-100" : "opacity-0",
-        )}
-      />
       <Icon
         className={cn(
-          "size-4 shrink-0 transition-colors duration-200",
+          "size-[18px] shrink-0 transition-colors duration-200",
           active ? "text-primary" : "group-hover:text-primary",
         )}
         aria-hidden
       />
-      {!collapsed && <span className="truncate">{item.label}</span>}
+      {collapsed ? (
+        <span className="sr-only">{item.label}</span>
+      ) : (
+        <span className={cn("truncate", responsive && "max-lg:sr-only")}>{item.label}</span>
+      )}
     </Link>
   );
+}
+
+/**
+ * The active marker slides between links: one element per sidebar, moved with
+ * `transform` to the link marked aria-current (measured after each route change
+ * and resize). Nothing animates on first paint.
+ */
+function useActiveMarker(container: RefObject<HTMLDivElement | null>, pathname: string, collapsed: boolean) {
+  const [marker, setMarker] = useState<{ y: number; height: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const element = container.current;
+
+    if (!element) return;
+
+    // A new observer reports the current size at once, so this also runs on every route change.
+    const observer = new ResizeObserver(() => {
+      const active = element.querySelector<HTMLElement>('[aria-current="page"]');
+
+      setMarker(active ? { y: active.offsetTop, height: active.offsetHeight } : null);
+    });
+
+    observer.observe(element);
+
+    return () => observer.disconnect();
+  }, [container, pathname, collapsed]);
+
+  return marker;
 }
 
 interface SidebarProps {
@@ -109,17 +143,22 @@ interface SidebarProps {
   onToggle: () => void;
 }
 
+/** Hidden on phones (bottom bar instead), icons only on tablets, full from 1024 px. */
 export function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const pathname = usePathname();
+  const navRef = useRef<HTMLDivElement>(null);
+  const marker = useActiveMarker(navRef, pathname, collapsed);
+
   return (
     <aside
       className={cn(
-        "relative hidden h-screen shrink-0 border-r bg-sidebar transition-[width] duration-200 ease-out lg:flex lg:flex-col",
-        collapsed ? "w-18" : "w-64",
+        "sticky top-0 hidden h-dvh shrink-0 border-r bg-sidebar transition-[width] duration-200 ease-out md:flex md:flex-col",
+        collapsed ? "w-18" : "w-18 lg:w-64",
       )}
     >
       <div className="flex h-16 items-center border-b px-3">
-        <div className="flex-1 overflow-hidden">
-          <Logo collapsed={collapsed} />
+        <div className={cn("min-w-0 flex-1 overflow-hidden", !collapsed && "max-lg:flex max-lg:justify-center")}>
+          <Logo collapsed={collapsed} responsive={!collapsed} />
         </div>
 
         <Button
@@ -127,16 +166,31 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           size="icon"
           onClick={onToggle}
           aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          className="shrink-0"
+          className="hidden shrink-0 lg:inline-flex"
         >
           {collapsed ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
         </Button>
       </div>
 
-      <div className="flex-1 overflow-x-hidden overflow-y-auto px-3 py-4">
+      <div ref={navRef} className="relative flex-1 overflow-x-hidden overflow-y-auto px-3 py-4">
+        {/* Sliding active marker: background pill + brand bar on its left edge. */}
+        <span
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute inset-x-3 top-0 z-0 rounded-xl bg-sidebar-accent transition-[transform,opacity] duration-250 ease-[cubic-bezier(0.2,0.7,0.2,1)] motion-reduce:transition-none",
+            marker ? "opacity-100" : "opacity-0",
+          )}
+          style={{
+            height: marker?.height ?? 44,
+            transform: `translateY(${marker?.y ?? 0}px)`,
+          }}
+        >
+          <span className="absolute top-2.5 bottom-2.5 left-0 w-1 rounded-r-full bg-primary" />
+        </span>
+
         <nav className="space-y-1" aria-label="Main">
           {MAIN_NAV.map((item) => (
-            <NavLink key={item.href} item={item} collapsed={collapsed} />
+            <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
           ))}
         </nav>
 
@@ -144,22 +198,22 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
 
         <nav className="space-y-1" aria-label="Assistant and settings">
           {SECONDARY_NAV.map((item) => (
-            <NavLink key={item.href} item={item} collapsed={collapsed} />
+            <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
           ))}
         </nav>
       </div>
 
       {!collapsed && (
-        <div className="border-t p-3">
-          <div className="rounded-lg bg-brand-soft p-3">
+        <div className="hidden border-t p-3 lg:block">
+          <div className="relative overflow-hidden rounded-xl bg-brand-soft p-3 ring-1 ring-primary/10">
             <div className="flex items-center gap-2">
               <div className="flex size-7 items-center justify-center rounded-full bg-highlight text-highlight-foreground">
                 <Sparkles className="size-3.5" aria-hidden />
               </div>
 
               <div className="min-w-0">
-                <p className="truncate text-xs font-medium">AstraQuant AI</p>
-                <p className="truncate text-[10px] text-muted-foreground">Financial Intelligence</p>
+                <p className="truncate text-xs font-semibold">AstraQuant AI</p>
+                <p className="truncate text-[11px] text-muted-foreground">Financial Intelligence</p>
               </div>
             </div>
           </div>

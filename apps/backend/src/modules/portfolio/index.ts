@@ -5,3 +5,8 @@ export * from './schemas/portfolio-transaction.schema';
 export * from './validators/is-decimal-string.validator';
 export * from './portfolio-decimal';
 export * from './portfolio-calculator';
+export * from './dto/portfolio-response.dto';
+export * from './schemas/portfolio-state.schema';
+export * from './portfolio.service';
+export * from './portfolio.controller';
+export * from './portfolio.module';

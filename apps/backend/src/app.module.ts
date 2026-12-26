@@ -9,6 +9,7 @@ import { MarketDataModule } from './modules/market-data';
 import { CacheModule } from './infrastructure/cache';
 import { StocksModule } from './modules/stocks';
 import { WatchlistsModule } from './modules/watchlists';
+import { PortfolioModule } from './modules/portfolio';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { WatchlistsModule } from './modules/watchlists';
     MarketDataModule,
     StocksModule,
     WatchlistsModule,
+    PortfolioModule,
   ],
 })
 export class AppModule {}

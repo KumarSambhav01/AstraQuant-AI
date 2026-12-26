@@ -5,9 +5,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useSpeechRecognition } from "@/hooks/use-speech-recognition";
 import { speechPlayer, type SpeakOutcome } from "@/lib/voice/speech-player";
 import { parseSpokenNumber } from "@/lib/voice/spoken-number";
-import { resolveCompany, say } from "@/lib/voice/voice-talk";
+import { FORM_TEXT, bilingual, speechFor, type Bilingual } from "@/lib/voice/hindi";
+import { resolveCompany } from "@/lib/voice/voice-talk";
 import { useAssistantStore, type VoiceFormPrefill, type VoiceFormRequest } from "@/store/assistant.store";
-import { useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
+import { useVoiceStore } from "@/store/voice.store";
 import type { VoiceFormKind } from "@/lib/voice/voice-commands";
 
 const PLAYER_ID = "voice-form";
@@ -41,8 +42,8 @@ interface Options {
   setValue: (field: string, value: string) => void;
   /** The form's own validation message for a field, or null. */
   validateField: (field: string) => Promise<string | null>;
-  /** Everything filled in, in one spoken sentence. */
-  summary: (values: Record<string, string>, language: VoiceLanguage, names: Record<string, string>) => string;
+  /** Everything filled in, in one sentence (English and Hindi). */
+  summary: (values: Record<string, string>, names: Record<string, string>) => { en: string; hi: string };
   /** Prefill from the first sentence → form field values. */
   prefillValues: (prefill: VoiceFormPrefill) => Record<string, string>;
   /** Moves focus to the form's big Save button (the user must tap it). */
@@ -100,7 +101,8 @@ export const parseCompany = async (spoken: string, signal: AbortSignal): Promise
 export function useVoiceFormFiller(options: Options) {
   const [active, setActive] = useState(false);
   const [phase, setPhase] = useState<FillPhase>("idle");
-  const [prompt, setPrompt] = useState("");
+  /** What the assistant said: English, plus Hindi (when the voice language is Hindi). */
+  const [prompt, setPrompt] = useState<{ en: string; hi: string | null }>({ en: "", hi: null });
   const [noVoice, setNoVoice] = useState(false);
   const [blocked, setBlocked] = useState(false);
 
@@ -117,32 +119,57 @@ export function useVoiceFormFiller(options: Options) {
     optionsRef.current = options;
   });
 
-  const language = () => useVoiceStore.getState().language;
+  /** The last parts said, for "Tap to listen". */
+  const partsRef = useRef<Bilingual[]>([]);
 
-  const talk = useCallback(async (text: string): Promise<SpeakOutcome | "off"> => {
-    setPrompt(text);
-    setBlocked(false);
-
+  /**
+   * Says the parts in order. In Hindi each part is said in Hindi when the
+   * translation file has it, otherwise in English with an English voice.
+   */
+  const sayParts = useCallback(async (parts: Bilingual[]): Promise<SpeakOutcome> => {
     const voice = useVoiceStore.getState();
+    let outcome: SpeakOutcome = "ended";
 
-    if (!voice.speakAnswers) return "off";
+    for (const part of parts) {
+      const spoken = speechFor(part, voice.language);
 
-    setPhase("speaking");
-    const outcome = await speechPlayer.speak(PLAYER_ID, text, voice.language, voice.rate);
-
-    if (outcome === "no-voice") setNoVoice(true);
-    if (outcome === "blocked") setBlocked(true);
+      outcome = await speechPlayer.speak(PLAYER_ID, spoken.text, spoken.language, voice.rate);
+      if (outcome !== "ended") break;
+    }
 
     return outcome;
   }, []);
 
+  const talk = useCallback(
+    async (parts: Bilingual[]): Promise<SpeakOutcome | "off"> => {
+      const hindi = useVoiceStore.getState().language === "hi-IN";
+
+      partsRef.current = parts;
+      setPrompt({
+        en: parts.map((part) => part.en).join(" "),
+        hi: hindi ? parts.map((part) => part.hi ?? part.en).join(" ") : null,
+      });
+      setBlocked(false);
+
+      if (!useVoiceStore.getState().speakAnswers) return "off";
+
+      setPhase("speaking");
+      const outcome = await sayParts(parts);
+
+      if (outcome === "no-voice") setNoVoice(true);
+      if (outcome === "blocked") setBlocked(true);
+
+      return outcome;
+    },
+    [sayParts],
+  );
+
   /** Asks the current question and, once it has been said, listens for the answer. */
   const ask = useCallback(
-    async (step: FillStep, prefix = "") => {
+    async (step: FillStep, prefix: Bilingual | null = null) => {
       stepRef.current = step;
 
-      const question = say(language(), step.question.en, step.question.hi);
-      const outcome = await talk(prefix ? `${prefix} ${question}` : question);
+      const outcome = await talk(prefix ? [prefix, step.question] : [step.question]);
 
       if (!activeRef.current || stepRef.current !== step) return;
 
@@ -161,14 +188,8 @@ export function useVoiceFormFiller(options: Options) {
     stepRef.current = null;
 
     const { getValues, summary, focusSave } = optionsRef.current;
-    const text = `${summary(getValues(), language(), namesRef.current)} ${say(
-      language(),
-      "Please check it, then tap the big Save button. I will not save it for you.",
-      "कृपया जांच लें, फिर बड़ा Save बटन ख़ुद दबाएं। मैं इसे सेव नहीं करूंगा।",
-    )}`;
-
     focusSave();
-    await talk(text);
+    await talk([summary(getValues(), namesRef.current), FORM_TEXT.checkAndSave]);
     if (activeRef.current) setPhase("review");
   }, [talk]);
 
@@ -186,13 +207,11 @@ export function useVoiceFormFiller(options: Options) {
   }, [ask, review]);
 
   const retry = useCallback(
-    async (step: FillStep, reason: string) => {
+    async (step: FillStep, reason: Bilingual) => {
       triesRef.current += 1;
 
       if (triesRef.current >= MAX_TRIES) {
-        await talk(
-          `${reason} ${say(language(), "Please type it in the form instead.", "कृपया इसे फॉर्म में टाइप करें।")}`,
-        );
+        await talk([reason, FORM_TEXT.typeInstead]);
         if (activeRef.current) setPhase("manual");
         return;
       }
@@ -228,10 +247,7 @@ export function useVoiceFormFiller(options: Options) {
       if (!activeRef.current || controller.signal.aborted) return;
 
       if (!parsed) {
-        await retry(
-          step,
-          say(language(), `Sorry, I didn't understand “${text}”.`, `माफ़ कीजिए, “${text}” समझ नहीं आया।`),
-        );
+        await retry(step, FORM_TEXT.sorry(text));
         return;
       }
 
@@ -245,7 +261,8 @@ export function useVoiceFormFiller(options: Options) {
       if (!activeRef.current) return;
 
       if (error) {
-        await retry(step, error);
+        // The form's own (English) validation message, said in Hindi from the translation file.
+        await retry(step, bilingual(error));
         return;
       }
 
@@ -273,7 +290,7 @@ export function useVoiceFormFiller(options: Options) {
     if (speechPlayer.getSnapshot().ownerId === PLAYER_ID) speechPlayer.stop();
     setActive(false);
     setPhase("idle");
-    setPrompt("");
+    setPrompt({ en: "", hi: null });
     useAssistantStore.getState().setFormFilling(false);
   }, [recognition]);
 
@@ -322,7 +339,8 @@ export function useVoiceFormFiller(options: Options) {
   /** Server errors after the user tapped Save, read aloud. */
   const readErrors = useCallback(
     (messages: string[]) => {
-      if (activeRef.current && messages.length) void talk(messages.join(" "));
+      // Each message in Hindi when the translation file has it.
+      if (activeRef.current && messages.length) void talk(messages.map(bilingual));
     },
     [talk],
   );
@@ -330,10 +348,9 @@ export function useVoiceFormFiller(options: Options) {
   /** "Tap to listen" after the browser blocked speech. */
   const replay = useCallback(() => {
     speechPlayer.clearBlocked();
-    const voice = useVoiceStore.getState();
-
-    if (prompt) void speechPlayer.speak(PLAYER_ID, prompt, voice.language, voice.rate);
-  }, [prompt]);
+    setBlocked(false);
+    void sayParts(partsRef.current);
+  }, [sayParts]);
 
   // Leaving the form (dialog closed, page changed) ends voice filling.
   useEffect(

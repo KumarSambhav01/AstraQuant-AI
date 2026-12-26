@@ -10,6 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePortfolioRisk } from "@/hooks/use-portfolio";
 import { InfoTip } from "@/components/common/info-tip";
+import { Money } from "@/components/common/amount";
 import { useMoney } from "@/hooks/use-money";
 import { GLOSSARY } from "@/lib/glossary";
 import { formatPercent, formatSignedPercent } from "@/lib/format";
@@ -48,7 +49,7 @@ function RiskStat({
           {label}
           {tip && <InfoTip label={tip[0]}>{tip[1]}</InfoTip>}
         </CardDescription>
-        <CardTitle className="flex flex-wrap items-center gap-2 text-2xl font-semibold tabular-nums">
+        <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-number font-semibold tabular-nums">
           {value}
           {badge}
         </CardTitle>
@@ -184,7 +185,7 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
       <CoverageNotice risk={risk} />
       {risk.stale && <StaleNotice>Some industry or beta data is from an older saved copy.</StaleNotice>}
 
-      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" aria-label="Risk figures">
+      <section className="stat-grid" aria-label="Risk figures">
         <RiskStat
           label="Largest holding"
           value={largestHolding ? formatPercent(largestHolding.percent) : "—"}
@@ -226,8 +227,8 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           label="If the market falls 10% (estimate)"
           value={
             marketDrop ? (
-              <span className={Number(marketDrop.estimatedChangeValue) < 0 ? "text-loss" : "text-gain"}>
-                {money.format(marketDrop.estimatedChangeValue, "USD", { signed: true })}
+              <span className={cn("flex min-w-0", Number(marketDrop.estimatedChangeValue) < 0 ? "text-loss" : "text-gain")}>
+                <Money value={marketDrop.estimatedChangeValue} options={{ signed: true }} />
               </span>
             ) : (
               "—"

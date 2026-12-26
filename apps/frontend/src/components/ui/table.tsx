@@ -9,16 +9,18 @@ function Table({
   cards = false,
   ...props
 }: React.ComponentProps<"table"> & {
-  /** Below 768 px each row becomes a card; give every TableCell a `data-label`. */
-  cards?: boolean
+  /**
+   * Rows become cards when the table's own box is narrow (under 40rem, or
+   * under 56rem with "wide" for tables with many columns). Give every
+   * TableCell a `data-label`.
+   */
+  cards?: boolean | "wide"
 }) {
   return (
-    <div
-      data-slot="table-container"
-      className={cn("relative w-full overflow-x-auto", cards && "max-md:overflow-visible")}
-    >
+    <div data-slot="table-container" className="relative w-full min-w-0 overflow-x-auto">
       <table
         data-slot="table"
+        data-cards={cards === "wide" ? "wide" : undefined}
         className={cn("w-full caption-bottom text-sm", cards && "table-cards", className)}
         {...props}
       />

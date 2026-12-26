@@ -18,6 +18,7 @@ import {
 import { CountUp } from "@/components/common/count-up";
 import { buildAllocation } from "@/components/portfolio/allocation";
 import { ROUTES } from "@/constants/routes";
+import { Money } from "@/components/common/amount";
 import { useMoney } from "@/hooks/use-money";
 import { usePortfolioSummary } from "@/hooks/use-portfolio";
 import { formatPercent, formatSignedPercent } from "@/lib/format";
@@ -151,9 +152,10 @@ function PortfolioFigures() {
 
   return (
     <div className="space-y-4">
-      <div>
+      <div className="@container min-w-0">
         <p className="text-xs font-medium tracking-wider text-white/80 uppercase">Portfolio value</p>
-        <p className="mt-1 text-4xl leading-none font-semibold tracking-tight tabular-nums sm:text-5xl">
+        {/* Sized to the hero's width; one line even for ₹99,99,99,999.99. */}
+        <p className="mt-1 text-[clamp(1.75rem,10cqi,3rem)] leading-none font-semibold tracking-tight whitespace-nowrap tabular-nums">
           <CountUp value={Number(totals.currentValue)} format={(amount) => money.format(amount)} />
         </p>
       </div>
@@ -161,13 +163,14 @@ function PortfolioFigures() {
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span
           className={cn(
-            "inline-flex items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 font-semibold tabular-nums ring-1 ring-white/15",
+            "inline-flex max-w-full min-w-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 font-semibold tabular-nums ring-1 ring-white/15",
             sign > 0 && "text-on-brand-gain",
             sign < 0 && "text-on-brand-loss",
           )}
         >
-          <PnlIcon className="size-4" aria-hidden />
-          {money.format(totals.totalPnl, "USD", { signed: true })} ({formatSignedPercent(totals.totalReturnPercent)})
+          <PnlIcon className="size-4 shrink-0" aria-hidden />
+          <Money value={totals.totalPnl} options={{ signed: true }} />
+          <span className="whitespace-nowrap">({formatSignedPercent(totals.totalReturnPercent)})</span>
         </span>
         <span className="text-white/80">
           total P/L · {holdingsCount} {holdingsCount === 1 ? "holding" : "holdings"}

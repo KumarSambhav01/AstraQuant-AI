@@ -86,7 +86,7 @@ export function NavLink({
       title={iconOnly ? item.label : undefined}
       data-tour={tour ? item.tour : undefined}
       className={cn(
-        "group relative z-[1] flex h-11 items-center gap-3 rounded-xl px-3 text-sm font-medium transition-colors duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        "group relative z-[1] flex h-11 items-center gap-3 rounded-xl px-3 text-sm pointer-fine:h-9 font-medium transition-colors duration-200 ease-out focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
         active
           ? cn("text-sidebar-accent-foreground", !withIndicator && "bg-sidebar-accent")
           : "text-muted-foreground hover:bg-accent/60 hover:text-accent-foreground",
@@ -172,7 +172,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </Button>
       </div>
 
-      <div ref={navRef} className="relative flex-1 overflow-x-hidden overflow-y-auto px-3 py-4">
+      <div ref={navRef} className="relative flex-1 overflow-x-hidden overflow-y-auto px-3 py-3">
         {/* Sliding active marker: background pill + brand bar on its left edge. */}
         <span
           aria-hidden
@@ -188,15 +188,15 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <span className="absolute top-2.5 bottom-2.5 left-0 w-1 rounded-r-full bg-primary" />
         </span>
 
-        <nav className="space-y-1" aria-label="Main">
+        <nav className="space-y-0.5" aria-label="Main">
           {MAIN_NAV.map((item) => (
             <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
           ))}
         </nav>
 
-        <Separator className="my-4" />
+        <Separator className="my-2.5" />
 
-        <nav className="space-y-1" aria-label="Assistant and settings">
+        <nav className="space-y-0.5" aria-label="Assistant and settings">
           {SECONDARY_NAV.map((item) => (
             <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
           ))}
@@ -204,7 +204,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
       </div>
 
       {!collapsed && (
-        <div className="hidden border-t p-3 lg:block">
+        <div className="hidden border-t p-3 lg:block [@media(max-height:820px)]:hidden">
           <div className="relative overflow-hidden rounded-xl bg-brand-soft p-3 ring-1 ring-primary/10">
             <div className="flex items-center gap-2">
               <div className="flex size-7 items-center justify-center rounded-full bg-highlight text-highlight-foreground">

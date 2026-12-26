@@ -29,7 +29,6 @@ import {
   useVoiceFormRequest,
   type FillStep,
 } from "@/hooks/use-voice-form-filler";
-import { say } from "@/lib/voice/voice-talk";
 import { getApiErrorMessages } from "@/lib/api";
 import { currencyForSymbol } from "@/lib/currency";
 import { cn } from "@/lib/utils";
@@ -161,17 +160,16 @@ export function AddTransactionDialog() {
         ...(prefill.price ? { price: prefill.price } : {}),
       };
     },
-    summary: (values, language, names) => {
+    summary: (values, names) => {
       const symbol = values.symbol.trim().toUpperCase();
       const company = names.symbol ?? symbol;
-      const money = currencyForSymbol(symbol) === "INR" ? say(language, "rupees", "रुपये") : say(language, "dollars", "डॉलर");
+      const inr = currencyForSymbol(symbol) === "INR";
       const buying = values.type === "BUY";
 
-      return say(
-        language,
-        `${buying ? "Buy" : "Sell"} ${values.quantity} shares of ${company}, at ${values.price} ${money} each, dated now.`,
-        `${company} के ${values.quantity} शेयर, ${values.price} ${money} प्रति शेयर पर ${buying ? "ख़रीदे" : "बेचे"}, आज की तारीख़ में।`,
-      );
+      return {
+        en: `${buying ? "Buy" : "Sell"} ${values.quantity} shares of ${company}, at ${values.price} ${inr ? "rupees" : "dollars"} each, dated now.`,
+        hi: `${company} के ${values.quantity} शेयर, ${values.price} ${inr ? "रुपये" : "डॉलर"} प्रति शेयर पर ${buying ? "ख़रीदे" : "बेचे"}, आज की तारीख़ में।`,
+      };
     },
     focusSave: () => saveRef.current?.focus(),
   });

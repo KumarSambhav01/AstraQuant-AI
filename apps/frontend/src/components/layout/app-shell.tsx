@@ -12,6 +12,7 @@ import { VoiceAssistant } from "@/components/voice/voice-assistant";
 import { VoiceHelpReader } from "@/components/voice/voice-help-reader";
 import { VoiceWelcome } from "@/components/voice/voice-welcome";
 import { ROUTES } from "@/constants/routes";
+import { cn } from "@/lib/utils";
 import { stopAllListening } from "@/lib/voice/speech-api";
 import { speechPlayer } from "@/lib/voice/speech-player";
 
@@ -46,7 +47,15 @@ export function AppShell({ children }: AppShellProps) {
         <TopNavbar />
 
         {/* Room for the phone bottom bar (0 from 768 px). */}
-        <main className="min-w-0 flex-1 pb-(--app-bottom)">{children}</main>
+        {/* Room for the phone bottom bar (0 from 768 px) and, where it shows, the floating mic. */}
+        <main
+          className={cn(
+            "min-w-0 flex-1",
+            pathname === ROUTES.copilot ? "pb-(--app-bottom)" : "pb-[calc(var(--app-bottom)+var(--mic-space))]",
+          )}
+        >
+          {children}
+        </main>
       </div>
 
       <BottomNav onMore={() => setMoreOpen(true)} moreOpen={moreOpen} />

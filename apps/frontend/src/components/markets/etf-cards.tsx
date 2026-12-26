@@ -7,13 +7,12 @@ import { QuoteChange } from "@/components/markets/quote-change";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { ROUTES } from "@/constants/routes";
-import { useMoney } from "@/hooks/use-money";
+import { Money } from "@/components/common/amount";
 import { formatDateTime } from "@/lib/format";
 import type { InstrumentQuote } from "@/types/markets";
 
 /** SPY, QQQ, DIA, IWM: ETFs that track indices, never presented as the index itself. */
 export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
-  const money = useMoney();
 
   return (
     <div className="stagger grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
@@ -35,8 +34,8 @@ export function EtfCards({ etfs }: { etfs: InstrumentQuote[] }) {
               <p className="truncate text-xs text-muted-foreground" title={etf.name}>
                 {etf.name}
               </p>
-              <p className="text-xl font-semibold tracking-tight tabular-nums sm:text-3xl">
-                {money.format(etf.price, etf.currency)}
+              <p className="flex min-w-0 text-number font-semibold tracking-tight">
+                <Money value={etf.price} from={etf.currency} />
               </p>
               <QuoteChange
                 change={etf.change}

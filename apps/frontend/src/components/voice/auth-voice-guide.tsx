@@ -5,20 +5,10 @@ import { Square, Volume2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useVoiceSupport } from "@/hooks/use-speech-recognition";
+import { AUTH_INSTRUCTIONS } from "@/lib/voice/hindi";
 import { speechPlayer } from "@/lib/voice/speech-player";
 import { useVoiceStore, type VoiceLanguage } from "@/store/voice.store";
 
-/** Fixed instructions (no AI call). Passwords are typed, never spoken. */
-const INSTRUCTIONS: Record<"login" | "register", { en: string; hi: string }> = {
-  login: {
-    en: "Log in to AstraQuant. First, the email box: type your email, or tap the mic next to it and say it. I will read it back. Then type your password. For your safety, the password is never spoken or read aloud. Then tap Log in.",
-    hi: "AstraQuant में लॉग इन करें। पहले ईमेल का बॉक्स: अपना ईमेल लिखें, या उसके पास वाला माइक दबाकर बोलें। मैं उसे दोहराऊंगा। फिर अपना पासवर्ड टाइप करें। आपकी सुरक्षा के लिए पासवर्ड कभी बोला या सुनाया नहीं जाता। फिर Log in दबाएं।",
-  },
-  register: {
-    en: "Create your account. First, your full name: type it, or tap the mic next to it and say it. Next, your email, the same way. I will read each one back. Then type a password of at least 8 characters, and type it again below. For your safety, the password is never spoken or read aloud. Then tap Create account.",
-    hi: "अपना खाता बनाएं। पहले अपना पूरा नाम: लिखें, या उसके पास वाला माइक दबाकर बोलें। फिर अपना ईमेल, उसी तरह। मैं हर एक को दोहराऊंगा। फिर कम से कम 8 अक्षरों का पासवर्ड टाइप करें, और नीचे फिर से टाइप करें। आपकी सुरक्षा के लिए पासवर्ड कभी बोला या सुनाया नहीं जाता। फिर Create account दबाएं।",
-  },
-};
 
 const PLAYER_ID = "auth-guide";
 
@@ -36,7 +26,7 @@ export function AuthVoiceGuide({ page }: { page: "login" | "register" }) {
     const voice = useVoiceStore.getState();
 
     voice.setLanguage(language);
-    const text = language === "hi-IN" ? INSTRUCTIONS[page].hi : INSTRUCTIONS[page].en;
+    const text = language === "hi-IN" ? AUTH_INSTRUCTIONS[page].hi : AUTH_INSTRUCTIONS[page].en;
 
     setShown(null);
     void speechPlayer.speak(PLAYER_ID, text, language, voice.rate).then((outcome) => {

@@ -19,7 +19,6 @@ import {
   useVoiceFormRequest,
   type FillStep,
 } from "@/hooks/use-voice-form-filler";
-import { say } from "@/lib/voice/voice-talk";
 import type { VoiceFormRequest } from "@/store/assistant.store";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { useStockQuote } from "@/hooks/use-stocks";
@@ -158,17 +157,16 @@ export function AlertForm({ symbol, idPrefix, onCreated, onCancel, voiceRequest 
         ...(prefill.price ? { targetPrice: prefill.price } : {}),
       };
     },
-    summary: (values, language, names) => {
+    summary: (values, names) => {
       const ticker = (symbol ?? values.symbol).trim().toUpperCase();
       const company = names.symbol ?? ticker;
-      const money = currencyForSymbol(ticker) === "INR" ? say(language, "rupees", "रुपये") : say(language, "dollars", "डॉलर");
+      const inr = currencyForSymbol(ticker) === "INR";
       const above = values.direction === "above";
 
-      return say(
-        language,
-        `Alert me when ${company} ${above ? "rises to or above" : "falls to or below"} ${values.targetPrice} ${money}.`,
-        `जब ${company} ${values.targetPrice} ${money} ${above ? "या उससे ऊपर जाए" : "या उससे नीचे आए"}, तब अलर्ट।`,
-      );
+      return {
+        en: `Alert me when ${company} ${above ? "rises to or above" : "falls to or below"} ${values.targetPrice} ${inr ? "rupees" : "dollars"}.`,
+        hi: `जब ${company} ${values.targetPrice} ${inr ? "रुपये" : "डॉलर"} ${above ? "या उससे ऊपर जाए" : "या उससे नीचे आए"}, तब अलर्ट।`,
+      };
     },
     focusSave: () => saveRef.current?.focus(),
   });

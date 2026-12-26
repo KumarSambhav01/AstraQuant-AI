@@ -546,7 +546,8 @@ export function VoiceAssistant() {
             size="icon-lg"
             variant="outline"
             className={cn(
-              "size-14 rounded-full elevation-lift [&_svg:not([class*='size-'])]:size-6",
+              // Smaller on laptops; AppShell keeps --mic-space free under every page so it covers nothing.
+              "size-13 rounded-full elevation-lift lg:size-11 [&_svg:not([class*='size-'])]:size-5",
               !voice.listening && "bg-popover",
             )}
           />

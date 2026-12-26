@@ -103,8 +103,9 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
   }
 
   return (
-    <section className="grid gap-4 lg:grid-cols-3">
-      <Card className="lg:col-span-2">
+    // Holdings get the full width until there is room for the table and the donut side by side.
+    <section className="grid gap-4 2xl:grid-cols-3">
+      <Card className="2xl:col-span-2">
         <CardHeader>
           <CardTitle>
             Holdings

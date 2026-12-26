@@ -2,7 +2,7 @@
 
 import { ArrowDownRight, ArrowUpRight, Minus } from "lucide-react";
 
-import { useMoney } from "@/hooks/use-money";
+import { Money } from "@/components/common/amount";
 import { formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -17,8 +17,6 @@ interface PnlValueProps {
 
 /** Profit/loss in green (gain), red (loss) or muted (flat), with an arrow so it isn't colour-only. */
 export function PnlValue({ amount, currency = "USD", percent, className }: PnlValueProps) {
-  const money = useMoney();
-
   if (amount === null) {
     return <span className={cn("text-muted-foreground", className)}>—</span>;
   }
@@ -29,16 +27,19 @@ export function PnlValue({ amount, currency = "USD", percent, className }: PnlVa
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 font-medium tabular-nums",
+        // Arrow, sign, symbol and digits stay on one line; only the percentage may move below.
+        "inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1 font-medium tabular-nums",
         sign > 0 && "text-gain",
         sign < 0 && "text-loss",
         sign === 0 && "text-muted-foreground",
         className,
       )}
     >
-      <Icon className="size-3.5 shrink-0" aria-hidden />
-      {money.format(amount, currency, { signed: true })}
-      {percent != null && ` (${formatSignedPercent(percent)})`}
+      <span className="inline-flex max-w-full min-w-0 flex-nowrap items-center gap-1">
+        <Icon className="size-[0.85em] min-w-3 shrink-0" aria-hidden />
+        <Money value={amount} from={currency} options={{ signed: true }} />
+      </span>
+      {percent != null && <span className="whitespace-nowrap text-[0.85em]">({formatSignedPercent(percent)})</span>}
     </span>
   );
 }

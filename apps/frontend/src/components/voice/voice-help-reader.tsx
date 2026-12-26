@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 import { PAGE_SUMMARIES, inLanguage, pageContextFor, usePageTabStore } from "@/lib/voice/page-context";
+import { bilingual, speechFor } from "@/lib/voice/hindi";
 import { speechPlayer } from "@/lib/voice/speech-player";
 import { useAssistantStore } from "@/store/assistant.store";
 import { useAuthStore } from "@/store/auth.store";
@@ -100,15 +101,19 @@ export function VoiceHelpReader() {
     let pressStart: { x: number; y: number } | null = null;
     let swallowClick = false;
     let focusTimer = 0;
-    // Labels are English UI text: read with an English voice even when Hindi is chosen.
-    const labelLanguage = () => (useVoiceStore.getState().language === "hi-IN" ? "en-IN" : useVoiceStore.getState().language);
+    // Labels are English UI text: in Hindi they come from the translation file (English voice if missing).
+    const readLabel = (target: Element) => {
+      const spoken = speechFor(bilingual(labelOf(target)), useVoiceStore.getState().language);
+
+      speakHelp(spoken.text, spoken.language);
+    };
 
     const onFocus = (event: FocusEvent) => {
       const target = (event.target as Element | null)?.closest?.(INTERACTIVE);
       if (!target) return;
 
       window.clearTimeout(focusTimer);
-      focusTimer = window.setTimeout(() => speakHelp(labelOf(target), labelLanguage()), 200);
+      focusTimer = window.setTimeout(() => readLabel(target), 200);
     };
 
     const onPointerDown = (event: PointerEvent) => {
@@ -119,7 +124,7 @@ export function VoiceHelpReader() {
       pressStart = { x: event.clientX, y: event.clientY };
       pressTimer = window.setTimeout(() => {
         swallowClick = Boolean(target.closest(INTERACTIVE));
-        speakHelp(labelOf(target), labelLanguage());
+        readLabel(target);
       }, LONG_PRESS_MS);
     };
 

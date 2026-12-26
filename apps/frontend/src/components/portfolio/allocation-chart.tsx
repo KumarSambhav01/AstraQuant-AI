@@ -5,7 +5,7 @@ import { Pie, PieChart, Tooltip, type TooltipContentProps } from "recharts";
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 
 import type { AllocationSlice } from "@/components/portfolio/allocation";
-import { useMoney } from "@/hooks/use-money";
+import { Money } from "@/components/common/amount";
 import { formatPercent } from "@/lib/format";
 
 interface AllocationChartProps {
@@ -32,8 +32,6 @@ function SliceTooltip({ active, payload }: TooltipContentProps<ValueType, NameTy
 
 /** Donut of allocationPercent with an HTML legend (the holdings table is the full table view). */
 export function AllocationChart({ slices, currentValue }: AllocationChartProps) {
-  const money = useMoney();
-
   if (slices.length === 0) {
     return (
       <div className="flex flex-col items-center py-10 text-center">
@@ -48,7 +46,9 @@ export function AllocationChart({ slices, currentValue }: AllocationChartProps) 
   const data = slices.map((slice) => ({ ...slice, fill: slice.color }));
 
   return (
-    <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center lg:flex-col xl:flex-row">
+    // Legend beside the donut only when its own box is wide enough; below it otherwise.
+    <div className="@container/alloc">
+    <div className="flex flex-col items-center gap-6 @[30rem]/alloc:flex-row @[30rem]/alloc:items-center">
       <div
         className="chart-reveal relative shrink-0"
         style={{ width: SIZE, height: SIZE }}
@@ -76,7 +76,9 @@ export function AllocationChart({ slices, currentValue }: AllocationChartProps) 
 
         <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
           <span className="text-xs text-muted-foreground">Value</span>
-          <span className="text-base font-semibold tabular-nums">{money.format(currentValue)}</span>
+          <span className="flex max-w-[8.5rem] justify-center text-base font-semibold">
+            <Money value={currentValue} />
+          </span>
         </div>
       </div>
 
@@ -84,11 +86,13 @@ export function AllocationChart({ slices, currentValue }: AllocationChartProps) 
         {slices.map((slice) => (
           <li key={slice.key} className="flex items-center gap-2">
             <span className="size-2.5 shrink-0 rounded-sm" style={{ background: slice.color }} aria-hidden />
-            <span className="min-w-0 flex-1 truncate font-medium">{slice.label}</span>
-            <span className="tabular-nums text-muted-foreground">{formatPercent(slice.percent)}</span>
+            {/* Full symbol (never "M…"): a long one wraps instead of being cut. */}
+            <span className="min-w-0 flex-1 font-medium [overflow-wrap:anywhere]">{slice.label}</span>
+            <span className="shrink-0 whitespace-nowrap tabular-nums text-muted-foreground">{formatPercent(slice.percent)}</span>
           </li>
         ))}
       </ul>
+    </div>
     </div>
   );
 }

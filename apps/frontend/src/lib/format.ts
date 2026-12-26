@@ -16,6 +16,62 @@ export interface MoneyOptions {
   compact?: boolean;
   /** When converted, append the original amount: "$34.80 (₹2,900.00)". */
   withOriginal?: boolean;
+  /** Short form for tight spaces: "₹4.10 L", "₹2.5 Cr", "$1.2M" (full amount shown elsewhere). */
+  short?: boolean;
+}
+
+/**
+ * The minus sign used in amounts and percentages: U+2212 is a real minus that
+ * never lets a line break separate it from the number (a hyphen can).
+ */
+export const MINUS = "\u2212";
+/** Narrow no-break space: "₹4.10 L" stays on one line. */
+const NNBSP = "\u202F";
+
+const INR_UNITS: [number, string][] = [
+  [1e7, "Cr"],
+  [1e5, "L"],
+  [1e3, "K"],
+];
+const WESTERN_UNITS: [number, string][] = [
+  [1e12, "T"],
+  [1e9, "B"],
+  [1e6, "M"],
+  [1e3, "K"],
+];
+const symbolFormats = new Map<string, string>();
+
+/** "₹", "$", "€" … (or the code when the currency has no symbol). */
+function currencySymbol(currency: string): string {
+  let symbol = symbolFormats.get(currency);
+
+  if (symbol === undefined) {
+    symbol =
+      new Intl.NumberFormat(currency === "INR" ? "en-IN" : "en-US", { style: "currency", currency })
+        .formatToParts(0)
+        .find((part) => part.type === "currency")?.value ?? currency;
+    symbolFormats.set(currency, symbol);
+  }
+
+  return symbol;
+}
+
+/** Short amount: lakh/crore for INR, K/M/B/T otherwise; 2 significant decimals at most. */
+function shortAmount(value: number, currency: string): string {
+  const abs = Math.abs(value);
+  const units = currency === "INR" ? INR_UNITS : WESTERN_UNITS;
+  const unit = units.find(([size]) => abs >= size);
+
+  if (!unit) return moneyFormat(currency, false, false).format(abs);
+
+  const scaled = abs / unit[0];
+  const digits = scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2;
+  const number = scaled.toLocaleString(currency === "INR" ? "en-IN" : "en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: digits,
+  });
+
+  return `${currencySymbol(currency)}${number}${currency === "INR" ? NNBSP : ""}${unit[1]}`;
 }
 
 const moneyFormats = new Map<string, Intl.NumberFormat>();
@@ -88,8 +144,8 @@ export function formatMoney(
   // The currency's own decimals (2 for USD/INR); extra ones only for sub-unit prices like $0.004512.
   const precise = (options.precise ?? false) && Math.abs(value) < 1;
   const format = moneyFormat(currency, precise, options.compact ?? false);
-  const sign = options.signed ? (value > 0 ? "+" : value < 0 ? "-" : "") : value < 0 ? "-" : "";
-  const text = `${sign}${format.format(Math.abs(value))}`;
+  const sign = options.signed ? (value > 0 ? "+" : value < 0 ? MINUS : "") : value < 0 ? MINUS : "";
+  const text = `${sign}${options.short ? shortAmount(value, currency) : format.format(Math.abs(value))}`;
 
   if (options.withOriginal && currency !== from) {
     return `${text} (${formatMoney(amount, from, { precise: options.precise, signed: options.signed })})`;
@@ -109,7 +165,7 @@ export function formatSignedPercent(input: number | string): string {
 
   if (!Number.isFinite(value)) return "—";
 
-  return `${value > 0 ? "+" : value < 0 ? "-" : ""}${percent.format(Math.abs(value))}%`;
+  return `${value > 0 ? "+" : value < 0 ? MINUS : ""}${percent.format(Math.abs(value))}%`;
 }
 
 /** Unsigned percentage, e.g. "62.50%". */

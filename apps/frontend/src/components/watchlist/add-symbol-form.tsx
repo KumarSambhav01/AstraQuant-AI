@@ -12,7 +12,6 @@ import { VoiceFillPanel } from "@/components/voice/voice-fill-panel";
 import { useAddToWatchlist } from "@/hooks/use-stocks";
 import { parseCompany, useVoiceFormFiller, useVoiceFormRequest } from "@/hooks/use-voice-form-filler";
 import { cn } from "@/lib/utils";
-import { say } from "@/lib/voice/voice-talk";
 import { getApiErrorMessages } from "@/lib/api";
 import {
   addSymbolSchema,
@@ -74,10 +73,10 @@ export function AddSymbolForm({ existingSymbols }: AddSymbolFormProps) {
       return existingSymbols.includes(symbol) ? `${symbol} is already in your watchlist` : null;
     },
     prefillValues: (prefill): Record<string, string> => (prefill.symbol ? { symbol: prefill.symbol } : {}),
-    summary: (values, language, names) => {
+    summary: (values, names) => {
       const company = names.symbol ?? values.symbol.trim().toUpperCase();
 
-      return say(language, `Add ${company} to your watchlist.`, `${company} को आपकी वॉचलिस्ट में जोड़ना है।`);
+      return { en: `Add ${company} to your watchlist.`, hi: `${company} को आपकी वॉचलिस्ट में जोड़ना है।` };
     },
     focusSave: () => saveRef.current?.focus(),
   });

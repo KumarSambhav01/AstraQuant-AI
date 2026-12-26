@@ -7,6 +7,7 @@ import { PnlValue } from "@/components/portfolio/pnl-value";
 import { GLOSSARY } from "@/lib/glossary";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Money } from "@/components/common/amount";
 import { useMoney } from "@/hooks/use-money";
 import { formatSignedPercent } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -30,16 +31,15 @@ function SummaryTile({ title, hint, tip, children }: SummaryTileProps) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="text-lg font-semibold tracking-tight tabular-nums break-words sm:text-2xl xl:text-3xl">
-          {children}
-        </div>
+        {/* Sized to the card's width (container units); amounts switch to a short form if still too wide. */}
+        <div className="flex min-w-0 text-number font-semibold tracking-tight tabular-nums">{children}</div>
         <p className="mt-1 text-xs text-muted-foreground">{hint}</p>
       </CardContent>
     </Card>
   );
 }
 
-const GRID = "stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-6";
+const GRID = "stagger stat-grid";
 
 export function PortfolioSummaryCardsSkeleton() {
   return (
@@ -68,11 +68,11 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
   return (
     <section className={GRID} aria-label="Portfolio totals">
       <SummaryTile title="Invested" hint="Cost basis of open positions">
-        {money.format(totals.investedAmount)}
+        <Money value={totals.investedAmount} />
       </SummaryTile>
 
       <SummaryTile title="Current value" hint="Open positions at current prices">
-        {money.format(totals.currentValue)}
+        <Money value={totals.currentValue} />
       </SummaryTile>
 
       <SummaryTile title="Unrealised P/L" hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl}>
@@ -93,6 +93,7 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
       >
         <span
           className={cn(
+            "whitespace-nowrap",
             returnSign > 0 && "text-gain",
             returnSign < 0 && "text-loss",
             returnSign === 0 && "text-muted-foreground",

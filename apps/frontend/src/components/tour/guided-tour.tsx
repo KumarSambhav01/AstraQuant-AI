@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { useTourStore } from "@/store/tour.store";
 import { speechPlayer } from "@/lib/voice/speech-player";
-import { say } from "@/lib/voice/voice-talk";
+import { TOUR_HINDI, TOUR_OFFER } from "@/lib/voice/hindi";
 import { useVoiceStore } from "@/store/voice.store";
 
 const TOUR_PLAYER_ID = "guided-tour";
@@ -66,11 +66,7 @@ function TourOffer() {
 
     void speechPlayer.speak(
       TOUR_PLAYER_ID,
-      say(
-        voice.language,
-        "Would you like a one-minute tour of the app? Tap Take a tour, or Skip.",
-        "क्या आप ऐप का एक मिनट का टूर लेना चाहेंगे? Take a tour या Skip दबाएं।",
-      ),
+      voice.language === "hi-IN" ? TOUR_OFFER.hi : TOUR_OFFER.en,
       voice.language,
       voice.rate,
     );
@@ -131,10 +127,13 @@ function TourSteps() {
 
     const voice = useVoiceStore.getState();
 
+    const hindi = voice.language === "hi-IN" ? TOUR_HINDI[current.id] : undefined;
+
     void speechPlayer.speak(
       TOUR_PLAYER_ID,
-      `${current.title}. ${current.body}`,
-      voice.language === "hi-IN" ? "en-IN" : voice.language,
+      hindi ? `${hindi.title}। ${hindi.body}` : `${current.title}. ${current.body}`,
+      // A step without a translation is read in English with an English voice.
+      voice.language === "hi-IN" && !hindi ? "en-IN" : voice.language,
       voice.rate,
     );
   }, [active, current, voiceHelp]);

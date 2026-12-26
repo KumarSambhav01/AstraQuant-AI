@@ -44,10 +44,10 @@ export function CountUp({ value, format }: CountUpProps) {
 
   const final = format(value);
 
-  if (shown === null) return <span className="tabular-nums">{final}</span>;
+  if (shown === null) return <span className="whitespace-nowrap tabular-nums">{final}</span>;
 
   return (
-    <span className="relative inline-block tabular-nums">
+    <span className="relative inline-block whitespace-nowrap tabular-nums">
       <span className="sr-only">{final}</span>
       <span aria-hidden className="invisible">
         {final}

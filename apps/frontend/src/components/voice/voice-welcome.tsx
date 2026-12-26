@@ -11,7 +11,8 @@ import { DictateButton } from "@/components/voice/dictate-button";
 import { getApiErrorMessages } from "@/lib/api";
 import { assistantNameSchema } from "@/lib/validations/voice";
 import { speechPlayer } from "@/lib/voice/speech-player";
-import { DEFAULT_ASSISTANT_NAME, say } from "@/lib/voice/voice-talk";
+import { WELCOME_TEXT, bilingual, speechFor } from "@/lib/voice/hindi";
+import { DEFAULT_ASSISTANT_NAME } from "@/lib/voice/voice-talk";
 import { cn } from "@/lib/utils";
 import { useAuthStore } from "@/store/auth.store";
 import { useTourStore } from "@/store/tour.store";
@@ -22,19 +23,22 @@ type Step = "start" | "language" | "name" | "help";
 const PLAYER_ID = "voice-welcome";
 
 const STEP_TEXT: Record<Exclude<Step, "start">, (name: string) => { en: string; hi: string }> = {
-  language: () => ({
-    en: "Welcome to AstraQuant. Which language should I speak? Tap English or Hindi.",
-    hi: "AstraQuant में आपका स्वागत है। मैं किस भाषा में बोलूं? English या हिन्दी दबाएं।",
-  }),
-  name: (name) => ({
-    en: `I am your voice assistant. My name is ${name}. You can give me another name: type it, or tap the mic and say it. Then tap Next.`,
-    hi: `मैं आपका वॉइस असिस्टेंट हूं। मेरा नाम ${name} है। आप मेरा नया नाम रख सकते हैं: लिखें, या माइक दबाकर बोलें। फिर Next दबाएं।`,
-  }),
-  help: () => ({
-    en: "Do you want voice help? I will read each page and every button you touch, and make text bigger.",
-    hi: "क्या आप आवाज़ से मदद चाहते हैं? मैं हर पेज और आपका छुआ हर बटन पढ़ूंगा, और अक्षर बड़े कर दूंगा।",
-  }),
+  language: () => WELCOME_TEXT.language,
+  name: (name) => WELCOME_TEXT.name(name),
+  help: () => WELCOME_TEXT.help,
 };
+
+/** English with the Hindi under it (always both on the welcome). */
+function Both({ text, className }: { text: { en: string; hi: string }; className?: string }) {
+  return (
+    <span className={cn("flex flex-col items-start text-left", className)}>
+      <span>{text.en}</span>
+      <span lang="hi" className="text-[0.92em] opacity-80">
+        {text.hi}
+      </span>
+    </span>
+  );
+}
 
 /**
  * First-login welcome, spoken and written, with large icon buttons: language,
@@ -85,16 +89,9 @@ export function VoiceWelcome() {
         const finalName = parsed.success ? parsed.data.assistantName : DEFAULT_ASSISTANT_NAME;
         const voice = useVoiceStore.getState();
 
-        void speechPlayer.speak(
-          PLAYER_ID,
-          say(
-            voice.language,
-            `All set. I'm ${finalName}. Tap the round mic button at the bottom any time to talk to me.`,
-            `सब तैयार है। मैं ${finalName} हूं। मुझसे बात करने के लिए नीचे गोल माइक बटन कभी भी दबाएं।`,
-          ),
-          voice.language,
-          voice.rate,
-        );
+        const done = WELCOME_TEXT.done(finalName);
+
+        void speechPlayer.speak(PLAYER_ID, voice.language === "hi-IN" ? done.hi : done.en, voice.language, voice.rate);
       } else {
         speechPlayer.stop();
       }
@@ -124,7 +121,10 @@ export function VoiceWelcome() {
       const message = parsed.error.issues[0]?.message ?? "Use 2–20 letters";
       setNameError(message);
       const voice = useVoiceStore.getState();
-      void speechPlayer.speak(PLAYER_ID, message, voice.language === "hi-IN" ? "en-IN" : voice.language, voice.rate);
+      // The validation message in Hindi from the translation file (English if missing).
+      const spoken = speechFor(bilingual(message), voice.language);
+
+      void speechPlayer.speak(PLAYER_ID, spoken.text, spoken.language, voice.rate);
       return;
     }
 
@@ -159,20 +159,21 @@ export function VoiceWelcome() {
           {step === "start" && (
             <>
               <DialogTitle className="text-xl">Welcome to AstraQuant AI</DialogTitle>
-              <DialogDescription className="text-base">
-                Let&apos;s set up your voice assistant. It can talk to you and listen to you. / आइए आपका वॉइस
-                असिस्टेंट तैयार करें।
+              <DialogDescription className="text-base" render={<div />}>
+                <Both text={WELCOME_TEXT.intro} />
               </DialogDescription>
               <Button size="lg" className={big} onClick={() => setStep("language")} autoFocus>
                 <Volume2 aria-hidden />
-                Start with sound / आवाज़ के साथ शुरू करें
+                <Both text={WELCOME_TEXT.start} />
               </Button>
             </>
           )}
 
           {step === "language" && (
             <>
-              <DialogTitle className="text-xl">Choose a language / भाषा चुनें</DialogTitle>
+              <DialogTitle className="text-xl">
+                <Both text={WELCOME_TEXT.languageTitle} />
+              </DialogTitle>
               <DialogDescription className="sr-only">The assistant speaks and listens in this language.</DialogDescription>
               <div className="grid gap-2" role="group" aria-label="Language">
                 {VOICE_LANGUAGES.map(({ value, label }) => (
@@ -193,9 +194,11 @@ export function VoiceWelcome() {
 
           {step === "name" && (
             <>
-              <DialogTitle className="text-xl">{say(language, "Name your assistant", "असिस्टेंट का नाम रखें")}</DialogTitle>
-              <DialogDescription className="text-base">
-                {say(language, "2–20 letters, any language.", "2–20 अक्षर, किसी भी भाषा में।")}
+              <DialogTitle className="text-xl">
+                <Both text={WELCOME_TEXT.nameTitle} />
+              </DialogTitle>
+              <DialogDescription className="text-base" render={<div />}>
+                <Both text={WELCOME_TEXT.nameHint} />
               </DialogDescription>
               <div className="flex gap-2">
                 <label htmlFor="welcome-assistant-name" className="sr-only">
@@ -218,34 +221,32 @@ export function VoiceWelcome() {
               </div>
               {nameError && (
                 <p id="welcome-assistant-name-error" role="alert" className="text-sm text-destructive">
-                  {nameError}
+                  <Both text={{ en: nameError, hi: bilingual(nameError).hi ?? nameError }} />
                 </p>
               )}
               <Button size="lg" className={big} onClick={confirmName}>
                 <Mic aria-hidden />
-                {say(language, "Next", "आगे")}
+                <Both text={WELCOME_TEXT.next} />
               </Button>
             </>
           )}
 
           {step === "help" && (
             <>
-              <DialogTitle className="text-xl">{say(language, "Do you want voice help?", "क्या आप आवाज़ से मदद चाहते हैं?")}</DialogTitle>
-              <DialogDescription className="text-base">
-                {say(
-                  language,
-                  "Pages and buttons are read aloud, with bigger text. You can change this in Settings.",
-                  "पेज और बटन पढ़कर सुनाए जाएंगे, अक्षर बड़े होंगे। इसे सेटिंग्स में बदल सकते हैं।",
-                )}
+              <DialogTitle className="text-xl">
+                <Both text={WELCOME_TEXT.helpTitle} />
+              </DialogTitle>
+              <DialogDescription className="text-base" render={<div />}>
+                <Both text={WELCOME_TEXT.helpHint} />
               </DialogDescription>
               <div className="grid gap-2">
                 <Button size="lg" className={big} disabled={saving} onClick={() => void finish(true)}>
                   {saving ? <Loader2 className="animate-spin" aria-hidden /> : <Ear aria-hidden />}
-                  {say(language, "Yes, help me by voice", "हां, आवाज़ से मदद करें")}
+                  <Both text={WELCOME_TEXT.yes} />
                 </Button>
                 <Button size="lg" variant="outline" className={big} disabled={saving} onClick={() => void finish(false)}>
                   <EyeOff aria-hidden />
-                  {say(language, "No, thanks", "नहीं, धन्यवाद")}
+                  <Both text={WELCOME_TEXT.no} />
                 </Button>
               </div>
               <FormAlert messages={saveError} />
@@ -254,11 +255,11 @@ export function VoiceWelcome() {
 
           <Button
             variant="ghost"
-            className={cn("w-full", step === "start" && "min-h-11")}
+            className="h-auto min-h-11 w-full py-2"
             onClick={skip}
             disabled={saving}
           >
-            {step === "start" ? "Skip / छोड़ें" : say(language, "Skip", "छोड़ें")}
+            <Both text={WELCOME_TEXT.skip} className="items-center" />
           </Button>
         </div>
       </DialogContent>

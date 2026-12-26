@@ -134,7 +134,7 @@ export function StockDetail({ symbol }: { symbol: string }) {
       <div className="space-y-4">
         <Card>
           <CardContent className="py-2">
-            <p className="text-4xl font-semibold tracking-tight tabular-nums">
+            <p className="text-[clamp(1.75rem,1.2rem+2.5vw,2.25rem)] font-semibold tracking-tight whitespace-nowrap tabular-nums">
               <PriceFlash value={data.price}>{money.format(data.price, currency, { precise: true })}</PriceFlash>
             </p>
             {money.displayCurrency !== currency && (

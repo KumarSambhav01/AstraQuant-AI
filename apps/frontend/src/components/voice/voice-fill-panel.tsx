@@ -7,6 +7,8 @@ import type { FillPhase, VoiceFormFiller } from "@/hooks/use-voice-form-filler";
 import { VOICE_ERROR_MESSAGES } from "@/lib/voice/speech-api";
 import { useAssistantName } from "@/lib/voice/voice-talk";
 import { cn } from "@/lib/utils";
+import { toHindi } from "@/lib/voice/hindi";
+import { useVoiceStore } from "@/store/voice.store";
 
 const STATUS: Record<FillPhase, string> = {
   idle: "",
@@ -24,6 +26,20 @@ const STATUS: Record<FillPhase, string> = {
  */
 export function VoiceFillPanel({ filler }: { filler: VoiceFormFiller }) {
   const name = useAssistantName();
+  const hindi = useVoiceStore((s) => s.language === "hi-IN");
+
+  /** A button's English words with the Hindi beside them (voice language Hindi). */
+  const label = (en: string) => {
+    const hi = hindi ? toHindi(en) : null;
+
+    return hi ? (
+      <span>
+        {en} <span lang="hi">· {hi}</span>
+      </span>
+    ) : (
+      en
+    );
+  };
 
   if (!filler.active) return null;
 
@@ -37,7 +53,12 @@ export function VoiceFillPanel({ filler }: { filler: VoiceFormFiller }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-xs font-medium text-muted-foreground">{name}</p>
-          <p className="text-base leading-snug">{filler.prompt}</p>
+          <p className="text-base leading-snug">{filler.prompt.en}</p>
+          {filler.prompt.hi && filler.prompt.hi !== filler.prompt.en && (
+            <p lang="hi" className="mt-1 text-base leading-snug text-muted-foreground">
+              {filler.prompt.hi}
+            </p>
+          )}
           {phase === "listening" && (
             <p className={cn("mt-1 min-h-5 break-words text-sm", !filler.live && "text-muted-foreground")}>
               {filler.live || "Listening…"}
@@ -45,7 +66,7 @@ export function VoiceFillPanel({ filler }: { filler: VoiceFormFiller }) {
           )}
           {filler.error && <p className="mt-1 text-sm text-destructive">{VOICE_ERROR_MESSAGES[filler.error]}</p>}
           {filler.noVoice && (
-            <p className="mt-1 text-xs text-muted-foreground">No Hindi voice on this device, so questions are shown as text.</p>
+            <p className="mt-1 text-xs text-muted-foreground">No Hindi voice on this device, so questions are shown as text. / इस डिवाइस में हिन्दी आवाज़ नहीं है, इसलिए सवाल लिखकर दिखाए गए हैं।</p>
           )}
         </div>
         <Button type="button" variant="ghost" size="icon-sm" onClick={filler.stop} aria-label="Stop filling by voice">
@@ -62,7 +83,7 @@ export function VoiceFillPanel({ filler }: { filler: VoiceFormFiller }) {
         {filler.blocked && (
           <Button type="button" size="lg" onClick={filler.replay}>
             <Volume2 aria-hidden />
-            Tap to listen
+            {label("Tap to listen")}
           </Button>
         )}
         {phase !== "review" && phase !== "manual" && (
@@ -74,12 +95,12 @@ export function VoiceFillPanel({ filler }: { filler: VoiceFormFiller }) {
             aria-pressed={phase === "listening"}
           >
             {phase === "listening" ? <Square className="fill-current" aria-hidden /> : <Mic aria-hidden />}
-            {phase === "listening" ? "Done speaking" : "Answer by voice"}
+            {label(phase === "listening" ? "Done speaking" : "Answer by voice")}
           </Button>
         )}
         <Button type="button" size="lg" variant="ghost" onClick={filler.stop}>
           <X aria-hidden />
-          Stop voice
+          {label("Stop voice")}
         </Button>
       </div>
     </div>

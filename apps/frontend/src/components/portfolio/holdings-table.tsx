@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 
+import { Money, PriceWithOriginal } from "@/components/common/amount";
 import { InfoTip } from "@/components/common/info-tip";
 import { SymbolBadge } from "@/components/common/symbol-badge";
 import { PnlValue } from "@/components/portfolio/pnl-value";
@@ -15,7 +16,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ROUTES } from "@/constants/routes";
-import { useMoney } from "@/hooks/use-money";
 import { formatPercent, formatQuantity } from "@/lib/format";
 import type { Holding } from "@/types/portfolio";
 
@@ -30,29 +30,28 @@ interface HoldingsTableProps {
  * stock's own currency when it differs. "—" for values the backend couldn't price.
  */
 export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
-  const money = useMoney();
-
   return (
-    <Table cards className="md:min-w-[760px]">
+    <Table cards="wide">
       <TableHeader>
         <TableRow>
+          {/* Most important first: what it is, what it's worth, how it's doing, its share. */}
           <TableHead className="pl-4">Symbol</TableHead>
-          <TableHead className="text-right">Quantity</TableHead>
-          <TableHead className="text-right">
-            <span className="inline-flex items-center gap-1">
-              Avg cost <InfoTip label="Average cost">{GLOSSARY.averageCost}</InfoTip>
-            </span>
-          </TableHead>
-          <TableHead className="text-right">Price</TableHead>
           <TableHead className="text-right">Value</TableHead>
           <TableHead className="text-right">
             <span className="inline-flex items-center gap-1">
               Unrealised P/L <InfoTip label="Unrealised P/L">{GLOSSARY.unrealisedPnl}</InfoTip>
             </span>
           </TableHead>
-          <TableHead className="pr-4 text-right">
+          <TableHead className="text-right">
             <span className="inline-flex items-center gap-1">
               Allocation <InfoTip label="Allocation">{GLOSSARY.allocation}</InfoTip>
+            </span>
+          </TableHead>
+          <TableHead className="text-right">Price</TableHead>
+          <TableHead className="text-right">Quantity</TableHead>
+          <TableHead className="pr-4 text-right">
+            <span className="inline-flex items-center gap-1">
+              Avg cost <InfoTip label="Average cost">{GLOSSARY.averageCost}</InfoTip>
             </span>
           </TableHead>
         </TableRow>
@@ -61,13 +60,11 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
       <TableBody>
         {holdings.map((holding) => {
           const color = colorBySymbol.get(holding.symbol);
-          const unitPrice = (value: string | null) =>
-            money.format(value, holding.currency, { precise: true, withOriginal: true });
 
           return (
             <TableRow key={holding.symbol}>
               <TableCell className="pl-4">
-                <span className="inline-flex items-center gap-2.5">
+                <span className="inline-flex min-w-0 items-center gap-2.5">
                   <span
                     className="h-6 w-1 shrink-0 rounded-full"
                     style={{ background: color ?? "transparent" }}
@@ -76,7 +73,7 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                   <SymbolBadge symbol={holding.symbol} />
                   <Link
                     href={ROUTES.stock(holding.symbol)}
-                    className="inline-flex min-h-11 items-center font-semibold underline-offset-4 transition-colors hover:text-primary hover:underline md:min-h-0"
+                    className="inline-flex min-h-11 items-center font-semibold break-all underline-offset-4 transition-colors hover:text-primary hover:underline md:min-h-0"
                   >
                     {holding.symbol}
                   </Link>
@@ -87,13 +84,8 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                   )}
                 </span>
               </TableCell>
-              <TableCell data-label="Quantity" className="text-right tabular-nums">
-                {formatQuantity(holding.quantity)}
-              </TableCell>
-              <TableCell data-label="Avg cost" className="text-right tabular-nums">{unitPrice(holding.averageCost)}</TableCell>
-              <TableCell data-label="Price" className="text-right tabular-nums">{unitPrice(holding.price)}</TableCell>
-              <TableCell data-label="Value" className="text-right font-semibold tabular-nums">
-                {money.format(holding.marketValue, holding.currency)}
+              <TableCell data-label="Value" className="text-right font-semibold">
+                <Money value={holding.marketValue} from={holding.currency} />
               </TableCell>
               <TableCell data-label="Unrealised P/L" className="text-right">
                 <PnlValue
@@ -103,8 +95,17 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                   className="justify-end"
                 />
               </TableCell>
-              <TableCell data-label="Allocation" className="pr-4 text-right tabular-nums">
+              <TableCell data-label="Allocation" className="text-right tabular-nums">
                 {holding.allocationPercent === null ? "—" : formatPercent(holding.allocationPercent)}
+              </TableCell>
+              <TableCell data-label="Price" className="text-right">
+                <PriceWithOriginal value={holding.price} currency={holding.currency} />
+              </TableCell>
+              <TableCell data-label="Quantity" className="text-right tabular-nums">
+                {formatQuantity(holding.quantity)}
+              </TableCell>
+              <TableCell data-label="Avg cost" className="pr-4 text-right">
+                <PriceWithOriginal value={holding.averageCost} currency={holding.currency} />
               </TableCell>
             </TableRow>
           );

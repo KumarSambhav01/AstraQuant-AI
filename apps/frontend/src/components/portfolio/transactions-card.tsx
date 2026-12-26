@@ -244,7 +244,7 @@ export function TransactionsCard() {
           />
         ) : (
           <div className={cn("border-t transition-opacity", transactions.isPlaceholderData && "opacity-60")}>
-            <Table cards className="md:min-w-[760px] max-md:pt-4">
+            <Table cards="wide" className="pt-0">
               <TableHeader>
                 <TableRow>
                   <TableHead className="pl-4">Date</TableHead>

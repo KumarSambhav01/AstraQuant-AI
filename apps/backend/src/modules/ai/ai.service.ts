@@ -23,12 +23,19 @@ import {
 } from './ai-tools.service';
 import {
   AI_LIMITS,
+  AiDocumentScope,
   AiMessageRole,
   DEFAULT_CONVERSATION_TITLE,
   aiRateLimitKey,
   buildSystemPrompt,
 } from './ai.constants';
-import { CreateConversationDto, SendMessageDto } from './dto/ai-request.dto';
+import { DocumentSearchService } from '../documents';
+
+import {
+  CreateConversationDto,
+  SendMessageDto,
+  StartConversationDto,
+} from './dto/ai-request.dto';
 import {
   AiConversationResponse,
   AiConversationSummaryResponse,
@@ -67,6 +74,7 @@ export class AiService {
     private readonly gemini: GeminiClient,
     private readonly tools: AiToolsService,
     private readonly cacheService: CacheService,
+    private readonly documentSearch: DocumentSearchService,
   ) {}
 
   /** Every AI route calls this first: no key means 503, nothing else breaks. */
@@ -143,18 +151,28 @@ export class AiService {
    */
   async startConversation(
     userId: string,
-    dto: SendMessageDto,
+    dto: StartConversationDto,
   ): Promise<AiSendMessageResponse> {
     this.assertAvailable();
 
     const ownerId = new Types.ObjectId(userId);
 
     await this.assertConversationQuota(ownerId);
+
+    // Foreign or unknown document = 404; not ready = 400.
+    const scope: AiDocumentScope | null = dto.documentId
+      ? await this.documentSearch
+          .getReadyDocument(userId, dto.documentId)
+          .then((doc) => ({ documentId: doc.id, fileName: doc.fileName }))
+      : null;
+
     await this.enforceRateLimit(userId);
 
-    const answer = await this.ask(userId, [
-      this.toGeminiContent(AiMessageRole.USER, dto.content),
-    ]);
+    const answer = await this.ask(
+      userId,
+      [this.toGeminiContent(AiMessageRole.USER, dto.content)],
+      scope,
+    );
     const [userMessage, assistantMessage] = this.buildExchange(
       dto.content,
       answer,
@@ -165,6 +183,8 @@ export class AiService {
       title: this.titleFrom(dto.content),
       messages: [userMessage, assistantMessage],
       messageCount: 2,
+      documentId: scope ? new Types.ObjectId(scope.documentId) : null,
+      documentName: scope?.fileName ?? null,
     });
 
     return {
@@ -198,10 +218,14 @@ export class AiService {
     const history = (conversation.messages ?? []).slice(
       -(AI_LIMITS.HISTORY_MESSAGES - 1),
     );
-    const answer = await this.ask(userId, [
-      ...history.map((m) => this.toGeminiContent(m.role, m.content)),
-      this.toGeminiContent(AiMessageRole.USER, content),
-    ]);
+    const answer = await this.ask(
+      userId,
+      [
+        ...history.map((m) => this.toGeminiContent(m.role, m.content)),
+        this.toGeminiContent(AiMessageRole.USER, content),
+      ],
+      this.scopeOf(conversation),
+    );
 
     // Saved only once Gemini answered, so a failed send can simply be retried.
     const [userMessage, assistantMessage] = this.buildExchange(content, answer);
@@ -249,6 +273,7 @@ export class AiService {
   private async ask(
     userId: string,
     baseContents: readonly Content[],
+    scope: AiDocumentScope | null = null,
   ): Promise<CopilotAnswer> {
     const controller = new AbortController();
     const timer = setTimeout(
@@ -259,7 +284,13 @@ export class AiService {
     try {
       return await this.gemini.withModelFallback(
         (model) =>
-          this.runToolLoop(userId, model, [...baseContents], controller.signal),
+          this.runToolLoop(
+            userId,
+            model,
+            [...baseContents],
+            scope,
+            controller.signal,
+          ),
         controller.signal,
       );
     } catch (error) {
@@ -277,11 +308,13 @@ export class AiService {
     userId: string,
     model: string,
     contents: Content[],
+    scope: AiDocumentScope | null,
     signal: AbortSignal,
   ): Promise<CopilotAnswer> {
     const sources = new Map<string, AiToolSource>();
     const systemInstruction = buildSystemPrompt(
       new Date().toISOString().slice(0, 10),
+      scope,
     );
 
     for (let round = 0; round <= AI_LIMITS.MAX_TOOL_ROUNDS; round++) {
@@ -315,7 +348,9 @@ export class AiService {
         turn.functionCalls.map(async (call, index) => {
           const result =
             index < AI_LIMITS.MAX_CALLS_PER_ROUND
-              ? await this.tools.execute(userId, call.name, call.args)
+              ? await this.tools.execute(userId, call.name, call.args, {
+                  documentId: scope?.documentId ?? null,
+                })
               : {
                   response: { error: 'Too many tool calls in one step' },
                   source: null,
@@ -465,6 +500,15 @@ export class AiService {
     return new Types.ObjectId(id);
   }
 
+  private scopeOf(doc: StoredConversation): AiDocumentScope | null {
+    return doc.documentId
+      ? {
+          documentId: doc.documentId.toString(),
+          fileName: doc.documentName ?? 'document',
+        }
+      : null;
+  }
+
   private toGeminiContent(role: AiMessageRole, text: string): Content {
     return {
       role: role === AiMessageRole.ASSISTANT ? 'model' : 'user',
@@ -484,6 +528,12 @@ export class AiService {
       id: doc._id.toString(),
       title: doc.title,
       messageCount: doc.messageCount ?? 0,
+      document: doc.documentId
+        ? {
+            id: doc.documentId.toString(),
+            fileName: doc.documentName ?? 'document',
+          }
+        : null,
       createdAt: new Date(doc.createdAt).toISOString(),
       updatedAt: new Date(doc.updatedAt).toISOString(),
     };

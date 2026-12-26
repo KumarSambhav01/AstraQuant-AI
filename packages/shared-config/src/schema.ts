@@ -23,6 +23,9 @@ export const envSchema = z.object({
   // Used when GEMINI_MODEL is busy (503) or times out.
   GEMINI_FALLBACK_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-3.1-flash-lite")),
 
+  // Document embeddings (768 dimensions, see the Qdrant collection).
+  GEMINI_EMBEDDING_MODEL: blankAsUnset(z.string().trim().min(1).default("gemini-embedding-2")),
+
   RESEND_API_KEY: z.string().optional(),
 
   QDRANT_URL: z.string().url().optional(),

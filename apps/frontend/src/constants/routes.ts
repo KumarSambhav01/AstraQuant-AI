@@ -9,6 +9,9 @@ export const ROUTES = {
   research: "/research",
   documents: "/documents",
   copilot: "/copilot",
+  /** Copilot limited to one uploaded document. */
+  copilotForDocument: (documentId: string) =>
+    `/copilot?document=${encodeURIComponent(documentId)}`,
   settings: "/settings",
   stock: (symbol: string) => `/stocks/${encodeURIComponent(symbol.toUpperCase())}`,
 } as const;
@@ -28,10 +31,6 @@ export const COMING_SOON_SECTIONS = {
   research: {
     title: "Research",
     description: "A workspace for company and market research.",
-  },
-  documents: {
-    title: "Documents",
-    description: "Upload filings and reports, then ask questions about them.",
   },
   settings: {
     title: "Settings",

@@ -29,7 +29,11 @@ import type { UserDocument } from '../users';
 
 import { AiService } from './ai.service';
 import { AI_LIMITS } from './ai.constants';
-import { CreateConversationDto, SendMessageDto } from './dto/ai-request.dto';
+import {
+  CreateConversationDto,
+  SendMessageDto,
+  StartConversationDto,
+} from './dto/ai-request.dto';
 import {
   AiConversationResponse,
   AiConversationSummaryResponse,
@@ -64,12 +68,14 @@ export class AiController {
   @ApiOperation({
     summary: 'Start a conversation with its first message',
     description:
-      'Same rules as sending a message. The conversation is created only when the answer arrives, so a failed first message leaves no empty conversation.',
+      'Same rules as sending a message. The conversation is created only when the answer arrives, so a failed first message leaves no empty conversation. Pass documentId to limit the conversation to one of your ready documents.',
   })
   @ApiCreatedResponse({ type: AiSendMessageResponse })
   @ApiBadRequestResponse({
-    description: 'Empty or too long message, or too many conversations',
+    description:
+      'Empty or too long message, too many conversations, or the document is not ready',
   })
+  @ApiNotFoundResponse({ description: 'Document not found' })
   @ApiTooManyRequestsResponse({
     description: 'Per-user message limit or AI provider quota reached',
   })
@@ -77,7 +83,7 @@ export class AiController {
   @ApiGatewayTimeoutResponse({ description: 'AI provider took too long' })
   async start(
     @CurrentUser() user: UserDocument,
-    @Body() dto: SendMessageDto,
+    @Body() dto: StartConversationDto,
   ): Promise<AiSendMessageResponse> {
     return this.aiService.startConversation(user._id.toString(), dto);
   }
@@ -119,7 +125,7 @@ export class AiController {
   @ApiOperation({
     summary: `Ask the Copilot (max ${AI_LIMITS.MESSAGE_MAX_LENGTH} chars, ${AI_LIMITS.RATE_LIMIT_MESSAGES}/min)`,
     description:
-      'Sends the last 10 messages to Gemini with read-only tools (quote, your portfolio, your watchlist, company news). Both messages are saved only when an answer arrives.',
+      'Sends the last 10 messages to Gemini with read-only tools (quote, your portfolio, your watchlist, company news, your documents). Both messages are saved only when an answer arrives.',
   })
   @ApiParam({ name: 'id', description: 'Conversation id' })
   @ApiCreatedResponse({ type: AiSendMessageResponse })

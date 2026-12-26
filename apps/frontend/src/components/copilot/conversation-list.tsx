@@ -1,6 +1,6 @@
 "use client";
 
-import { MessageSquare, Plus, Trash2 } from "lucide-react";
+import { FileText, MessageSquare, Plus, Trash2 } from "lucide-react";
 
 import { QueryError } from "@/components/common/query-error";
 import { Button } from "@/components/ui/button";
@@ -60,10 +60,17 @@ export function ConversationList({ activeId, onSelect, onNew, onDelete }: Conver
                       active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
                     )}
                   >
-                    <MessageSquare className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    {conversation.document ? (
+                      <FileText className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    ) : (
+                      <MessageSquare className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                    )}
                     <span className="min-w-0">
                       <span className="block truncate font-medium">{conversation.title}</span>
-                      <span className="block text-xs text-muted-foreground">
+                      <span className="block truncate text-xs text-muted-foreground">
+                        {conversation.document
+                          ? `${conversation.document.fileName} · `
+                          : ""}
                         {formatDateTime(conversation.updatedAt)}
                       </span>
                     </span>

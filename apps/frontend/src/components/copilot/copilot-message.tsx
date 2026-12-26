@@ -1,4 +1,13 @@
-import { AlertCircle, BriefcaseBusiness, Database, LineChart, Newspaper, Sparkles, Star } from "lucide-react";
+import {
+  AlertCircle,
+  BriefcaseBusiness,
+  Database,
+  FileText,
+  LineChart,
+  Newspaper,
+  Sparkles,
+  Star,
+} from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import { CopilotMarkdown } from "@/components/copilot/copilot-markdown";
@@ -10,6 +19,7 @@ const SOURCE_ICONS: Record<CopilotToolName, LucideIcon> = {
   getPortfolio: BriefcaseBusiness,
   getWatchlist: Star,
   getCompanyNews: Newspaper,
+  searchDocuments: FileText,
 };
 
 export function UserBubble({ content, muted }: { content: string; muted?: boolean }) {

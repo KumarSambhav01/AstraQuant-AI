@@ -17,7 +17,12 @@ export const GEMINI_RETRY = {
   DELAY_MS: 1_000,
   /** Longest single generateContent call; the caller's deadline still wins. */
   CALL_TIMEOUT_MS: 20_000,
+  /** Longest single embedContent call. */
+  EMBED_TIMEOUT_MS: 30_000,
 } as const;
+
+/** Vector size requested from the embedding model (and used by Qdrant). */
+export const EMBEDDING_DIMENSIONS = 768;
 
 export interface GeminiTurnRequest {
   model: string;
@@ -72,6 +77,7 @@ export class GeminiClient {
 
   readonly model = env.GEMINI_MODEL;
   readonly fallbackModel = env.GEMINI_FALLBACK_MODEL;
+  readonly embeddingModel = env.GEMINI_EMBEDDING_MODEL;
 
   isConfigured(): boolean {
     return this.apiKey !== undefined;
@@ -119,6 +125,58 @@ export class GeminiClient {
     }
   }
 
+  /**
+   * One embedding per text, in order, at EMBEDDING_DIMENSIONS. Each text is
+   * its own Content: a plain string list would be merged into one vector by
+   * gemini-embedding-2. Callers add the task/title prefixes the model expects.
+   * Never retried here: the caller decides (e.g. backing off on 429).
+   */
+  async embed(texts: string[], signal?: AbortSignal): Promise<number[][]> {
+    if (texts.length === 0) return [];
+
+    const client = this.getClient();
+    const callTimeout = new AbortController();
+    const timer = setTimeout(
+      () => callTimeout.abort(),
+      GEMINI_RETRY.EMBED_TIMEOUT_MS,
+    );
+    const deadline = signal ?? new AbortController().signal;
+
+    try {
+      const response = await client.models.embedContent({
+        model: this.embeddingModel,
+        contents: texts.map((text) => ({ role: 'user', parts: [{ text }] })),
+        config: {
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+          abortSignal: AbortSignal.any([deadline, callTimeout.signal]),
+        },
+      });
+      const vectors = (response.embeddings ?? []).map((e) => e.values ?? []);
+
+      if (
+        vectors.length !== texts.length ||
+        vectors.some((v) => v.length !== EMBEDDING_DIMENSIONS)
+      ) {
+        throw new GeminiError(
+          'failed',
+          `Embedding model returned ${vectors.length} vectors for ${texts.length} texts`,
+        );
+      }
+
+      return vectors;
+    } catch (error) {
+      if (error instanceof GeminiError) throw error;
+      throw this.toGeminiError(
+        error,
+        this.embeddingModel,
+        deadline,
+        callTimeout.signal,
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
   private async callOnce(
     request: GeminiTurnRequest,
   ): Promise<GeminiTurnResult> {
@@ -158,7 +216,12 @@ export class GeminiClient {
         text: response.text?.trim() ?? '',
       };
     } catch (error) {
-      throw this.toGeminiError(error, request, callTimeout.signal);
+      throw this.toGeminiError(
+        error,
+        request.model,
+        request.signal,
+        callTimeout.signal,
+      );
     } finally {
       clearTimeout(timer);
     }
@@ -180,15 +243,16 @@ export class GeminiClient {
 
   private toGeminiError(
     error: unknown,
-    request: GeminiTurnRequest,
+    model: string,
+    deadline: AbortSignal,
     callTimeout: AbortSignal,
   ): GeminiError {
-    if (request.signal.aborted) {
+    if (deadline.aborted) {
       return deadlineError();
     }
 
     if (callTimeout.aborted) {
-      this.logger.warn(`${request.model} call timed out`);
+      this.logger.warn(`${model} call timed out`);
 
       return new GeminiError(
         'timeout',
@@ -199,9 +263,7 @@ export class GeminiClient {
     }
 
     if (error instanceof ApiError) {
-      this.logger.warn(
-        `${request.model} API error ${error.status}: ${error.message}`,
-      );
+      this.logger.warn(`${model} API error ${error.status}: ${error.message}`);
 
       if (error.status === 429) {
         return new GeminiError('rate_limited', 'Gemini rate limit', 429);
@@ -229,7 +291,7 @@ export class GeminiClient {
 
     // Network failures (DNS, reset, fetch failed) mean the service is unreachable.
     this.logger.warn(
-      `${request.model} request failed: ${error instanceof Error ? error.message : String(error)}`,
+      `${model} request failed: ${error instanceof Error ? error.message : String(error)}`,
     );
 
     return new GeminiError('unavailable', 'Gemini unreachable');

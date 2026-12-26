@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { History, Plus, RotateCw, Sparkles, X } from "lucide-react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { FileText, History, Plus, RotateCw, Sparkles, X } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
 import { QueryError } from "@/components/common/query-error";
@@ -16,11 +17,13 @@ import { DeleteConversationDialog } from "@/components/copilot/delete-conversati
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ROUTES } from "@/constants/routes";
 import {
   useConversation,
   useConversations,
   useSendMessage,
 } from "@/hooks/use-copilot";
+import { useDocument } from "@/hooks/use-documents";
 import { getErrorStatus } from "@/hooks/use-stocks";
 import { getApiErrorMessages } from "@/lib/api";
 import type { CopilotConversationSummary } from "@/types/ai";
@@ -32,6 +35,13 @@ const SUGGESTED_QUESTIONS = [
   "What does a P/E ratio tell me, and what are its limits?",
 ];
 
+const DOCUMENT_QUESTIONS = [
+  "Summarise this document",
+  "What are the main risks it mentions?",
+  "What does it report for revenue and profit?",
+  "What does it say about the outlook?",
+];
+
 /** A message being answered, or one that failed and can be retried. */
 interface PendingMessage {
   conversationId: string | null;
@@ -40,6 +50,8 @@ interface PendingMessage {
 }
 
 export function CopilotView() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
   const conversations = useConversations();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingMessage | null>(null);
@@ -49,6 +61,13 @@ export function CopilotView() {
   const conversation = useConversation(activeId);
   const sendMessage = useSendMessage();
   const busy = pending !== null && pending.errors === null;
+
+  // "Ask about this document" opens /copilot?document=<id>: new chats are limited to it.
+  const requestedDocumentId = searchParams.get("document");
+  const scopedDocument = useDocument(activeId === null ? requestedDocumentId : null);
+  const scopedReady =
+    activeId === null && scopedDocument.data?.status === "ready" ? scopedDocument.data : null;
+  const clearDocumentScope = () => router.replace(ROUTES.copilot);
 
   const scrollRef = useRef<HTMLDivElement>(null);
   const messageCount = conversation.data?.messages.length ?? 0;
@@ -61,10 +80,16 @@ export function CopilotView() {
     setPending({ conversationId, content, errors: null });
 
     try {
-      const result = await sendMessage.mutateAsync({ id: conversationId, content });
+      const result = await sendMessage.mutateAsync({
+        id: conversationId,
+        content,
+        documentId: conversationId === null ? scopedReady?.id : undefined,
+      });
 
       setActiveId(result.conversation.id);
       setPending(null);
+      // The new chat keeps its document; "New" afterwards starts a general chat.
+      if (conversationId === null && requestedDocumentId) clearDocumentScope();
     } catch (error) {
       setPending((current) =>
         current ? { ...current, errors: getApiErrorMessages(error) } : current,
@@ -122,9 +147,18 @@ export function CopilotView() {
           >
             <History />
           </Button>
-          <h1 className="min-w-0 flex-1 truncate font-semibold">
-            {conversation.data?.title ?? "AI Copilot"}
-          </h1>
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <h1 className="min-w-0 truncate font-semibold">
+              {activeId ? (conversation.data?.title ?? "AI Copilot") : "AI Copilot"}
+            </h1>
+            {(() => {
+              const fileName = activeId
+                ? conversation.data?.document?.fileName
+                : scopedReady?.fileName;
+
+              return fileName ? <DocumentChip fileName={fileName} /> : null;
+            })()}
+          </div>
           <Button variant="outline" size="sm" className="md:hidden" onClick={() => select(null)} disabled={busy}>
             <Plus />
             New
@@ -146,8 +180,32 @@ export function CopilotView() {
               />
             ) : (
               <>
+                {activeId === null && requestedDocumentId && (
+                  <DocumentScopeNotice
+                    loading={scopedDocument.isPending}
+                    fileName={scopedReady?.fileName ?? null}
+                    problem={
+                      scopedDocument.isError
+                        ? getApiErrorMessages(scopedDocument.error)
+                        : scopedDocument.data && scopedDocument.data.status !== "ready"
+                          ? [
+                              scopedDocument.data.status === "processing"
+                                ? "This document is still being processed. Try again in a moment."
+                                : "This document failed to process, so it can't be searched.",
+                            ]
+                          : null
+                    }
+                    onClear={clearDocumentScope}
+                    disabled={busy}
+                  />
+                )}
+
                 {isEmpty && !showPending && (
-                  <Welcome onPick={(question) => void send(question, activeId)} disabled={busy} />
+                  <Welcome
+                    onPick={(question) => void send(question, activeId)}
+                    disabled={busy || (requestedDocumentId !== null && activeId === null && !scopedReady)}
+                    documentName={activeId === null ? (scopedReady?.fileName ?? null) : null}
+                  />
                 )}
 
                 {conversation.data?.messages.map((message) => (
@@ -212,19 +270,83 @@ export function CopilotView() {
   );
 }
 
-function Welcome({ onPick, disabled }: { onPick: (question: string) => void; disabled: boolean }) {
+function DocumentChip({ fileName }: { fileName: string }) {
+  return (
+    <span
+      className="inline-flex min-w-0 max-w-[50%] shrink items-center gap-1 rounded-full border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
+      title={fileName}
+    >
+      <FileText className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{fileName}</span>
+    </span>
+  );
+}
+
+interface DocumentScopeNoticeProps {
+  loading: boolean;
+  fileName: string | null;
+  problem: string[] | null;
+  onClear: () => void;
+  disabled: boolean;
+}
+
+/** Shows which document a new chat is limited to, or why it can't be. */
+function DocumentScopeNotice({ loading, fileName, problem, onClear, disabled }: DocumentScopeNoticeProps) {
+  if (loading) return <Skeleton className="h-14 w-full rounded-xl" />;
+
+  return (
+    <div className="flex items-start gap-3 rounded-xl border bg-muted/40 p-3">
+      <FileText className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+      <div className="min-w-0 flex-1 text-sm">
+        {problem ? (
+          <FormAlert messages={problem} />
+        ) : (
+          <>
+            <p className="font-medium">
+              Asking about <span className="break-all">{fileName}</span>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              Answers come only from this document and cite its pages. If it doesn&apos;t cover your
+              question, the Copilot will say so.
+            </p>
+          </>
+        )}
+      </div>
+      <Button variant="ghost" size="sm" onClick={onClear} disabled={disabled}>
+        <X />
+        {problem ? "Close" : "Ask about anything"}
+      </Button>
+    </div>
+  );
+}
+
+function Welcome({
+  onPick,
+  disabled,
+  documentName,
+}: {
+  onPick: (question: string) => void;
+  disabled: boolean;
+  documentName: string | null;
+}) {
+  const questions = documentName ? DOCUMENT_QUESTIONS : SUGGESTED_QUESTIONS;
+
   return (
     <div className="flex flex-col items-center py-8 text-center">
       <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/15">
         <Sparkles className="size-6 text-primary" />
       </div>
-      <h2 className="text-lg font-semibold">Ask AstraQuant Copilot</h2>
+      <h2 className="text-lg font-semibold">
+        {documentName ? "Ask about your document" : "Ask AstraQuant Copilot"}
+      </h2>
       <p className="mt-1 max-w-md text-sm text-muted-foreground">
-        Answers use live quotes, your portfolio, your watchlist and recent company news. It explains; it
-        doesn&apos;t tell you what to buy or sell.
+        {documentName
+          ? "Answers quote the document with its file name and page."
+          : "Answers use live quotes, your portfolio, your watchlist, recent company news and your uploaded documents."}{" "}
+        It explains; it doesn&apos;t tell you what to buy or sell.
       </p>
       <div className="mt-6 grid w-full gap-2 sm:grid-cols-2">
-        {SUGGESTED_QUESTIONS.map((question) => (
+        {questions.map((question) => (
           <button
             key={question}
             type="button"

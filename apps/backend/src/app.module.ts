@@ -12,6 +12,7 @@ import { WatchlistsModule } from './modules/watchlists';
 import { PortfolioModule } from './modules/portfolio';
 import { NewsModule } from './modules/news';
 import { AiModule } from './modules/ai';
+import { DocumentsModule } from './modules/documents';
 
 @Module({
   imports: [
@@ -27,6 +28,7 @@ import { AiModule } from './modules/ai';
     PortfolioModule,
     NewsModule,
     AiModule,
+    DocumentsModule,
   ],
 })
 export class AppModule {}

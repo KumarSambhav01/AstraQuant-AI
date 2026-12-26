@@ -75,8 +75,17 @@ export function useSendMessage() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, content }: { id: string | null; content: string }) =>
-      id ? aiService.sendMessage(id, content) : aiService.startConversation(content),
+    mutationFn: ({
+      id,
+      content,
+      documentId,
+    }: {
+      id: string | null;
+      content: string;
+      /** Only for a new conversation: limit it to this document. */
+      documentId?: string;
+    }) =>
+      id ? aiService.sendMessage(id, content) : aiService.startConversation(content, documentId),
     // Never retried automatically: each attempt counts against the rate limit.
     retry: false,
     onSuccess: (result: CopilotSendResult, { id }) => {

@@ -65,6 +65,14 @@ export class AiConversation {
   @Prop({ required: true, default: 0 })
   messageCount!: number;
 
+  /** Set when the chat was opened from a document: searches stay in it. */
+  @Prop({ type: Types.ObjectId, default: null })
+  documentId!: Types.ObjectId | null;
+
+  /** File name at the time the chat started (shown in the header). */
+  @Prop({ type: String, default: null })
+  documentName!: string | null;
+
   createdAt!: Date;
 
   updatedAt!: Date;

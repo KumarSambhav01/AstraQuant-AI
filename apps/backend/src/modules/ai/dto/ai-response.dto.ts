@@ -30,6 +30,14 @@ export class AiMessageResponse {
   createdAt!: string;
 }
 
+export class AiConversationDocumentResponse {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ example: 'AAPL-10K-2025.pdf' })
+  fileName!: string;
+}
+
 export class AiConversationSummaryResponse {
   @ApiProperty()
   id!: string;
@@ -39,6 +47,13 @@ export class AiConversationSummaryResponse {
 
   @ApiProperty()
   messageCount!: number;
+
+  @ApiProperty({
+    type: AiConversationDocumentResponse,
+    nullable: true,
+    description: 'The document this conversation is limited to',
+  })
+  document!: AiConversationDocumentResponse | null;
 
   @ApiProperty()
   createdAt!: string;

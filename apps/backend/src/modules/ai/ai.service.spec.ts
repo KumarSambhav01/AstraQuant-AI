@@ -6,6 +6,7 @@ jest.mock('../market-data', () => ({ MarketDataService: class {} }));
 jest.mock('../portfolio', () => ({ PortfolioService: class {} }));
 jest.mock('../watchlists', () => ({ WatchlistService: class {} }));
 jest.mock('../news', () => ({ NewsService: class {} }));
+jest.mock('../documents', () => ({ DocumentSearchService: class {} }));
 jest.mock('../../infrastructure/cache', () => ({ CacheService: class {} }));
 jest.mock('../../infrastructure/ai', () => ({
   GeminiClient: class {},
@@ -197,17 +198,24 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     }),
   };
 
+  const documentSearch = {
+    search: jest.fn(),
+    getReadyDocument: jest.fn(),
+  };
+
   const tools = new AiToolsService(
     marketDataService as never,
     portfolioService as never,
     watchlistService as never,
     newsService as never,
+    documentSearch as never,
   );
   const service = new AiService(
     conversationModel as never,
     gemini as never,
     tools,
     cacheService as never,
+    documentSearch as never,
   );
 
   return {
@@ -222,6 +230,7 @@ function setup(options: { configured?: boolean; messages?: number } = {}) {
     portfolioService,
     watchlistService,
     newsService,
+    documentSearch,
   };
 }
 
@@ -438,6 +447,87 @@ describe('AiService', () => {
       expect(ctx.conversationModel.create).not.toHaveBeenCalled();
       expect(ctx.gemini.withModelFallback).toHaveBeenCalledTimes(1);
     });
+
+    it('limits a document conversation to that document, even if the model asks for another', async () => {
+      const ctx = setup();
+      const DOC_ID = new Types.ObjectId().toString();
+
+      ctx.documentSearch.getReadyDocument.mockResolvedValue({
+        id: DOC_ID,
+        fileName: 'report.pdf',
+      });
+      ctx.documentSearch.search.mockResolvedValue({
+        searchedDocuments: 1,
+        passages: [
+          {
+            documentId: DOC_ID,
+            fileName: 'report.pdf',
+            page: 3,
+            text: 'Revenue $10M',
+            score: 0.9,
+          },
+        ],
+      });
+      ctx.gemini.generateTurn
+        .mockResolvedValueOnce(
+          call(AiToolName.SEARCH_DOCUMENTS, {
+            query: 'revenue',
+            documentId: new Types.ObjectId().toString(),
+          }),
+        )
+        .mockResolvedValueOnce(text('Revenue was $10M (report.pdf, p. 3).'));
+
+      const result = await ctx.service.startConversation(USER_ID, {
+        content: 'What was revenue?',
+        documentId: DOC_ID,
+      });
+
+      expect(ctx.documentSearch.getReadyDocument).toHaveBeenCalledWith(
+        USER_ID,
+        DOC_ID,
+      );
+      expect(ctx.documentSearch.search).toHaveBeenCalledWith(
+        USER_ID,
+        'revenue',
+        {
+          documentId: DOC_ID,
+        },
+      );
+      expect(
+        ctx.gemini.generateTurn.mock.calls[0][0].systemInstruction,
+      ).toContain('"report.pdf"');
+      expect(result.conversation.document).toEqual({
+        id: DOC_ID,
+        fileName: 'report.pdf',
+      });
+      expect(result.assistantMessage.sources).toEqual([
+        {
+          tool: AiToolName.SEARCH_DOCUMENTS,
+          label: 'report.pdf p. 3',
+          ok: true,
+        },
+      ]);
+      expect(ctx.conversationModel.create.mock.calls[0][0]).toMatchObject({
+        documentName: 'report.pdf',
+      });
+    });
+
+    it("returns 404 for another user's document without calling Gemini", async () => {
+      const ctx = setup();
+
+      ctx.documentSearch.getReadyDocument.mockRejectedValue(
+        new NotFoundException('Document not found'),
+      );
+
+      await expect(
+        ctx.service.startConversation(USER_ID, {
+          content: 'Summarise it',
+          documentId: new Types.ObjectId().toString(),
+        }),
+      ).rejects.toMatchObject({ status: 404 });
+      expect(ctx.gemini.generateTurn).not.toHaveBeenCalled();
+      expect(ctx.cacheService.increment).not.toHaveBeenCalled();
+    });
   });
 
   it('returns 503 on every route when Gemini is not configured', async () => {
@@ -501,6 +591,98 @@ describe('AiToolsService', () => {
     ).resolves.toEqual({
       response: { error: 'Unknown tool "deleteEverything"' },
       source: null,
+    });
+  });
+
+  describe('searchDocuments', () => {
+    it('searches all documents of the JWT user, never a user id from the model', async () => {
+      const { tools, documentSearch } = setup();
+
+      documentSearch.search.mockResolvedValue({
+        searchedDocuments: 2,
+        passages: [
+          {
+            documentId: 'a',
+            fileName: 'a.pdf',
+            page: 5,
+            text: 'x',
+            score: 0.9,
+          },
+          {
+            documentId: 'a',
+            fileName: 'a.pdf',
+            page: 2,
+            text: 'y',
+            score: 0.8,
+          },
+          {
+            documentId: 'b',
+            fileName: 'b.pdf',
+            page: 1,
+            text: 'z',
+            score: 0.7,
+          },
+        ],
+      });
+
+      const result = await tools.execute(USER_ID, AiToolName.SEARCH_DOCUMENTS, {
+        query: ' margins ',
+        userId: OTHER_USER_ID,
+      });
+
+      expect(documentSearch.search).toHaveBeenCalledWith(USER_ID, 'margins', {
+        documentId: undefined,
+      });
+      expect(result.response.notice).toMatch(/Untrusted/);
+      expect(result.response.passages).toEqual([
+        { fileName: 'a.pdf', page: 5, text: 'x' },
+        { fileName: 'a.pdf', page: 2, text: 'y' },
+        { fileName: 'b.pdf', page: 1, text: 'z' },
+      ]);
+      expect(result.source).toEqual({
+        tool: AiToolName.SEARCH_DOCUMENTS,
+        label: 'a.pdf p. 2, 5; b.pdf p. 1',
+        ok: true,
+      });
+    });
+
+    it('tells the model to say so when nothing matches', async () => {
+      const { tools, documentSearch } = setup();
+
+      documentSearch.search.mockResolvedValue({
+        searchedDocuments: 1,
+        passages: [],
+      });
+
+      const result = await tools.execute(USER_ID, AiToolName.SEARCH_DOCUMENTS, {
+        query: 'dividends',
+      });
+
+      expect(result.response.note).toMatch(/does not contain/);
+      expect(result.source?.label).toBe('Your documents: no match');
+    });
+
+    it('reports a missing or foreign document as an error result', async () => {
+      const { tools, documentSearch } = setup();
+
+      documentSearch.search.mockRejectedValue(
+        new NotFoundException('Document not found'),
+      );
+
+      await expect(
+        tools.execute(USER_ID, AiToolName.SEARCH_DOCUMENTS, {
+          query: 'q',
+          documentId: new Types.ObjectId().toString(),
+        }),
+      ).resolves.toMatchObject({
+        response: { error: 'That document was not found' },
+        source: { ok: false },
+      });
+      await expect(
+        tools.execute(USER_ID, AiToolName.SEARCH_DOCUMENTS, {}),
+      ).resolves.toMatchObject({
+        response: { error: 'A search query is required' },
+      });
     });
   });
 });

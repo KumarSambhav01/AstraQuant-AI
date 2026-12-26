@@ -23,11 +23,12 @@ export const aiService = {
   },
 
   /** First message: the conversation is created only if an answer arrives. */
-  startConversation: (content: string): Promise<CopilotSendResult> =>
+  /** With documentId the conversation only searches that document. */
+  startConversation: (content: string, documentId?: string): Promise<CopilotSendResult> =>
     unwrap(
       apiClient.post<ApiResponse<CopilotSendResult>>(
         "/ai/conversations/messages",
-        { content },
+        documentId ? { content, documentId } : { content },
         { timeout: SEND_TIMEOUT_MS },
       ),
     ),

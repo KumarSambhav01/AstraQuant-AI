@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsMongoId,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  MaxLength,
+} from 'class-validator';
 
 import { AI_LIMITS } from '../ai.constants';
 
@@ -33,4 +39,15 @@ export class SendMessageDto {
     message: `Message must be at most ${AI_LIMITS.MESSAGE_MAX_LENGTH} characters`,
   })
   content!: string;
+}
+
+export class StartConversationDto extends SendMessageDto {
+  @ApiPropertyOptional({
+    example: '665f1c2e8b3a4d0012345678',
+    description:
+      'Limit the conversation to one of your ready documents (searchDocuments only searches it)',
+  })
+  @IsOptional()
+  @IsMongoId({ message: 'documentId must be a valid document id' })
+  documentId?: string;
 }

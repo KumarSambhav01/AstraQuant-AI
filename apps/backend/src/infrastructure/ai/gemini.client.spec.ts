@@ -1,10 +1,12 @@
 const generateContent = jest.fn();
+const embedContent = jest.fn();
 
 jest.mock('@astraquant/shared-config', () => ({
   env: {
     GEMINI_API_KEY: 'test-key',
     GEMINI_MODEL: 'primary-model',
     GEMINI_FALLBACK_MODEL: 'fallback-model',
+    GEMINI_EMBEDDING_MODEL: 'embedding-model',
   },
 }));
 
@@ -19,14 +21,18 @@ jest.mock('@google/genai', () => {
     ApiError,
     FunctionCallingConfigMode: { AUTO: 'AUTO', NONE: 'NONE' },
     GoogleGenAI: class {
-      models = { generateContent };
+      models = { generateContent, embedContent };
     },
   };
 });
 
 import { ApiError } from '@google/genai';
 
-import { GEMINI_RETRY, GeminiClient } from './gemini.client';
+import {
+  EMBEDDING_DIMENSIONS,
+  GEMINI_RETRY,
+  GeminiClient,
+} from './gemini.client';
 import { GeminiError } from './gemini.errors';
 
 const apiError = (status: number) =>
@@ -170,6 +176,49 @@ describe('GeminiClient', () => {
         new GeminiClient().withModelFallback(job, signal),
       ).rejects.toBe(error);
       expect(job).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('embed', () => {
+    const values = () => Array.from({ length: EMBEDDING_DIMENSIONS }, () => 0);
+
+    beforeEach(() => embedContent.mockReset());
+
+    it('sends each text as its own content at 768 dimensions', async () => {
+      embedContent.mockResolvedValue({
+        embeddings: [{ values: values() }, { values: values() }],
+      });
+
+      const vectors = await new GeminiClient().embed(['a', 'b']);
+
+      expect(vectors).toHaveLength(2);
+      expect(embedContent).toHaveBeenCalledWith({
+        model: 'embedding-model',
+        contents: [
+          { role: 'user', parts: [{ text: 'a' }] },
+          { role: 'user', parts: [{ text: 'b' }] },
+        ],
+        config: expect.objectContaining({
+          outputDimensionality: EMBEDDING_DIMENSIONS,
+        }) as unknown,
+      });
+    });
+
+    it('rejects an aggregated (single) embedding for several texts', async () => {
+      embedContent.mockResolvedValue({ embeddings: [{ values: values() }] });
+
+      await expect(new GeminiClient().embed(['a', 'b'])).rejects.toMatchObject({
+        kind: 'failed',
+      });
+    });
+
+    it('maps 429 to rate_limited without retrying', async () => {
+      embedContent.mockRejectedValue(apiError(429));
+
+      await expect(new GeminiClient().embed(['a'])).rejects.toMatchObject({
+        kind: 'rate_limited',
+      });
+      expect(embedContent).toHaveBeenCalledTimes(1);
     });
   });
 });

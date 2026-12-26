@@ -3,6 +3,7 @@ import { MongooseModule } from '@nestjs/mongoose';
 
 import { AiInfrastructureModule } from '../../infrastructure/ai';
 import { AuthModule } from '../auth';
+import { DocumentsModule } from '../documents';
 import { JwtAuthGuard } from '../auth/guards';
 import { MarketDataModule } from '../market-data';
 import { NewsModule } from '../news';
@@ -27,6 +28,7 @@ import {
     PortfolioModule,
     WatchlistsModule,
     NewsModule,
+    DocumentsModule,
     MongooseModule.forFeature([
       { name: AiConversation.name, schema: AiConversationSchema },
     ]),

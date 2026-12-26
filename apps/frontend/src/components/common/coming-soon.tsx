@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   BarChart3,
   Clock,
-  FileText,
   Search,
   Settings,
   type LucideIcon,
@@ -19,7 +18,6 @@ import {
 const ICONS: Record<ComingSoonSection, LucideIcon> = {
   markets: BarChart3,
   research: Search,
-  documents: FileText,
   settings: Settings,
 };
 

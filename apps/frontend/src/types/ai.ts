@@ -1,6 +1,11 @@
 export type CopilotRole = "user" | "assistant";
 
-export type CopilotToolName = "getQuote" | "getPortfolio" | "getWatchlist" | "getCompanyNews";
+export type CopilotToolName =
+  | "getQuote"
+  | "getPortfolio"
+  | "getWatchlist"
+  | "getCompanyNews"
+  | "searchDocuments";
 
 /** A tool call that fed an answer ("data used"). */
 export interface CopilotSource {
@@ -23,6 +28,8 @@ export interface CopilotConversationSummary {
   id: string;
   title: string;
   messageCount: number;
+  /** Set when the conversation is limited to one uploaded document. */
+  document: { id: string; fileName: string } | null;
   createdAt: string;
   updatedAt: string;
 }

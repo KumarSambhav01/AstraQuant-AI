@@ -19,6 +19,8 @@ jobs:
     env:
       # Made-up values: the tests never contact a real service.
       NODE_ENV: test
+      MONGODB_URI: mongodb://127.0.0.1:27017/ci
+      REDIS_URL: redis://127.0.0.1:6379
       FINNHUB_API_KEY: ci-placeholder
       JWT_ACCESS_SECRET: ci-only-access-secret-not-used-anywhere-else
       JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere-else

@@ -29,7 +29,7 @@ export function AuthGuard({ children }: { children: ReactNode }) {
   if (status !== "authenticated") {
     return (
       <FullScreenLoader
-        label={offline ? "Reconnecting to AstraQuant…" : undefined}
+        label={offline ? "The server is waking up. This can take up to a minute…" : undefined}
       />
     );
   }

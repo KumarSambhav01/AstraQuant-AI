@@ -85,8 +85,9 @@ Used by "Forgot password" and the email check. It is sent over HTTPS, because Re
 - Render's free plan sleeps after 15 min idle: the first request takes ~30 s, and price alerts
   are only checked while the service is awake. `.github/workflows/keep-awake.yml` opens the health page about
   every 10 minutes, and the backend checks alerts 10 s after each start. This reduces the problem but does not
-  remove it: GitHub can run schedules late and stops them after 60 days without a commit. Another backend address:
-  repository → Settings → Secrets and variables → Actions → Variables → `BACKEND_URL`. A paid plan never sleeps.
+  remove it: GitHub often runs schedules hours late and stops them after 60 days without a commit. Another backend address:
+  repository → Settings → Secrets and variables → Actions → Variables → `BACKEND_URL`. For a reliable wake-up,
+  let a free monitor (e.g. UptimeRobot) open `/api/health/live` every 5 minutes. A paid plan never sleeps.
 - The browser gets its session as an HttpOnly cookie from the website's own `/api/auth/*` routes, which call the
   backend. Cookies set by `onrender.com` would be third-party cookies and blocked.
 - The document processing queue is in memory: a restart marks documents still processing as failed (re-upload them).

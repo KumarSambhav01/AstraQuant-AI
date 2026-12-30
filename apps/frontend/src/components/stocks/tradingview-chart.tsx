@@ -109,7 +109,7 @@ export function TradingViewChart({ symbol }: { symbol: string }) {
               <p className="text-sm text-muted-foreground" role="status">
                 {state === "loading"
                   ? "Loading chart…"
-                  : "The chart couldn't load (it may be blocked by your browser or network). Prices above are unaffected."}
+                  : "The chart couldn't load (it may be blocked by your browser or network). Prices on this page are unaffected."}
               </p>
             </div>
           )}

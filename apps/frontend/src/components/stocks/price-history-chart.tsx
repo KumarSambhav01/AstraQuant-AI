@@ -15,15 +15,16 @@ import {
 import type { NameType, ValueType } from "recharts/types/component/DefaultTooltipContent";
 
 import { QueryError } from "@/components/common/query-error";
+import { RangePicker } from "@/components/common/range-picker";
 import { StaleNotice } from "@/components/markets/stale-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useMoney } from "@/hooks/use-money";
 import { usePriceHistory } from "@/hooks/use-stocks";
 import { cn } from "@/lib/utils";
-import { PRICE_HISTORY_RANGES, type PriceHistoryRange } from "@/types/market";
+import type { PriceHistoryRange } from "@/types/market";
 
-const LINE_COLOR = "var(--series-1, #257de0)";
+const LINE_COLOR = "var(--line-1, #7c4ddb)";
 
 const dayFormat = new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short" });
 const monthFormat = new Intl.DateTimeFormat("en-IN", { month: "short", year: "2-digit" });
@@ -72,25 +73,7 @@ export function PriceHistoryChart({ symbol }: { symbol: string }) {
             {money.displayCurrency !== currency && `, shown in ${money.displayCurrency}`}.
           </CardDescription>
         </div>
-        <div role="radiogroup" aria-label="Chart range" className="flex gap-1 rounded-lg bg-muted p-1">
-          {PRICE_HISTORY_RANGES.map((option) => (
-            <button
-              key={option}
-              type="button"
-              role="radio"
-              aria-checked={range === option}
-              onClick={() => setRange(option)}
-              className={cn(
-                "h-7 rounded-md px-2.5 text-xs font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                range === option
-                  ? "bg-background text-foreground shadow-sm dark:bg-input/50"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
+        <RangePicker value={range} onChange={setRange} />
       </CardHeader>
 
       <CardContent className="space-y-3">

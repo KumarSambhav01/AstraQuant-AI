@@ -5,6 +5,8 @@ import { Star } from "lucide-react";
 
 import { EmptyState } from "@/components/common/empty-state";
 import { QueryError } from "@/components/common/query-error";
+import { SectionBoundary } from "@/components/common/section-boundary";
+import { TopMoversCard } from "@/components/markets/movers-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AddSymbolForm } from "@/components/watchlist/add-symbol-form";
@@ -19,7 +21,7 @@ export function WatchlistView() {
   const symbols = watchlist.data?.map((item) => item.symbol) ?? [];
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 p-3 sm:p-4 lg:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Watchlist</h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -37,6 +39,7 @@ export function WatchlistView() {
         </CardContent>
       </Card>
 
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
       <Card>
         <CardHeader>
           <CardTitle>
@@ -82,6 +85,11 @@ export function WatchlistView() {
           )}
         </CardContent>
       </Card>
+
+        <SectionBoundary label="Top movers">
+          <TopMoversCard />
+        </SectionBoundary>
+      </div>
 
       <RemoveSymbolDialog symbol={pendingRemoval} onClose={() => setPendingRemoval(null)} />
     </div>

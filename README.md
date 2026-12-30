@@ -38,6 +38,7 @@ The backend runs on a free plan: the first visit can take up to a minute while i
 - **Stocks and research**: symbol search, stock pages with charts, company profile, key metrics, analyst ratings, peers, next earnings and an AI-written research brief.
 - **Watchlist**: add and remove symbols with live prices.
 - **Portfolio**: buy/sell transactions with weighted average cost, holdings, profit and loss, allocation chart, transaction history.
+- **Dashboard**: portfolio value, profit and loss, allocation, a concentration gauge, winners and losers, NIFTY 50 against SENSEX, top movers, news and a Copilot box, on phone, tablet and laptop, in dark and light themes.
 - **Risk**: largest-position scenario, concentration (HHI), industry exposure and portfolio beta.
 - **Multi-currency**: show every amount in your chosen currency using daily exchange rates.
 - **News**: personalised feed from your holdings and watchlist, plus general, forex, crypto and merger news.

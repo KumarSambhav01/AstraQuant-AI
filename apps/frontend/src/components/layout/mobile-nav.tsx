@@ -4,10 +4,10 @@ import { LogOut } from "lucide-react";
 
 import { ThemeToggle } from "@/components/common/theme-toggle";
 import { MAIN_NAV, NavLink, SECONDARY_NAV } from "@/components/layout/sidebar";
-import { getInitials } from "@/components/layout/top-navbar";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
+import { getInitials } from "@/lib/initials";
 import { useAuthStore } from "@/store/auth.store";
 
 /** The phone "More" menu: every section, the theme switch and sign-out, in a bottom sheet. */

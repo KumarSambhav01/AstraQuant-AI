@@ -34,14 +34,14 @@ function BrandPanel() {
       />
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-24 -bottom-40 size-[30rem] rounded-full bg-[oklch(0.6_0.17_256)]/30 blur-3xl"
+        className="pointer-events-none absolute -right-24 -bottom-40 size-[30rem] rounded-full bg-[oklch(0.6_0.2_300)]/30 blur-3xl"
       />
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 animate-drift opacity-70 motion-reduce:animate-none"
         style={{
           background:
-            "radial-gradient(30% 35% at 70% 40%, oklch(0.6 0.17 256 / 35%), transparent 70%), radial-gradient(25% 30% at 20% 70%, oklch(0.45 0.16 285 / 45%), transparent 70%)",
+            "radial-gradient(30% 35% at 70% 40%, oklch(0.6 0.2 300 / 35%), transparent 70%), radial-gradient(25% 30% at 20% 70%, oklch(0.45 0.18 275 / 45%), transparent 70%)",
         }}
       />
       <AuthChart id="panel" className="absolute inset-x-0 bottom-32 h-52 opacity-90" />

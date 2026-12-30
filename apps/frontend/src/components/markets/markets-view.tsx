@@ -7,6 +7,7 @@ import { SectionBoundary } from "@/components/common/section-boundary";
 import { EarningsCalendarCard } from "@/components/markets/earnings-calendar";
 import { EtfCards } from "@/components/markets/etf-cards";
 import { IndexCards } from "@/components/markets/index-cards";
+import { IndexPerformanceCard } from "@/components/markets/index-performance-card";
 import { MarketStatusCard } from "@/components/markets/market-status-card";
 import { MoversCard } from "@/components/markets/movers-card";
 import { StaleNotice } from "@/components/markets/stale-notice";
@@ -33,7 +34,7 @@ export function MarketsView() {
   const overview = useMarketOverview();
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-6 p-3 sm:p-4 lg:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Markets</h1>
@@ -90,6 +91,10 @@ export function MarketsView() {
               </SectionBoundary>
             </section>
           )}
+
+          <SectionBoundary label="Index performance">
+            <IndexPerformanceCard />
+          </SectionBoundary>
 
           <SectionBoundary label="Top movers">
             <MoversCard movers={overview.data.movers} marketOpen={overview.data.status?.isOpen ?? null} />

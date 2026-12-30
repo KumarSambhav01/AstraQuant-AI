@@ -96,7 +96,22 @@ export function HoldingsTable({ holdings, colorBySymbol }: HoldingsTableProps) {
                 />
               </TableCell>
               <TableCell data-label="Allocation" className="text-right tabular-nums">
-                {holding.allocationPercent === null ? "—" : formatPercent(holding.allocationPercent)}
+                {holding.allocationPercent === null ? (
+                  "—"
+                ) : (
+                  <span className="inline-flex items-center justify-end gap-2.5">
+                    <span aria-hidden className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
+                      <span
+                        className="block h-full rounded-full"
+                        style={{
+                          width: `${Math.min(100, Number(holding.allocationPercent))}%`,
+                          background: color ?? "var(--series-other)",
+                        }}
+                      />
+                    </span>
+                    <span className="min-w-14">{formatPercent(holding.allocationPercent)}</span>
+                  </span>
+                )}
               </TableCell>
               <TableCell data-label="Price" className="text-right">
                 <PriceWithOriginal value={holding.price} currency={holding.currency} />

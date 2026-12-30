@@ -19,14 +19,25 @@ interface SummaryTileProps {
   /** Plain-words "?" explanation. */
   tip?: string;
   tipHi?: string;
+  /** Tints the tile by the sign of this amount. */
+  signed?: string;
   children: ReactNode;
 }
 
-function SummaryTile({ title, hint, tip, tipHi, children }: SummaryTileProps) {
+function SummaryTile({ title, hint, tip, tipHi, signed, children }: SummaryTileProps) {
+  const sign = signed === undefined ? 0 : Math.sign(Number(signed));
+
   return (
-    <Card size="sm">
+    <Card
+      size="sm"
+      className={cn(
+        "justify-between",
+        sign > 0 && "bg-linear-to-b from-gain/12 to-transparent to-70%",
+        sign < 0 && "bg-linear-to-b from-loss/12 to-transparent to-70%",
+      )}
+    >
       <CardHeader>
-        <CardTitle className="eyebrow flex items-center gap-1">
+        <CardTitle className="eyebrow flex items-center gap-1 text-xs!">
           {title}
           {tip && <InfoTip label={title} hi={tipHi}>{tip}</InfoTip>}
         </CardTitle>
@@ -40,7 +51,7 @@ function SummaryTile({ title, hint, tip, tipHi, children }: SummaryTileProps) {
   );
 }
 
-const GRID = "stagger stat-grid";
+const GRID = "stagger grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3";
 
 export function PortfolioSummaryCardsSkeleton() {
   return (
@@ -76,20 +87,21 @@ export function PortfolioSummaryCards({ totals }: { totals: PortfolioTotals }) {
         <Money value={totals.currentValue} />
       </SummaryTile>
 
-      <SummaryTile title="Unrealised P/L" hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl} tipHi={GLOSSARY_HI.unrealisedPnl}>
+      <SummaryTile title="Unrealised P/L" signed={totals.unrealizedPnl} hint="On positions you still hold" tip={GLOSSARY.unrealisedPnl} tipHi={GLOSSARY_HI.unrealisedPnl}>
         <PnlValue amount={totals.unrealizedPnl} />
       </SummaryTile>
 
-      <SummaryTile title="Realised P/L" hint="Locked in by sells" tip={GLOSSARY.realisedPnl} tipHi={GLOSSARY_HI.realisedPnl}>
+      <SummaryTile title="Realised P/L" signed={totals.realizedPnl} hint="Locked in by sells" tip={GLOSSARY.realisedPnl} tipHi={GLOSSARY_HI.realisedPnl}>
         <PnlValue amount={totals.realizedPnl} />
       </SummaryTile>
 
-      <SummaryTile title="Total P/L" hint="Realised plus unrealised">
+      <SummaryTile title="Total P/L" signed={totals.totalPnl} hint="Realised plus unrealised">
         <PnlValue amount={totals.totalPnl} />
       </SummaryTile>
 
       <SummaryTile
         title="Return"
+        signed={totals.totalReturnPercent}
         hint={`On ${money.format(totals.capitalDeployed)} deployed in total`}
       >
         <span

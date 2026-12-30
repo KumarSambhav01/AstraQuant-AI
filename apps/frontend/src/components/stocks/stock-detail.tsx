@@ -8,6 +8,7 @@ import { ArrowLeft, FileSearch, SearchX } from "lucide-react";
 import { PriceFlash } from "@/components/common/price-flash";
 import { QueryError } from "@/components/common/query-error";
 import { SectionBoundary } from "@/components/common/section-boundary";
+import { SymbolBadge } from "@/components/common/symbol-badge";
 import { StaleNotice } from "@/components/markets/stale-notice";
 import { CompanyNews } from "@/components/news/company-news";
 import { PriceChange } from "@/components/market/price-change";
@@ -69,7 +70,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
           <ArrowLeft />
           Watchlist
         </Link>
-        <h1 className="truncate text-2xl font-semibold tracking-tight">{symbol}</h1>
+        <div className="flex min-w-0 items-center gap-3">
+          <SymbolBadge symbol={symbol} size="md" />
+          <h1 className="truncate text-2xl font-semibold tracking-tight">{symbol}</h1>
+        </div>
       </div>
       {valid.success && quote.isSuccess && (
         <div className="flex flex-wrap gap-2">
@@ -171,9 +175,9 @@ export function StockDetail({ symbol }: { symbol: string }) {
             <CardTitle>Today</CardTitle>
           </CardHeader>
           <CardContent>
-            <dl className="grid grid-cols-2 gap-4 md:grid-cols-4">
+            <dl className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-2">
               {STATS.map((stat) => (
-                <div key={stat.key} className="rounded-lg border p-3">
+                <div key={stat.key} className="rounded-xl bg-muted/60 p-3">
                   <dt className="text-xs text-muted-foreground">{stat.label}</dt>
                   <dd className="mt-1 font-semibold tabular-nums">
                     {money.format(data[stat.key], currency, { precise: true })}
@@ -188,14 +192,19 @@ export function StockDetail({ symbol }: { symbol: string }) {
   }
 
   return (
-    <div className="mx-auto w-full max-w-4xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 p-3 sm:p-4 lg:p-6">
       {header}
-      {body}
-      {valid.success && !(quote.isError && getErrorStatus(quote.error) === 404) && (
+      {!valid.success || (quote.isError && getErrorStatus(quote.error) === 404) ? (
+        body
+      ) : (
         <>
-          <SectionBoundary label="Chart">
-            {indian ? <PriceHistoryChart symbol={valid.data} /> : <TradingViewChart symbol={valid.data} />}
-          </SectionBoundary>
+          {/* Laptops: chart beside the figures. Phones: figures first. */}
+          <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_22rem] 2xl:grid-cols-[minmax(0,1fr)_26rem]">
+            <div className="min-w-0 xl:order-last">{body}</div>
+            <SectionBoundary label="Chart">
+              {indian ? <PriceHistoryChart symbol={valid.data} /> : <TradingViewChart symbol={valid.data} />}
+            </SectionBoundary>
+          </div>
           {indian ? (
             <Card>
               <CardHeader>

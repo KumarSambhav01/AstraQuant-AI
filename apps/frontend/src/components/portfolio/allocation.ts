@@ -7,13 +7,13 @@ import type { Holding } from "@/types/portfolio";
  * A 8th+ holding folds into "Other".
  */
 const SERIES_COLORS = [
-  "var(--series-1, #257de0)",
-  "var(--series-2, #f47230)",
-  "var(--series-3, #00b894)",
-  "var(--series-4, #f2a600)",
-  "var(--series-5, #ee7fac)",
-  "var(--series-6, #008a17)",
-  "var(--series-7, #6a4ce2)",
+  "var(--series-1, #7c4ddb)",
+  "var(--series-2, #f2a600)",
+  "var(--series-3, #ee7fac)",
+  "var(--series-4, #008a17)",
+  "var(--series-5, #257de0)",
+  "var(--series-6, #f47230)",
+  "var(--series-7, #00b894)",
 ] as const;
 
 export const OTHER_COLOR = "var(--series-other, #a3a3a3)";

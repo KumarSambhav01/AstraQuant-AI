@@ -11,14 +11,8 @@ import { CurrencyPicker } from "@/components/currency/currency-picker";
 import { MobileSymbolSearch, SymbolSearch } from "@/components/layout/symbol-search";
 import { NotificationBell } from "@/components/notifications/notification-bell";
 import { HelpMenu } from "@/components/tour/help-menu";
+import { getInitials } from "@/lib/initials";
 import { useAuthStore } from "@/store/auth.store";
-
-export function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  const initials = (parts[0]?.[0] ?? "") + (parts.length > 1 ? parts[parts.length - 1][0] : "");
-
-  return initials.toUpperCase() || "?";
-}
 
 /**
  * Sticky top bar. Phones: logo, search button (full-screen search), currency,
@@ -55,28 +49,18 @@ export function TopNavbar() {
           <ThemeToggle />
         </span>
 
-        <Separator orientation="vertical" className="mx-2 hidden h-6 md:block" />
-
-        <div className="hidden items-center gap-2 px-1 md:flex">
-          <Avatar className="size-8">
-            <AvatarFallback className="bg-primary/10 font-medium text-primary">{getInitials(user?.name ?? "")}</AvatarFallback>
+        {/* Tablets: the icon-only sidebar has no account card. */}
+        <div className="hidden items-center gap-1 md:flex lg:hidden">
+          <Separator orientation="vertical" className="mx-1.5 h-6" />
+          <Avatar className="size-8" title={user?.name}>
+            <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
+              {getInitials(user?.name ?? "")}
+            </AvatarFallback>
           </Avatar>
-
-          <div className="hidden max-w-40 text-left xl:block">
-            <p className="truncate text-xs font-medium">{user?.name}</p>
-            <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
-          </div>
+          <Button variant="ghost" size="icon" className="text-muted-foreground" onClick={logout} aria-label="Log out">
+            <LogOut className="size-4" />
+          </Button>
         </div>
-
-        <Button
-          variant="ghost"
-          className="hidden gap-2 px-2 text-muted-foreground hover:text-foreground md:inline-flex"
-          onClick={logout}
-          aria-label="Log out"
-        >
-          <LogOut className="size-4" />
-          <span className="hidden lg:inline">Log out</span>
-        </Button>
       </div>
     </header>
   );

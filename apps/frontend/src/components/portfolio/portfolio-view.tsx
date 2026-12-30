@@ -10,6 +10,7 @@ import { QueryError } from "@/components/common/query-error";
 import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { StaleNotice } from "@/components/markets/stale-notice";
+import { HoldingReturns } from "@/components/dashboard/insight-cards";
 import { AddTransactionDialog } from "@/components/portfolio/add-transaction-dialog";
 import { buildAllocation } from "@/components/portfolio/allocation";
 import { HoldingsTable } from "@/components/portfolio/holdings-table";
@@ -38,7 +39,7 @@ function UnpricedNotice({ symbols }: { symbols: string[] }) {
   return (
     <div
       role="status"
-      className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-800 dark:text-amber-300"
+      className="flex gap-2.5 rounded-lg border border-highlight/30 bg-highlight/10 px-3 py-2.5 text-sm text-highlight-text"
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <p>
@@ -104,8 +105,8 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
 
   return (
     // Holdings get the full width until there is room for the table and the donut side by side.
-    <section className="grid gap-4 2xl:grid-cols-3">
-      <Card className="2xl:col-span-2">
+    <section className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-3">
+      <Card className="lg:col-span-2">
         <CardHeader>
           <CardTitle>
             Holdings
@@ -139,6 +140,10 @@ function HoldingsSection({ summary }: { summary: PortfolioSummary }) {
           </SectionBoundary>
         </CardContent>
       </Card>
+
+      <div className="min-w-0 2xl:col-span-3">
+        <HoldingReturns holdings={summary.holdings} limit={12} showLink={false} />
+      </div>
     </section>
   );
 }
@@ -157,7 +162,7 @@ export function PortfolioView() {
   }, [tab]);
 
   return (
-    <div className="mx-auto w-full max-w-[1600px] space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-[1600px] space-y-4 p-3 sm:p-4 lg:p-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Portfolio</h1>
@@ -182,7 +187,7 @@ export function PortfolioView() {
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="overview" className="space-y-6">
+        <TabsContent value="overview" className="space-y-4">
           {summary.isPending ? (
             <>
               <PortfolioSummaryCardsSkeleton />

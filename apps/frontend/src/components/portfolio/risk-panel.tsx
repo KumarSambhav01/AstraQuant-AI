@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { AlertTriangle, Gauge, Info } from "lucide-react";
 
+import { LevelGauge } from "@/components/charts/level-gauge";
 import { QueryError } from "@/components/common/query-error";
 import { StaleNotice } from "@/components/markets/stale-notice";
 import { OTHER_COLOR } from "@/components/portfolio/allocation";
@@ -18,13 +19,19 @@ import { cn } from "@/lib/utils";
 import type { ConcentrationLevel, PortfolioRisk } from "@/types/risk";
 
 const UNCLASSIFIED = "Unclassified";
-const BAR_COLOR = "var(--series-1, #257de0)";
+const BAR_COLOR = "var(--line-1, #7c4ddb)";
 
 const LEVEL_STYLES: Record<ConcentrationLevel, string> = {
   low: "bg-primary/10 text-primary",
   medium: "bg-highlight/20 text-highlight-text",
   high: "bg-destructive/10 text-destructive",
 };
+
+const LEVEL_RANGES: { level: ConcentrationLevel; range: string }[] = [
+  { level: "low", range: "Under 1,500" },
+  { level: "medium", range: "1,500–2,500" },
+  { level: "high", range: "Over 2,500" },
+];
 
 const list = (symbols: string[]) => symbols.join(", ");
 
@@ -49,7 +56,7 @@ function RiskStat({
           {label}
           {tip && <InfoTip label={tip[0]} hi={tip[2]}>{tip[1]}</InfoTip>}
         </CardDescription>
-        <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-number font-semibold tabular-nums">
+        <CardTitle className="flex min-w-0 flex-wrap items-center gap-2 text-number! font-semibold tabular-nums">
           {value}
           {badge}
         </CardTitle>
@@ -87,7 +94,7 @@ function CoverageNotice({ risk }: { risk: PortfolioRisk }) {
   return (
     <div
       role="status"
-      className="flex gap-2.5 rounded-lg border border-amber-500/30 bg-amber-500/10 px-3 py-2.5 text-sm text-amber-800 dark:text-amber-300"
+      className="flex gap-2.5 rounded-lg border border-highlight/30 bg-highlight/10 px-3 py-2.5 text-sm text-highlight-text"
     >
       <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
       <div className="space-y-1">
@@ -139,6 +146,66 @@ function IndustryExposureCard({ risk }: { risk: PortfolioRisk }) {
             </li>
           ))}
         </ul>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** HHI on its full 0–10,000 scale, with what each level means. */
+function ConcentrationCard({ concentration }: { concentration: PortfolioRisk["concentration"] }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-1.5">
+          Concentration (HHI)
+          <InfoTip label="HHI" hi={GLOSSARY_HI.hhi}>{GLOSSARY.hhi}</InfoTip>
+        </CardTitle>
+        <CardDescription>How much of your money sits in a few stocks. Lower is more spread out.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-1 flex-col justify-center gap-6">
+        {concentration ? (
+          <>
+            <LevelGauge
+              value={concentration.hhi}
+              max={10_000}
+              level={concentration.level}
+              label={`Concentration ${concentration.hhi.toLocaleString("en-US")} of 10,000, ${concentration.level}`}
+              className="max-w-72"
+            >
+              <span className="text-3xl leading-none font-semibold tracking-tight">
+                {concentration.hhi.toLocaleString("en-US")}
+              </span>
+              <span
+                className={cn(
+                  "mt-2 rounded-full px-2.5 py-0.5 text-xs font-medium capitalize",
+                  LEVEL_STYLES[concentration.level],
+                )}
+              >
+                {concentration.level}
+              </span>
+            </LevelGauge>
+            <p className="text-center text-sm">
+              Your mix behaves like about <strong>{concentration.effectiveHoldings}</strong> equal-sized holdings.
+            </p>
+            <ul className="grid grid-cols-3 gap-2 text-center text-xs">
+              {LEVEL_RANGES.map(({ level, range }) => (
+                <li
+                  key={level}
+                  aria-current={level === concentration.level ? "true" : undefined}
+                  className={cn(
+                    "rounded-xl px-2 py-2.5 ring-1 ring-border",
+                    level === concentration.level ? LEVEL_STYLES[level] : "text-muted-foreground",
+                  )}
+                >
+                  <span className="block font-semibold capitalize">{level}</span>
+                  <span className="mt-0.5 block">{range}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : (
+          <p className="py-8 text-center text-sm text-muted-foreground">Needs at least one live price.</p>
+        )}
       </CardContent>
     </Card>
   );
@@ -197,23 +264,6 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
           }
         />
         <RiskStat
-          label="Concentration (HHI)"
-          tip={["HHI", GLOSSARY.hhi, GLOSSARY_HI.hhi]}
-          value={concentration ? concentration.hhi.toLocaleString("en-US") : "—"}
-          badge={
-            concentration && (
-              <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-medium capitalize", LEVEL_STYLES[concentration.level])}>
-                {concentration.level}
-              </span>
-            )
-          }
-          explanation={
-            concentration
-              ? `On a 0–10,000 scale; your mix behaves like about ${concentration.effectiveHoldings} equal-sized holdings. Lower means more spread out.`
-              : "—"
-          }
-        />
-        <RiskStat
           label="Portfolio beta (estimate)"
           tip={["Beta", GLOSSARY.beta, GLOSSARY_HI.beta]}
           value={beta ? beta.value : "—"}
@@ -242,7 +292,10 @@ function RiskContent({ risk }: { risk: PortfolioRisk }) {
         />
       </section>
 
-      <IndustryExposureCard risk={risk} />
+      <section className="grid items-stretch gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <ConcentrationCard concentration={concentration} />
+        <IndustryExposureCard risk={risk} />
+      </section>
 
       <p className="flex gap-2 text-xs text-muted-foreground">
         <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />

@@ -11,6 +11,7 @@ import {
   ChevronRight,
   FileText,
   LayoutDashboard,
+  LogOut,
   Newspaper,
   Search,
   Settings,
@@ -19,11 +20,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import { Separator } from "@/components/ui/separator";
 import { Logo } from "@/components/common/logo";
 import { ROUTES } from "@/constants/routes";
+import { getInitials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth.store";
 
 export interface NavItem {
   label: string;
@@ -35,13 +38,19 @@ export interface NavItem {
 
 export const MAIN_NAV: NavItem[] = [
   { label: "Overview", href: ROUTES.home, icon: LayoutDashboard },
-  { label: "Markets", href: ROUTES.markets, icon: BarChart3 },
   { label: "Portfolio", href: ROUTES.portfolio, icon: BriefcaseBusiness, tour: "nav-portfolio" },
   { label: "Watchlist", href: ROUTES.watchlist, icon: Star, tour: "nav-watchlist" },
+  { label: "Alerts", href: ROUTES.notifications, icon: Bell, tour: "nav-alerts" },
+  { label: "Markets", href: ROUTES.markets, icon: BarChart3 },
   { label: "News", href: ROUTES.news, icon: Newspaper },
   { label: "Research", href: ROUTES.research, icon: Search, tour: "nav-research" },
   { label: "Documents", href: ROUTES.documents, icon: FileText, tour: "nav-documents" },
-  { label: "Alerts", href: ROUTES.notifications, icon: Bell, tour: "nav-alerts" },
+];
+
+/** The same links in sidebar groups (order matches MAIN_NAV). */
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
+  { label: "Portfolio", items: MAIN_NAV.slice(0, 4) },
+  { label: "Research", items: MAIN_NAV.slice(4) },
 ];
 
 export const SECONDARY_NAV: NavItem[] = [
@@ -138,6 +147,54 @@ function useActiveMarker(container: RefObject<HTMLDivElement | null>, pathname: 
   return marker;
 }
 
+/** Section heading; a thin line when only icons are shown. */
+function GroupLabel({ collapsed, children }: { collapsed: boolean; children: string }) {
+  return (
+    <>
+      <p aria-hidden className={cn("eyebrow px-3 pb-1 text-[11px]", collapsed ? "hidden" : "max-lg:hidden")}>
+        {children}
+      </p>
+      <span aria-hidden className={cn("mx-2 mb-2 h-px bg-sidebar-border", collapsed ? "block" : "block lg:hidden")} />
+    </>
+  );
+}
+
+/** Who is signed in, with log out (laptops; tablets have it in the top bar). */
+function AccountCard({ collapsed }: { collapsed: boolean }) {
+  const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
+
+  return (
+    <div className={cn("hidden shrink-0 border-t p-3 lg:flex", collapsed && "lg:justify-center")}>
+      <div className={cn("flex min-w-0 items-center gap-2.5", !collapsed && "w-full rounded-xl bg-muted/50 p-2 ring-1 ring-sidebar-border")}>
+        {!collapsed && (
+          <>
+            <Avatar className="size-8">
+              <AvatarFallback className="bg-primary/15 text-xs font-semibold text-primary">
+                {getInitials(user?.name ?? "")}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-semibold">{user?.name}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{user?.email}</p>
+            </div>
+          </>
+        )}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={logout}
+          aria-label="Log out"
+          title="Log out"
+          className="text-muted-foreground hover:text-destructive"
+        >
+          <LogOut className="size-4" />
+        </Button>
+      </div>
+    </div>
+  );
+}
+
 interface SidebarProps {
   collapsed: boolean;
   onToggle: () => void;
@@ -153,7 +210,7 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
     <aside
       className={cn(
         "sticky top-0 hidden h-dvh shrink-0 border-r bg-sidebar transition-[width] duration-200 ease-out md:flex md:flex-col",
-        collapsed ? "w-18" : "w-18 lg:w-64",
+        collapsed ? "w-18" : "w-18 lg:w-60",
       )}
     >
       <div className="flex h-16 items-center border-b px-3">
@@ -188,37 +245,26 @@ export function Sidebar({ collapsed, onToggle }: SidebarProps) {
           <span className="absolute top-2.5 bottom-2.5 left-0 w-1 rounded-r-full bg-primary" />
         </span>
 
-        <nav className="space-y-0.5" aria-label="Main">
-          {MAIN_NAV.map((item) => (
-            <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
+        <nav className="space-y-3" aria-label="Main">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.label} className="space-y-0.5">
+              <GroupLabel collapsed={collapsed}>{group.label}</GroupLabel>
+              {group.items.map((item) => (
+                <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
+              ))}
+            </div>
           ))}
         </nav>
 
-        <Separator className="my-2.5" />
-
-        <nav className="space-y-0.5" aria-label="Assistant and settings">
+        <nav className="mt-3 space-y-0.5" aria-label="Assistant and settings">
+          <GroupLabel collapsed={collapsed}>Assistant</GroupLabel>
           {SECONDARY_NAV.map((item) => (
             <NavLink key={item.href} item={item} collapsed={collapsed} responsive={!collapsed} withIndicator />
           ))}
         </nav>
       </div>
 
-      {!collapsed && (
-        <div className="hidden border-t p-3 lg:block [@media(max-height:820px)]:hidden">
-          <div className="relative overflow-hidden rounded-xl bg-brand-soft p-3 ring-1 ring-primary/10">
-            <div className="flex items-center gap-2">
-              <div className="flex size-7 items-center justify-center rounded-full bg-highlight text-highlight-foreground">
-                <Sparkles className="size-3.5" aria-hidden />
-              </div>
-
-              <div className="min-w-0">
-                <p className="truncate text-xs font-semibold">AstraQuant AI</p>
-                <p className="truncate text-[11px] text-muted-foreground">Financial Intelligence</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <AccountCard collapsed={collapsed} />
     </aside>
   );
 }

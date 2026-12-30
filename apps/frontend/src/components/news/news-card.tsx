@@ -107,7 +107,12 @@ export function NewsRow({ article }: { article: NewsArticle }) {
           {article.headline}
           <span className="sr-only"> (opens in a new tab)</span>
         </a>
-        <NewsMeta article={article} />
+        <div className="flex items-center gap-2">
+          {article.symbol && (
+            <Badge variant="outline" className="border-primary/40 text-primary">{article.symbol}</Badge>
+          )}
+          <NewsMeta article={article} />
+        </div>
       </div>
     </li>
   );

@@ -25,7 +25,7 @@ export function AuthChart({ id, className }: { id: string; className?: string })
             <stop offset="100%" stopColor="var(--highlight)" stopOpacity="0" />
           </linearGradient>
           <linearGradient id={stroke} x1="0" x2="1" y1="0" y2="0">
-            <stop offset="0%" stopColor="oklch(0.75 0.12 256)" />
+            <stop offset="0%" stopColor="oklch(0.78 0.13 298)" />
             <stop offset="100%" stopColor="var(--highlight)" />
           </linearGradient>
         </defs>

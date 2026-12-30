@@ -621,7 +621,7 @@ function HelpCard() {
 
 export function SettingsView() {
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-3 sm:p-4 lg:p-6">
       <div>
         <h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
         <p className="mt-1 text-sm text-muted-foreground">Profile, password, currency, appearance, help and your account.</p>

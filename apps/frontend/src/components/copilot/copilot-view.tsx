@@ -2,11 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { FileText, History, Plus, RotateCw, Sparkles, X } from "lucide-react";
+import { ChevronRight, FileText, History, Plus, RotateCw, X } from "lucide-react";
 
 import { FormAlert } from "@/components/auth/form-alert";
 import { QueryError } from "@/components/common/query-error";
 import { ConversationList } from "@/components/copilot/conversation-list";
+import { CopilotContextPanel } from "@/components/copilot/context-panel";
 import { CopilotComposer } from "@/components/copilot/copilot-composer";
 import {
   CopilotMessageView,
@@ -14,6 +15,7 @@ import {
   UserBubble,
 } from "@/components/copilot/copilot-message";
 import { DeleteConversationDialog } from "@/components/copilot/delete-conversation-dialog";
+import { AssistantOrb } from "@/components/voice/assistant-orb";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -73,6 +75,9 @@ export function CopilotView() {
   const messageCount = conversation.data?.messages.length ?? 0;
 
   useEffect(() => {
+    // The welcome screen starts at its top.
+    if (messageCount === 0 && !pending) return;
+
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
   }, [messageCount, pending, activeId]);
 
@@ -136,7 +141,7 @@ export function CopilotView() {
     // Full height between the top bar and the phone bottom bar (which steps aside, and
     // --app-bottom drops to 0, while the keyboard is open, so the input sits right above it).
     <div className="flex h-[calc(100dvh-var(--app-header)-var(--app-bottom))] min-h-0">
-      <aside className="hidden w-64 shrink-0 border-r md:block">{list}</aside>
+      <aside className="hidden w-64 shrink-0 border-r bg-sidebar/60 md:block">{list}</aside>
 
       <section className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-14 shrink-0 items-center gap-2 border-b px-3 md:px-6">
@@ -251,6 +256,8 @@ export function CopilotView() {
         </div>
       </section>
 
+      <CopilotContextPanel />
+
       <Sheet open={historyOpen} onOpenChange={setHistoryOpen}>
         <SheetContent side="left" className="p-0">
           <SheetHeader className="border-b">
@@ -334,14 +341,15 @@ function Welcome({
   const questions = documentName ? DOCUMENT_QUESTIONS : SUGGESTED_QUESTIONS;
 
   return (
-    <div className="flex flex-col items-center py-8 text-center">
-      <div className="mb-4 flex size-12 items-center justify-center rounded-2xl bg-primary/10 ring-1 ring-primary/15">
-        <Sparkles className="size-6 text-primary" />
+    <div className="flex flex-col items-center py-4 text-center sm:py-8">
+      <div className="relative mb-5 flex size-20 items-center justify-center">
+        <span aria-hidden className="absolute -inset-6 rounded-full bg-primary/20 blur-3xl" />
+        <AssistantOrb state="idle" className="size-16 sm:size-20" />
       </div>
-      <h2 className="text-lg font-semibold">
-        {documentName ? "Ask about your document" : "Ask AstraQuant Copilot"}
+      <h2 className="text-xl font-semibold tracking-tight sm:text-2xl">
+        {documentName ? "Ask about your document" : "How can I help with your investments?"}
       </h2>
-      <p className="mt-1 max-w-md text-sm text-muted-foreground">
+      <p className="mt-2 max-w-md text-sm text-muted-foreground">
         {documentName
           ? "Answers quote the document with its file name and page."
           : "Answers use live quotes, your portfolio, your watchlist, recent company news and your uploaded documents."}{" "}
@@ -354,9 +362,10 @@ function Welcome({
             type="button"
             disabled={disabled}
             onClick={() => onPick(question)}
-            className="rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors hover:bg-accent disabled:opacity-50"
+            className="flex min-h-12 items-center justify-between gap-3 rounded-xl border bg-card px-4 py-3 text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50"
           >
             {question}
+            <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
           </button>
         ))}
       </div>

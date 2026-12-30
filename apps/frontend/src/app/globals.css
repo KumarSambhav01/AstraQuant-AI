@@ -72,6 +72,8 @@
   --color-loss: var(--loss);
   --color-brand-soft: var(--brand-soft);
   --color-brand-deep: var(--brand-deep);
+  --color-line-1: var(--line-1);
+  --color-line-2: var(--line-2);
   --color-on-brand-gain: var(--on-brand-gain);
   --color-on-brand-loss: var(--on-brand-loss);
   /* Motion: 150–250 ms, transform/opacity only (never moves layout). */
@@ -163,58 +165,59 @@
 }
 
 /*
- * Brand theme: deep blue primary, amber highlights. Every foreground/background
- * pair below meets WCAG AA (4.5:1 for text) in both themes.
+ * Brand theme: violet on near-black (dark, the default) or on a soft white
+ * page (light), amber for small highlights. Every foreground/background pair
+ * below meets WCAG AA (4.5:1 for text) in both themes.
  */
 :root {
-  /* Light: soft blue-tinted page, white cards, gentle shadows. */
-  --background: oklch(0.972 0.01 262);
-  --foreground: oklch(0.19 0.03 262);
+  --background: oklch(0.972 0.004 290);
+  --foreground: oklch(0.19 0.015 290);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.19 0.03 262);
+  --card-foreground: oklch(0.19 0.015 290);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.19 0.03 262);
-  --primary: oklch(0.46 0.17 262);
-  --primary-foreground: oklch(0.985 0.005 262);
-  --secondary: oklch(0.95 0.02 262);
-  --secondary-foreground: oklch(0.33 0.11 262);
-  --muted: oklch(0.955 0.012 262);
-  /* 0.48 keeps small labels ≥ 4.5:1 on the tinted page and on muted fills. */
-  --muted-foreground: oklch(0.48 0.03 262);
-  --accent: oklch(0.945 0.028 262);
-  --accent-foreground: oklch(0.36 0.13 262);
-  --destructive: oklch(0.53 0.21 27);
-  --border: oklch(0.9 0.016 262);
-  --input: oklch(0.88 0.018 262);
-  --ring: oklch(0.56 0.17 262);
-  /* Surfaces: shadow for cards, a brand glow only on key elements. */
-  --shadow-card: 0 1px 2px oklch(0.3 0.05 262 / 6%), 0 6px 20px -10px oklch(0.3 0.06 262 / 14%);
-  --shadow-lift: 0 2px 4px oklch(0.3 0.05 262 / 6%), 0 14px 32px -14px oklch(0.35 0.1 262 / 28%);
-  --glow: 0 0 0 1px oklch(0.46 0.17 262 / 18%), 0 10px 30px -12px oklch(0.46 0.17 262 / 45%);
-  /* Text on the blue hero/brand surfaces (AA on --primary and --brand-deep). */
-  --on-brand-gain: oklch(0.9 0.12 152);
-  --on-brand-loss: oklch(0.88 0.08 22);
-  --brand-soft: oklch(0.95 0.03 262);
-  /* Deep-blue brand surface (login panel); white text on it in both themes. */
-  --brand-deep: oklch(0.3 0.12 262);
+  --popover-foreground: oklch(0.19 0.015 290);
+  --primary: oklch(0.5 0.21 293);
+  --primary-foreground: oklch(0.99 0.003 290);
+  --secondary: oklch(0.95 0.015 293);
+  --secondary-foreground: oklch(0.35 0.14 293);
+  --muted: oklch(0.95 0.006 290);
+  --muted-foreground: oklch(0.49 0.018 290);
+  --accent: oklch(0.945 0.03 295);
+  --accent-foreground: oklch(0.37 0.16 293);
+  --destructive: oklch(0.52 0.2 24);
+  --border: oklch(0.905 0.007 290);
+  --input: oklch(0.88 0.01 290);
+  --ring: oklch(0.58 0.2 293);
+  --shadow-card: 0 1px 2px oklch(0.25 0.02 290 / 5%), 0 8px 24px -16px oklch(0.25 0.04 290 / 16%);
+  --shadow-lift: 0 2px 4px oklch(0.25 0.02 290 / 6%), 0 16px 36px -16px oklch(0.35 0.12 293 / 30%);
+  --glow: 0 0 0 1px oklch(0.5 0.21 293 / 18%), 0 12px 32px -14px oklch(0.5 0.21 293 / 50%);
+  /* Text on the violet value card and auth panel (AA on --brand-deep). */
+  --on-brand-gain: oklch(0.9 0.12 155);
+  --on-brand-loss: oklch(0.88 0.08 20);
+  --brand-soft: oklch(0.95 0.03 295);
+  /* Deep violet brand surface (value card, login panel); white text on it in both themes. */
+  --brand-deep: oklch(0.36 0.17 290);
   --highlight: oklch(0.8 0.15 75);
   --highlight-foreground: oklch(0.3 0.07 60);
   --highlight-text: oklch(0.52 0.13 60);
-  --gain: oklch(0.5 0.13 152);
-  --loss: oklch(0.52 0.19 27);
-  --chart-1: oklch(0.46 0.17 262);
-  --chart-2: oklch(0.6 0.15 255);
-  --chart-3: oklch(0.75 0.11 250);
+  --gain: oklch(0.5 0.13 155);
+  --loss: oklch(0.52 0.19 24);
+  /* Two-line comparison charts (>= 3:1 on the card). */
+  --line-1: #7c4ddb;
+  --line-2: #c97a00;
+  --chart-1: oklch(0.5 0.21 293);
+  --chart-2: oklch(0.62 0.17 295);
+  --chart-3: oklch(0.77 0.11 298);
   --chart-4: oklch(0.78 0.15 75);
-  --chart-5: oklch(0.36 0.12 265);
-  /* Categorical series (CVD-validated), assigned in fixed order. */
-  --series-1: #257de0;
-  --series-2: #f47230;
-  --series-3: #00b894;
-  --series-4: #f2a600;
-  --series-5: #ee7fac;
-  --series-6: #008a17;
-  --series-7: #6a4ce2;
+  --chart-5: oklch(0.36 0.17 290);
+  /* Categorical series (CVD-validated in this order), assigned in fixed order. */
+  --series-1: #7c4ddb;
+  --series-2: #f2a600;
+  --series-3: #ee7fac;
+  --series-4: #008a17;
+  --series-5: #257de0;
+  --series-6: #f47230;
+  --series-7: #00b894;
   --series-other: #a3a3a3;
   /* Analyst ratings: diverging blue (buy) <-> red (sell), gray midpoint (hold). */
   --rating-strong-buy: #1a56a8;
@@ -223,76 +226,77 @@
   --rating-sell: #f0806a;
   --rating-strong-sell: #b02a20;
   --radius: 0.625rem;
-  --sidebar: oklch(0.99 0.005 262);
-  --sidebar-foreground: oklch(0.19 0.03 262);
-  --sidebar-primary: oklch(0.46 0.17 262);
-  --sidebar-primary-foreground: oklch(0.985 0.005 262);
-  --sidebar-accent: oklch(0.94 0.035 262);
-  --sidebar-accent-foreground: oklch(0.36 0.15 262);
-  --sidebar-border: oklch(0.91 0.012 262);
-  --sidebar-ring: oklch(0.56 0.17 262);
+  --sidebar: oklch(0.985 0.003 290);
+  --sidebar-foreground: oklch(0.19 0.015 290);
+  --sidebar-primary: oklch(0.5 0.21 293);
+  --sidebar-primary-foreground: oklch(0.99 0.003 290);
+  --sidebar-accent: oklch(0.94 0.035 295);
+  --sidebar-accent-foreground: oklch(0.37 0.17 293);
+  --sidebar-border: oklch(0.915 0.006 290);
+  --sidebar-ring: oklch(0.58 0.2 293);
 }
 
 .dark {
-  /* Deep navy layers, each surface a step lighter: page < sidebar < card < popover. */
-  --background: oklch(0.155 0.032 264);
-  --foreground: oklch(0.96 0.01 262);
-  --card: oklch(0.205 0.038 264);
-  --card-foreground: oklch(0.96 0.01 262);
-  --popover: oklch(0.24 0.04 264);
-  --popover-foreground: oklch(0.96 0.01 262);
-  --primary: oklch(0.72 0.14 256);
-  --primary-foreground: oklch(0.17 0.04 264);
-  --secondary: oklch(0.27 0.045 264);
-  --secondary-foreground: oklch(0.9 0.03 256);
-  --muted: oklch(0.25 0.04 264);
-  --muted-foreground: oklch(0.75 0.03 262);
-  --accent: oklch(0.28 0.055 264);
-  --accent-foreground: oklch(0.93 0.03 256);
-  --destructive: oklch(0.7 0.19 22);
+  /* Near-black layers, each surface a step lighter: page < sidebar < card < popover. */
+  --background: oklch(0.13 0.006 285);
+  --foreground: oklch(0.965 0.004 285);
+  --card: oklch(0.178 0.008 285);
+  --card-foreground: oklch(0.965 0.004 285);
+  --popover: oklch(0.215 0.01 285);
+  --popover-foreground: oklch(0.965 0.004 285);
+  --primary: oklch(0.73 0.16 298);
+  --primary-foreground: oklch(0.16 0.04 295);
+  --secondary: oklch(0.255 0.018 290);
+  --secondary-foreground: oklch(0.92 0.015 295);
+  --muted: oklch(0.24 0.01 285);
+  --muted-foreground: oklch(0.72 0.012 285);
+  --accent: oklch(0.26 0.04 295);
+  --accent-foreground: oklch(0.94 0.025 298);
+  --destructive: oklch(0.71 0.18 20);
   /* Thin light borders instead of heavy outlines. */
-  --border: oklch(0.85 0.05 262 / 12%);
-  --input: oklch(0.85 0.05 262 / 18%);
-  --ring: oklch(0.68 0.14 256);
-  --shadow-card: 0 1px 0 oklch(1 0 0 / 4%) inset, 0 8px 24px -14px oklch(0.05 0.03 264 / 70%);
-  --shadow-lift: 0 1px 0 oklch(1 0 0 / 6%) inset, 0 18px 40px -16px oklch(0.05 0.03 264 / 85%);
-  --glow: 0 0 0 1px oklch(0.72 0.14 256 / 28%), 0 10px 36px -10px oklch(0.62 0.17 256 / 45%);
-  --on-brand-gain: oklch(0.86 0.14 152);
-  --on-brand-loss: oklch(0.84 0.1 22);
-  --brand-soft: oklch(0.27 0.06 262);
-  /* Darker, richer blue for the hero and auth panel in dark mode. */
-  --brand-deep: oklch(0.27 0.1 263);
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: oklch(0.7 0.17 298);
+  --shadow-card: 0 1px 0 oklch(1 0 0 / 3.5%) inset;
+  --shadow-lift: 0 1px 0 oklch(1 0 0 / 6%) inset, 0 18px 40px -16px oklch(0 0 0 / 80%);
+  --glow: 0 0 0 1px oklch(0.73 0.16 298 / 26%), 0 14px 44px -16px oklch(0.6 0.24 295 / 60%);
+  --on-brand-gain: oklch(0.87 0.14 155);
+  --on-brand-loss: oklch(0.85 0.1 20);
+  --brand-soft: oklch(0.24 0.05 295);
+  --brand-deep: oklch(0.29 0.14 291);
   --highlight: oklch(0.8 0.15 75);
   --highlight-foreground: oklch(0.22 0.05 60);
   --highlight-text: oklch(0.82 0.14 80);
-  --gain: oklch(0.76 0.15 152);
-  --loss: oklch(0.72 0.17 22);
-  --chart-1: oklch(0.72 0.14 256);
-  --chart-2: oklch(0.58 0.16 260);
-  --chart-3: oklch(0.84 0.08 250);
+  --gain: oklch(0.78 0.16 155);
+  --loss: oklch(0.71 0.18 20);
+  --line-1: #9a6cf5;
+  --line-2: #d28e05;
+  --chart-1: oklch(0.73 0.16 298);
+  --chart-2: oklch(0.6 0.2 295);
+  --chart-3: oklch(0.84 0.08 300);
   --chart-4: oklch(0.8 0.15 75);
-  --chart-5: oklch(0.45 0.13 264);
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #d28e05;
-  --series-5: #e24d8b;
-  --series-6: #0aac23;
-  --series-7: #9887ef;
+  --chart-5: oklch(0.45 0.17 292);
+  --series-1: #9a6cf5;
+  --series-2: #d28e05;
+  --series-3: #e24d8b;
+  --series-4: #0aac23;
+  --series-5: #338ced;
+  --series-6: #e76624;
+  --series-7: #00a888;
   --series-other: #6b6b6b;
   --rating-strong-buy: #6aadf5;
   --rating-buy: #2a5a9a;
   --rating-hold: #7a7a7a;
   --rating-sell: #a03a31;
   --rating-strong-sell: #f0675a;
-  --sidebar: oklch(0.175 0.035 264);
-  --sidebar-foreground: oklch(0.96 0.01 262);
-  --sidebar-primary: oklch(0.72 0.14 256);
-  --sidebar-primary-foreground: oklch(0.17 0.04 264);
-  --sidebar-accent: oklch(0.27 0.07 262);
-  --sidebar-accent-foreground: oklch(0.93 0.04 256);
-  --sidebar-border: oklch(0.85 0.05 262 / 12%);
-  --sidebar-ring: oklch(0.68 0.14 256);
+  --sidebar: oklch(0.152 0.007 285);
+  --sidebar-foreground: oklch(0.965 0.004 285);
+  --sidebar-primary: oklch(0.73 0.16 298);
+  --sidebar-primary-foreground: oklch(0.16 0.04 295);
+  --sidebar-accent: oklch(0.255 0.055 295);
+  --sidebar-accent-foreground: oklch(0.95 0.025 298);
+  --sidebar-border: oklch(1 0 0 / 8%);
+  --sidebar-ring: oklch(0.7 0.17 298);
 }
 
 @layer base {
@@ -416,7 +420,7 @@
   box-shadow: var(--tw-inset-shadow), var(--tw-inset-ring-shadow), var(--tw-ring-offset-shadow), var(--tw-ring-shadow), var(--tw-shadow);
 }
 
-/* The soft blue glow, kept for key elements only (hero, primary actions). */
+/* The soft violet glow, kept for key elements only (hero, primary actions). */
 @utility glow {
   box-shadow: var(--glow);
 }

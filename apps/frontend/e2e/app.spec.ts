@@ -164,3 +164,22 @@ test("deleting the account needs the password and signs out", async ({ page }) =
   await login(page);
   await expect(page.getByText("Invalid email or password")).toBeVisible();
 });
+
+test("a question typed on the dashboard opens in the Copilot, ready to send", async ({ page }) => {
+  await loginToDashboard(page);
+  await page.getByLabel("Your question for the Copilot").fill("What is my largest holding?");
+  await page.getByRole("button", { name: "Open in Copilot" }).click();
+  await expect(page).toHaveURL("/copilot");
+  // Filled in, not sent: the user checks it first.
+  await expect(page.getByLabel("Message AI Copilot")).toHaveValue("What is my largest holding?");
+});
+
+test("a phone shows the new dashboard without sideways scrolling, and can log out", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await loginToDashboard(page);
+  await expect(page.getByText("Portfolio value")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "More", exact: true }).click();
+  await page.getByRole("button", { name: "Log out" }).click();
+  await expect(page).toHaveURL(/\/login/);
+});

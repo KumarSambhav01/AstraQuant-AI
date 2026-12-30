@@ -19,7 +19,7 @@ export function ResearchHome() {
   const watched = (watchlist.data ?? []).slice(0, 12).map((item) => item.symbol);
 
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6 p-4 md:p-6">
+    <div className="mx-auto w-full max-w-5xl space-y-4 p-3 sm:p-4 lg:p-6">
       <div>
         <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
           Research

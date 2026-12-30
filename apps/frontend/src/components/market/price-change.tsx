@@ -30,7 +30,7 @@ export function PriceChange({ change, changePercent, currency = "USD", className
       )}
     >
       <Icon className="size-3.5 shrink-0" aria-hidden />
-      {money.format(change, currency, { signed: true, precise: true })} ({formatSignedPercent(changePercent)})
+      {money.format(change, currency, { signed: true, precise: Math.abs(change) < 0.01 })} ({formatSignedPercent(changePercent)})
     </span>
   );
 }

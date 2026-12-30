@@ -20,6 +20,29 @@ interface WatchlistRowProps {
   onRemove?: (symbol: string) => void;
 }
 
+/** Where today's price sits between the day's low and high (wide lists only). */
+function DayRange({ low, high, price }: { low: number; high: number; price: number }) {
+  if (!(high > low) || price < low || price > high) return null;
+
+  const position = ((price - low) / (high - low)) * 100;
+
+  return (
+    <div className="hidden w-36 shrink-0 @2xl/card:block" title="Today's low to high">
+      <div className="relative h-1 rounded-full bg-muted">
+        <span
+          aria-hidden
+          className="absolute top-1/2 size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-primary ring-2 ring-card"
+          style={{ left: `${position}%` }}
+        />
+      </div>
+      <p className="mt-1.5 flex justify-between text-[10px] text-muted-foreground">
+        <span>Day low</span>
+        <span>High</span>
+      </p>
+    </div>
+  );
+}
+
 /** One watchlist entry. Each row loads its own quote, so one failure never breaks the list. */
 export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
   const quote = useStockQuote(symbol);
@@ -37,11 +60,13 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
         </span>
       </Link>
 
-      <div className="flex min-w-0 flex-col items-end text-right text-sm sm:flex-row sm:items-center sm:gap-4">
+      {quote.isSuccess && <DayRange low={quote.data.low} high={quote.data.high} price={quote.data.price} />}
+
+      <div className="flex min-w-0 flex-col items-end text-right text-sm @lg/card:flex-row @lg/card:items-center @lg/card:gap-4">
         {quote.isPending ? (
           <>
             <Skeleton className="h-4 w-16" />
-            <Skeleton className="mt-1 h-3.5 w-24 sm:mt-0" />
+            <Skeleton className="mt-1 h-3.5 w-24 @lg/card:mt-0" />
           </>
         ) : quote.isError ? (
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -76,7 +101,7 @@ export function WatchlistRow({ symbol, onRemove }: WatchlistRowProps) {
               change={quote.data.change}
               changePercent={quote.data.changePercent}
               currency={quote.data.currency ?? "USD"}
-              className="text-xs sm:min-w-36 sm:justify-end"
+              className="text-xs @lg/card:min-w-36 @lg/card:justify-end"
             />
           </>
         )}

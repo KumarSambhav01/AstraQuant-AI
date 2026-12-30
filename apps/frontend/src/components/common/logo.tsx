@@ -17,7 +17,7 @@ export function Logo({ collapsed = false, responsive = false }: LogoProps) {
       aria-label="AstraQuant AI home"
       className="flex min-h-11 items-center gap-3 overflow-hidden rounded-xl px-2 py-1.5 transition-colors hover:bg-accent/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
-      <div className="glow relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-[oklch(0.55_0.18_275)] text-primary-foreground dark:to-[oklch(0.62_0.16_275)]">
+      <div className="glow relative flex size-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-primary to-[oklch(0.42_0.2_285)] text-primary-foreground dark:to-[oklch(0.58_0.22_290)]">
         <Sparkles className="size-5" aria-hidden />
         <span aria-hidden className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-highlight ring-2 ring-card" />
       </div>

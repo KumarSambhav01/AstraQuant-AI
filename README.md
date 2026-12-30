@@ -35,7 +35,7 @@ The backend runs on a free plan: the first visit can take up to a minute while i
 - **Accounts**: register and sign in (short-lived JWT, rotating refresh tokens in an HttpOnly cookie, Argon2id), forgot password and email check by one-time link, profile, password change, account deletion with all data, light/dark/system theme, an 8-step guided tour, a get-started checklist, "?" tips and a one-time "What's new" card (English and Hindi).
 - **Market data**: live quotes for US stocks (Finnhub) and Indian NSE/BSE stocks (Yahoo Finance), with Redis caching and a stale fallback when a provider is down.
 - **Markets**: US market status, major ETFs, NIFTY 50 and SENSEX, top movers and an earnings calendar.
-- **Stocks and research**: symbol search, stock pages with charts, company profile, key metrics, analyst ratings, peers, next earnings and an AI-written research brief.
+- **Stocks and research**: symbol search, stock pages with charts, company profile, key metrics, analyst ratings, peers, next earnings and an AI-written research brief. Indian companies get sector, 52-week range, returns and trading volume.
 - **Watchlist**: add and remove symbols with live prices.
 - **Portfolio**: buy/sell transactions with weighted average cost, holdings, profit and loss, allocation chart, transaction history.
 - **Dashboard**: portfolio value, profit and loss, allocation, a concentration gauge, winners and losers, NIFTY 50 against SENSEX, top movers, news and a Copilot box, on phone, tablet and laptop, in dark and light themes.

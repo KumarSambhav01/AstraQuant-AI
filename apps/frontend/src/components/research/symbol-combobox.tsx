@@ -1,16 +1,18 @@
 "use client";
 
 import { useId, useRef, useState, type KeyboardEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Search } from "lucide-react";
 
 import { SymbolBadge } from "@/components/common/symbol-badge";
 import { Input } from "@/components/ui/input";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
-import { useSymbolSearch } from "@/hooks/use-research";
+import { symbolSearchOptions, useSymbolSearch } from "@/hooks/use-research";
 import { getApiErrorMessages } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { SEARCH_QUERY_MAX_LENGTH, searchQuerySchema } from "@/lib/validations/research";
 import { symbolSchema } from "@/lib/validations/watchlist";
+import type { SymbolSearchResult } from "@/types/research";
 
 const DEBOUNCE_MS = 300;
 
@@ -52,6 +54,9 @@ export function SymbolCombobox({
   const [activeIndex, setActiveIndex] = useState(-1);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  /** Text whose Enter is waiting for search results. */
+  const pendingText = useRef<string | null>(null);
+  const queryClient = useQueryClient();
 
   const parsed = searchQuerySchema.safeParse(value);
   const query = parsed.success ? parsed.data : "";
@@ -64,6 +69,7 @@ export function SymbolCombobox({
   const showList = open && value.trim() !== "";
 
   const choose = (symbol: string) => {
+    pendingText.current = null;
     setValue("");
     setOpen(false);
     setActiveIndex(-1);
@@ -72,18 +78,45 @@ export function SymbolCombobox({
     onSelect(symbol);
   };
 
+  /** Enter before the suggestions arrived: wait for them, then open the best match. */
+  const openBestMatch = async (typed: string, text: string) => {
+    const ticker = symbolSchema.safeParse(typed);
+    let found: SymbolSearchResult[] = [];
+
+    pendingText.current = typed;
+    setOpen(true);
+
+    try {
+      found = (await queryClient.fetchQuery({ ...symbolSearchOptions(text), retry: false })).results;
+    } catch {
+      // Search is down: a typed ticker still opens below.
+    }
+
+    // The user typed something else or chose a result meanwhile.
+    if (pendingText.current !== typed) return;
+
+    const best = found.find((r) => r.symbol === typed.toUpperCase()) ?? found[0];
+
+    if (best) choose(best.symbol);
+    else if (ticker.success) choose(ticker.data);
+    else setError(NO_MATCH_MESSAGE);
+  };
+
   const submit = () => {
     if (value.trim() === "") return;
 
     const ticker = symbolSchema.safeParse(value);
     const looksLikeTicker = ticker.success && !/\s/.test(value.trim());
 
-    // Name search still loading: don't report "no match" yet, Enter again once results arrive.
-    if (waiting && parsed.success && results.length === 0 && !looksLikeTicker) return;
-
     const active = results[activeIndex];
 
     if (active) return choose(active.symbol);
+
+    // Never guess a ticker from a name like "jio" while the search is still loading.
+    if (parsed.success && !resultsAreCurrent) {
+      void openBestMatch(value.trim(), query);
+      return;
+    }
 
     const typed = value.trim().toUpperCase();
     const exact = results.find((r) => r.symbol === typed);
@@ -167,6 +200,7 @@ export function SymbolCombobox({
         ref={inputRef}
         value={value}
         onChange={(event) => {
+          pendingText.current = null;
           setValue(event.target.value);
           setOpen(true);
           setActiveIndex(-1);

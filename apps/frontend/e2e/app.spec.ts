@@ -183,3 +183,19 @@ test("a phone shows the new dashboard without sideways scrolling, and can log ou
   await page.getByRole("button", { name: "Log out" }).click();
   await expect(page).toHaveURL(/\/login/);
 });
+
+test("searching an Indian company by name opens its research page", async ({ page }) => {
+  await loginToDashboard(page);
+  await page.goto("/research");
+
+  const search = page.getByPlaceholder("e.g. Apple, Jio or Kross");
+
+  // Enter right after typing, before the suggestions arrive.
+  await search.fill("jio");
+  await search.press("Enter");
+  await expect(page).toHaveURL("/research/JPL.NS");
+  await expect(page.getByRole("heading", { name: "Jio Platforms Limited" })).toBeVisible();
+  await expect(page.getByText("Technology", { exact: true })).toBeVisible();
+  await expect(page.getByText("−2.10%")).toBeVisible();
+  await expect(page.getByText("Not listed that long")).toHaveCount(3);
+});

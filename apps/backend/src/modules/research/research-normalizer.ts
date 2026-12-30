@@ -226,8 +226,9 @@ export function normalizeSearchResults(
 }
 
 /**
- * US and Indian results in one list: an exact ticker match first, then the
- * two markets alternating so both stay visible, at most SEARCH_MAX_RESULTS.
+ * US and Indian results in one list, at most SEARCH_MAX_RESULTS: an exact
+ * ticker first ("kross" also means KROSS.NS), then names that start with the
+ * query, then the rest. Within each step the two markets alternate.
  */
 export function mergeSearchResults(
   us: readonly SymbolSearchResultResponse[],
@@ -244,12 +245,18 @@ export function mergeSearchResults(
   };
   const exact = query.toUpperCase();
 
-  push([...us, ...india].find((r) => r.symbol === exact));
+  const text = query.toLowerCase();
+  const all: SymbolSearchResultResponse[] = [];
 
   for (let i = 0; i < Math.max(us.length, india.length); i += 1) {
-    push(us[i]);
-    push(india[i]);
+    if (us[i]) all.push(us[i]);
+    if (india[i]) all.push(india[i]);
   }
+
+  push(all.find((r) => r.symbol === exact));
+  all.filter((r) => r.symbol.replace(/\.(NS|BO)$/, '') === exact).forEach(push);
+  all.filter((r) => r.name.toLowerCase().startsWith(text)).forEach(push);
+  all.forEach(push);
 
   return merged.slice(0, RESEARCH_LIMITS.SEARCH_MAX_RESULTS);
 }

@@ -71,6 +71,7 @@ function setup() {
       { symbol: 'AAPL', date: future(5), hour: '', epsEstimate: null },
     ]),
     searchSymbols: jest.fn(),
+    getIndianCompany: jest.fn().mockResolvedValue({ symbol: 'KROSS.NS', sector: 'Consumer Cyclical' }),
     searchIndianSymbols: jest.fn().mockResolvedValue([]),
   };
 
@@ -217,6 +218,33 @@ describe('ResearchService', () => {
 
       expect(partial.unavailableMarkets).toEqual(['US']);
       expect(partial.results.map((r) => r.symbol)).toEqual(['TMCV.NS', 'TMCV.BO']);
+    });
+
+    it('puts the company that was typed first, whichever market it trades in', async () => {
+      const { service, marketDataService } = setup();
+      const nse = (symbol: string, name: string) => ({ symbol, name, exchange: 'NSE', type: 'Equity' });
+
+      marketDataService.searchSymbols.mockResolvedValue([
+        { symbol: 'JOB', description: 'Studio Holdings', type: 'Common Stock' },
+        { symbol: 'KRS', description: 'Krossover Inc', type: 'Common Stock' },
+      ]);
+      marketDataService.searchIndianSymbols.mockResolvedValue([
+        nse('JIOFIN.NS', 'Jio Financial Services Limited'),
+        nse('JPL.NS', 'Jio Platforms Limited'),
+      ]);
+      expect((await service.search('jio')).results.map((r) => r.symbol).slice(0, 2)).toEqual(['JIOFIN.NS', 'JPL.NS']);
+
+      marketDataService.searchIndianSymbols.mockResolvedValue([nse('KROSS.NS', 'Kross Limited')]);
+      expect((await service.search('kross')).results[0].symbol).toBe('KROSS.NS');
+    });
+
+    it('returns company facts for NSE/BSE symbols only', async () => {
+      const { service, marketDataService } = setup();
+
+      await expect(service.getIndianCompany(' kross.ns ')).resolves.toMatchObject({ sector: 'Consumer Cyclical', stale: false });
+      expect(marketDataService.getIndianCompany).toHaveBeenCalledWith('KROSS.NS');
+      await expect(service.getIndianCompany('AAPL')).rejects.toThrow(/NSE/);
+      await expect(service.getIndianCompany('^NSEI')).rejects.toThrow(/NSE/);
     });
 
     it('never asks Finnhub about Indian stocks', async () => {

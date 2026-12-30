@@ -203,6 +203,42 @@ function handle(method, path, body, headers) {
       state.transactions.push(saved);
       return saved;
     }
+    case "GET /research/search":
+      return {
+        query: "jio",
+        results: [
+          { symbol: "JPL.NS", name: "Jio Platforms Limited", type: "Equity", exchange: "NSE", currency: "INR" },
+          { symbol: "JIOFIN.NS", name: "Jio Financial Services Limited", type: "Equity", exchange: "NSE", currency: "INR" },
+        ],
+        stale: false,
+        unavailableMarkets: [],
+      };
+    case "GET /research/india/JPL.NS":
+      return {
+        symbol: "JPL.NS",
+        name: "Jio Platforms Limited",
+        exchange: "NSE",
+        currency: "INR",
+        sector: "Technology",
+        industry: "Software—Infrastructure",
+        firstTradeDate: "2026-10-28",
+        week52High: 1489.7,
+        week52Low: 1343,
+        averageVolume: 12500000,
+        returns: { m1: -2.1, m3: null, m6: null, y1: null },
+        stale: false,
+        fetchedAt: now(),
+      };
+    case "GET /stocks/JPL.NS":
+      return {
+        symbol: "JPL.NS", price: 1358.1, change: -13.8, changePercent: -1.01, high: 1373.4, low: 1343,
+        open: 1371.9, previousClose: 1371.9, timestamp: 1798624803, currency: "INR", exchange: "NSE",
+      };
+    case "GET /stocks/JPL.NS/history":
+      return {
+        symbol: "JPL.NS", currency: "INR", range: "6M", interval: "1d", stale: false, fetchedAt: now(),
+        points: Array.from({ length: 40 }, (_, i) => ({ time: 1795168803 + i * 86400, close: 1400 - i + (i % 5) * 4 })),
+      };
     case "GET /ai/conversations":
       return [];
     case "GET /notifications/unread-count":
@@ -230,7 +266,7 @@ createServer(async (request, response) => {
 
   for await (const chunk of request) text += chunk;
 
-  const path = new URL(request.url, "http://localhost").pathname.replace(/^\/api/, "");
+  const path = decodeURIComponent(new URL(request.url, "http://localhost").pathname).replace(/^\/api/, "");
   const send = (status, payload) => {
     response.writeHead(status, {
       "Content-Type": "application/json",
@@ -242,6 +278,8 @@ createServer(async (request, response) => {
   };
 
   if (request.method === "OPTIONS") return send(204);
+  // A real name search is slower than typing: Enter must wait for it.
+  if (path === "/research/search") await new Promise((resolve) => setTimeout(resolve, 700));
 
   try {
     send(200, {

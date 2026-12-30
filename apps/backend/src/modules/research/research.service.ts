@@ -9,12 +9,14 @@ import { CACHE_TTL } from '../../infrastructure/cache';
 import { MarketDataService, type CachedResult } from '../market-data';
 import {
   currencyForSymbol,
+  isIndianIndex,
   isIndianSymbol,
 } from '../market-data/market-symbols';
 
 import {
   CompanyProfileResponse,
   CompanyReportResponse,
+  IndianCompanyResponse,
   KeyMetricsResponse,
   NextEarningsResponse,
   SymbolSearchResponse,
@@ -115,6 +117,26 @@ export class ResearchService {
       stale: Boolean(ok(us)?.stale || ok(india)?.stale),
       unavailableMarkets,
     };
+  }
+
+  /** What is known about an NSE/BSE company, cached for a few hours with the usual stale fallback. */
+  async getIndianCompany(rawSymbol: string): Promise<IndianCompanyResponse> {
+    const symbol = rawSymbol.trim().toUpperCase();
+
+    if (!isIndianSymbol(symbol) || isIndianIndex(symbol)) {
+      throw new BadRequestException(
+        'Use an NSE (.NS) or BSE (.BO) symbol, e.g. RELIANCE.NS',
+      );
+    }
+
+    const md = this.marketDataService;
+    const { data, stale, fetchedAt } = await md.cached(
+      researchCacheKey.india(symbol),
+      CACHE_TTL.INDIAN_COMPANY,
+      () => md.getIndianCompany(symbol),
+    );
+
+    return { ...data, stale, fetchedAt };
   }
 
   /** Company profile from the shared cache (null for an unknown symbol, and for NSE/BSE). */

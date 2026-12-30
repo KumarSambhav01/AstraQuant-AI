@@ -22,6 +22,7 @@ import type {
   MarketQuote,
   PriceHistory,
   PriceHistoryRange,
+  ProviderCompany,
   ProviderSearchHit,
 } from './market-data-provider';
 
@@ -54,12 +55,17 @@ interface YahooChartMeta {
   regularMarketDayHigh?: unknown;
   regularMarketDayLow?: unknown;
   regularMarketTime?: unknown;
+  firstTradeDate?: unknown;
+  fiftyTwoWeekHigh?: unknown;
+  fiftyTwoWeekLow?: unknown;
+  longName?: unknown;
+  shortName?: unknown;
 }
 
 interface YahooChartResult {
   meta?: YahooChartMeta;
   timestamp?: unknown;
-  indicators?: { quote?: { open?: unknown; close?: unknown }[] };
+  indicators?: { quote?: { open?: unknown; close?: unknown; volume?: unknown }[] };
 }
 
 interface YahooChartResponse {
@@ -72,6 +78,8 @@ interface YahooSearchQuote {
   longname?: unknown;
   quoteType?: unknown;
   typeDisp?: unknown;
+  sector?: unknown;
+  industry?: unknown;
 }
 
 const isTimeout = (error: unknown): boolean =>
@@ -80,6 +88,11 @@ const isTimeout = (error: unknown): boolean =>
 
 const numberList = (value: unknown): (number | null)[] =>
   Array.isArray(value) ? value.map(finiteOrNull) : [];
+
+const DAY_SECONDS = 24 * 60 * 60;
+
+/** Sessions in the average-volume figure (about 3 months). */
+const VOLUME_SESSIONS = 63;
 
 /** Rounds Yahoo's float noise (1228.800048828125 → 1228.8). */
 const round = (value: number, decimals = 4): number =>
@@ -159,7 +172,97 @@ export class YahooFinanceProvider implements ExchangeMarketDataProvider {
   }
 
   /** NSE and BSE equities only. */
-  async search(query: string): Promise<ProviderSearchHit[]> {
+  /**
+   * One year of daily prices gives the 52-week range, returns and volume; the
+   * search entry of the same symbol gives sector and industry. Only the
+   * prices are required.
+   */
+  async getCompany(symbol: string): Promise<ProviderCompany> {
+    const [result, entry] = await Promise.all([
+      this.chart(symbol, '1y', '1d'),
+      this.searchQuotes(symbol)
+        .then((quotes) =>
+          quotes.find((q) => textOrNull(q.symbol)?.toUpperCase() === symbol),
+        )
+        .catch(() => undefined),
+    ]);
+    const meta = result.meta ?? {};
+    const price = finiteOrNull(meta.regularMarketPrice);
+
+    if (price === null || price <= 0) {
+      throw new NotFoundException(`No market data found for ${symbol}`);
+    }
+
+    const times = numberList(result.timestamp);
+    const row = result.indicators?.quote?.[0];
+    const closes = numberList(row?.close);
+    const volumes = numberList(row?.volume)
+      .filter((v): v is number => v !== null && v > 0)
+      .slice(-VOLUME_SESSIONS);
+    const now = finiteOrNull(meta.regularMarketTime) ?? Date.now() / 1000;
+    const firstTrade = finiteOrNull(meta.firstTradeDate);
+
+    /** The last close on or before `days` ago; null if it was not listed yet. */
+    const changeSince = (days: number): number | null => {
+      const target = now - days * DAY_SECONDS;
+      let base: number | null = null;
+
+      for (let i = 0; i < times.length; i += 1) {
+        const time = times[i];
+        const close = closes[i];
+
+        if (time === null || !close || close <= 0) continue;
+        if (time > target) {
+          // The year of data starts just after the target day: use its first close.
+          if (base === null && firstTrade !== null && firstTrade <= target && time - target < 7 * DAY_SECONDS) {
+            base = close;
+          }
+          break;
+        }
+
+        base = close;
+      }
+
+      return base === null ? null : round((price / base - 1) * 100, 2);
+    };
+
+    const positive = (value: unknown): number | null => {
+      const n = finiteOrNull(value);
+
+      return n !== null && n > 0 ? round(n) : null;
+    };
+
+    return {
+      symbol,
+      name:
+        textOrNull(meta.longName) ??
+        textOrNull(entry?.longname) ??
+        textOrNull(meta.shortName),
+      exchange: exchangeForSymbol(symbol),
+      currency:
+        textOrNull(meta.currency)?.toUpperCase() ?? currencyForSymbol(symbol),
+      sector: textOrNull(entry?.sector),
+      industry: textOrNull(entry?.industry),
+      firstTradeDate:
+        firstTrade === null
+          ? null
+          : new Date(firstTrade * 1000).toISOString().slice(0, 10),
+      week52High: positive(meta.fiftyTwoWeekHigh),
+      week52Low: positive(meta.fiftyTwoWeekLow),
+      averageVolume:
+        volumes.length === 0
+          ? null
+          : Math.round(volumes.reduce((sum, v) => sum + v, 0) / volumes.length),
+      returns: {
+        m1: changeSince(30),
+        m3: changeSince(91),
+        m6: changeSince(182),
+        y1: changeSince(365),
+      },
+    };
+  }
+
+  private async searchQuotes(query: string): Promise<YahooSearchQuote[]> {
     const url = new URL(this.searchUrl);
 
     url.searchParams.set('q', query);
@@ -168,9 +271,12 @@ export class YahooFinanceProvider implements ExchangeMarketDataProvider {
     url.searchParams.set('listsCount', '0');
 
     const data = await this.request<{ quotes?: unknown }>(url);
-    const quotes = Array.isArray(data.quotes)
-      ? (data.quotes as YahooSearchQuote[])
-      : [];
+
+    return Array.isArray(data.quotes) ? (data.quotes as YahooSearchQuote[]) : [];
+  }
+
+  async search(query: string): Promise<ProviderSearchHit[]> {
+    const quotes = await this.searchQuotes(query);
     const hits: ProviderSearchHit[] = [];
     const seen = new Set<string>();
 

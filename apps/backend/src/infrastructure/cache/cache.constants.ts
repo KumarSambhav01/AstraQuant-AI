@@ -13,6 +13,8 @@ export const CACHE_TTL = {
   /** Analyst recommendation trends (monthly data). */
   COMPANY_RECOMMENDATIONS: 12 * 60 * 60,
   EARNINGS_CALENDAR: 6 * 60 * 60,
+  /** NSE/BSE company facts: the 52-week range and returns move daily. */
+  INDIAN_COMPANY: 3 * 60 * 60,
   SYMBOL_SEARCH: 24 * 60 * 60,
   /** NSE/BSE daily closes for the stock page chart. */
   PRICE_HISTORY: 30 * 60,

@@ -41,6 +41,62 @@ export class SymbolSearchResponse {
   unavailableMarkets!: string[];
 }
 
+export class IndianCompanyReturns {
+  @ApiProperty({ type: Number, nullable: true, example: -2.41 })
+  m1!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  m3!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  m6!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  y1!: number | null;
+}
+
+export class IndianCompanyResponse {
+  @ApiProperty({ example: 'KROSS.NS' })
+  symbol!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Kross Limited' })
+  name!: string | null;
+
+  @ApiProperty({ enum: ['US', 'NSE', 'BSE'], example: 'NSE' })
+  exchange!: StockExchange;
+
+  @ApiProperty({ example: 'INR' })
+  currency!: string;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Consumer Cyclical' })
+  sector!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: 'Auto Parts' })
+  industry!: string | null;
+
+  @ApiProperty({ type: String, nullable: true, example: '2024-09-16' })
+  firstTradeDate!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  week52High!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  week52Low!: number | null;
+
+  @ApiProperty({ type: Number, nullable: true, description: 'Shares a day, last 3 months' })
+  averageVolume!: number | null;
+
+  @ApiProperty({
+    type: IndianCompanyReturns,
+    description: 'Percent price change; null when it traded for less time',
+  })
+  returns!: IndianCompanyReturns;
+
+  @ApiProperty() stale!: boolean;
+
+  @ApiProperty() fetchedAt!: string;
+}
+
 export class CompanyProfileResponse {
   @ApiProperty({ example: 'Apple Inc.' })
   name!: string;

@@ -13,7 +13,7 @@ export const GLOSSARY = {
   currency:
     "Every amount is converted to the currency you choose at today's rate. Gains from currency moves are left out; stocks keep their own currency in forms.",
   indianStocks:
-    "NSE stocks end in .NS and BSE stocks in .BO (for example RELIANCE.NS). They are priced in rupees. Research and company news cover US stocks only for now.",
+    "NSE stocks end in .NS and BSE stocks in .BO (for example RELIANCE.NS). They are priced in rupees. Their research page shows the sector, returns and price range; financials and company news cover US stocks only for now.",
   indices: "NIFTY 50 and SENSEX track India's largest companies. They are levels in points, not money, so they are never converted.",
   priceAlert:
     "Pick above or below and a target price. Prices are checked about every 5 minutes while the app runs; you get one notification (the bell) when it's reached.",
@@ -38,7 +38,7 @@ export const GLOSSARY_HI: Record<keyof typeof GLOSSARY, string> = {
   pe: "शेयर की कीमत भाग सालाना मुनाफ़ा प्रति शेयर। कीमत कितने साल के मुनाफ़े के बराबर है।",
   etf: "एक शेयर जिसमें कई शेयरों की टोकरी होती है (जैसे S&P 500 के 500), और जो एक शेयर की तरह बिकता है।",
   currency: "हर रकम आपकी चुनी करेंसी में आज के रेट से बदलकर दिखती है। करेंसी बदलने का फायदा-नुकसान नहीं जुड़ता।",
-  indianStocks: "NSE शेयर .NS पर और BSE शेयर .BO पर ख़त्म होते हैं (जैसे RELIANCE.NS)। इनकी कीमत रुपये में है। रिसर्च और कंपनी न्यूज़ अभी सिर्फ़ अमेरिकी शेयरों के लिए है।",
+  indianStocks: "NSE शेयर .NS पर और BSE शेयर .BO पर ख़त्म होते हैं (जैसे RELIANCE.NS)। इनकी कीमत रुपये में है। रिसर्च पेज सेक्टर, रिटर्न और कीमत की रेंज दिखाता है; कंपनी के वित्तीय आंकड़े और न्यूज़ अभी सिर्फ़ अमेरिकी शेयरों के लिए हैं।",
   indices: "NIFTY 50 और SENSEX भारत की सबसे बड़ी कंपनियों को दिखाते हैं। ये पॉइंट हैं, पैसा नहीं, इसलिए बदले नहीं जाते।",
   priceAlert: "ऊपर या नीचे और एक कीमत चुनें। ऐप चलते समय लगभग हर 5 मिनट में कीमत देखी जाती है; कीमत पहुंचने पर एक सूचना (घंटी) मिलती है।",
   aiBrief: "इस रिपोर्ट और ताज़ा ख़बरों का छोटा AI सार, जो मुख्य आंकड़े आसान शब्दों में समझाता है। यह कभी ख़रीदने, बेचने या रखने की सलाह नहीं देता।",

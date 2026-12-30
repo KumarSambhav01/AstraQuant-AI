@@ -99,3 +99,20 @@ export interface ResearchBrief {
   newsCount: number;
   newsAvailable: boolean;
 }
+
+/** GET /research/india/:symbol: an NSE/BSE company. Percentages are price changes; null = not listed that long. */
+export interface IndianCompany {
+  symbol: string;
+  name: string | null;
+  exchange: StockExchange;
+  currency: string;
+  sector: string | null;
+  industry: string | null;
+  firstTradeDate: string | null;
+  week52High: number | null;
+  week52Low: number | null;
+  averageVolume: number | null;
+  returns: { m1: number | null; m3: number | null; m6: number | null; y1: number | null };
+  stale: boolean;
+  fetchedAt: string;
+}

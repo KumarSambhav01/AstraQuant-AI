@@ -35,6 +35,8 @@ export const researchCacheKey = {
   search: (query: string) => `research:search:v2:${query}`,
   /** NSE/BSE results (Indian provider). */
   searchIndia: (query: string) => `research:search:in:${query}`,
+  /** Facts about an NSE/BSE company (Indian provider). */
+  india: (symbol: string) => `research:india:${symbol}`,
   profile: (symbol: string) => `research:profile:${symbol}`,
   metrics: (symbol: string) => `research:metrics:${symbol}`,
   recommendations: (symbol: string) => `research:recommendations:${symbol}`,

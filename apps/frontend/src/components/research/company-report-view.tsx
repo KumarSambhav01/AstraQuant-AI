@@ -9,17 +9,18 @@ import { InfoTip } from "@/components/common/info-tip";
 import { QueryError } from "@/components/common/query-error";
 import { SectionBoundary } from "@/components/common/section-boundary";
 import { StaleNotice } from "@/components/markets/stale-notice";
+import { IndianCompanyBody } from "@/components/research/indian-company";
 import { ResearchBriefCard } from "@/components/research/research-brief-card";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ROUTES } from "@/constants/routes";
-import { useCompanyReport } from "@/hooks/use-research";
+import { useCompanyReport, useIndianCompany } from "@/hooks/use-research";
 import { getErrorStatus } from "@/hooks/use-stocks";
 import { useMoney } from "@/hooks/use-money";
 import { getApiErrorMessages } from "@/lib/api";
-import { INDIAN_DATA_UNAVAILABLE, isIndianSymbol } from "@/lib/currency";
+import { isIndianSymbol } from "@/lib/currency";
 import { GLOSSARY, GLOSSARY_HI } from "@/lib/glossary";
 import {
   formatDateOnly,
@@ -297,28 +298,43 @@ function ReportBody({ report }: { report: CompanyReport }) {
 
 export function CompanyReportView({ symbol }: { symbol: string }) {
   const valid = symbolSchema.safeParse(symbol);
-  // No research provider for NSE/BSE yet: don't call the API, say so instead.
+  // NSE/BSE companies come from another provider, with fewer facts.
   const indian = valid.success && isIndianSymbol(valid.data);
   const report = useCompanyReport(valid.success && !indian ? valid.data : "");
+  const company = useIndianCompany(indian ? valid.data : "");
   const profile = report.data?.profile;
+  const name = profile?.name ?? company.data?.name ?? null;
+  const industry = profile?.industry ?? company.data?.industry ?? null;
 
   let body: ReactNode;
 
   if (!valid.success) {
     body = <StateCard title="Invalid symbol" message={valid.error.issues[0]?.message ?? "Check the symbol and try again."} />;
   } else if (indian) {
-    body = (
-      <StateCard
-        title={INDIAN_DATA_UNAVAILABLE}
-        message="Company research covers US-listed companies only for now. The stock page has the live price and a price-history chart."
-      />
+    body = company.isPending ? (
+      <ReportSkeleton />
+    ) : company.isError ? (
+      getErrorStatus(company.error) === 404 ? (
+        <StateCard
+          title="Company not found"
+          message={`There is no NSE or BSE stock with the symbol ${symbol}. Search by company name instead.`}
+        />
+      ) : (
+        <Card>
+          <CardContent>
+            <QueryError error={company.error} onRetry={() => company.refetch()} retrying={company.isFetching} />
+          </CardContent>
+        </Card>
+      )
+    ) : (
+      <IndianCompanyBody company={company.data} />
     );
   } else if (report.isPending) {
     body = <ReportSkeleton />;
   } else if (report.isError) {
     body =
       getErrorStatus(report.error) === 404 ? (
-        <StateCard title="Company not found" message={getApiErrorMessages(report.error)[0]} />
+        <StateCard title="Company not found" message={`${getApiErrorMessages(report.error)[0]}. Try searching by company name: Indian stocks have symbols such as RELIANCE.NS.`} />
       ) : (
         <Card>
           <CardContent>
@@ -342,14 +358,14 @@ export function CompanyReportView({ symbol }: { symbol: string }) {
             Research
           </Link>
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="truncate text-2xl font-semibold tracking-tight">{profile?.name ?? symbol}</h1>
-            {profile && <Badge variant="secondary">{symbol}</Badge>}
+            <h1 className="truncate text-2xl font-semibold tracking-tight">{name ?? symbol}</h1>
+            {name && <Badge variant="secondary">{symbol}</Badge>}
           </div>
-          {profile?.industry && <p className="mt-1 text-sm text-muted-foreground">{profile.industry}</p>}
+          {industry && <p className="mt-1 text-sm text-muted-foreground">{industry}</p>}
         </div>
         {valid.success && (
           <div className="flex flex-wrap gap-2">
-            <ExplainPageButton page="research" symbol={valid.data} />
+            <ExplainPageButton page={indian ? "stock" : "research"} symbol={valid.data} />
             <Link href={ROUTES.stock(valid.data)} className={buttonVariants({ variant: "outline" })}>
               <LineChart />
               Price & chart

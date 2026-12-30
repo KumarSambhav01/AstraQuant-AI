@@ -78,12 +78,10 @@ export function StockDetail({ symbol }: { symbol: string }) {
       {valid.success && quote.isSuccess && (
         <div className="flex flex-wrap gap-2">
           <ExplainPageButton page="stock" symbol={valid.data} />
-          {!indian && (
-            <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
-              <FileSearch />
-              Research
-            </Link>
-          )}
+          <Link href={ROUTES.researchCompany(valid.data)} className={buttonVariants({ variant: "outline" })}>
+            <FileSearch />
+            Research
+          </Link>
           <SetAlertDialog symbol={valid.data} />
           <WatchlistToggleButton symbol={valid.data} />
         </div>
@@ -208,11 +206,11 @@ export function StockDetail({ symbol }: { symbol: string }) {
           {indian ? (
             <Card>
               <CardHeader>
-                <CardTitle>Research and news</CardTitle>
+                <CardTitle>Company news</CardTitle>
               </CardHeader>
               <CardContent>
                 <p className="text-sm text-muted-foreground">
-                  {INDIAN_DATA_UNAVAILABLE}: company research and news cover US-listed companies only for now.
+                  {INDIAN_DATA_UNAVAILABLE}: company news covers US-listed companies only for now.
                 </p>
               </CardContent>
             </Card>

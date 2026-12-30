@@ -155,6 +155,77 @@ describe('YahooFinanceProvider', () => {
     });
   });
 
+  it('builds company facts, leaving returns empty for time before listing', async () => {
+    const day = 86_400;
+    const now = 1_798_624_803;
+    // Listed 60 days ago: 1M exists, 3M/6M/1Y do not.
+    const timestamp = Array.from({ length: 61 }, (_, i) => now - (60 - i) * day);
+
+    global.fetch = jest.fn((url: URL) =>
+      Promise.resolve(
+        String(url).includes('/search')
+          ? json(200, {
+              quotes: [
+                { symbol: 'OTHER.NS', sector: 'Wrong' },
+                { symbol: 'JPL.NS', sector: 'Technology', industry: 'Software' },
+              ],
+            })
+          : json(
+              200,
+              chart(
+                {
+                  currency: 'INR',
+                  regularMarketPrice: 110,
+                  regularMarketTime: now,
+                  firstTradeDate: now - 60 * day,
+                  fiftyTwoWeekHigh: 150,
+                  fiftyTwoWeekLow: 90,
+                  longName: 'Jio Platforms Limited',
+                },
+                {
+                  timestamp,
+                  indicators: {
+                    quote: [
+                      {
+                        close: timestamp.map(() => 100),
+                        volume: timestamp.map((_, i) => (i === 0 ? null : 1000)),
+                      },
+                    ],
+                  },
+                },
+              ),
+            ),
+      ),
+    ) as never;
+
+    await expect(new YahooFinanceProvider().getCompany('JPL.NS')).resolves.toMatchObject({
+      name: 'Jio Platforms Limited',
+      exchange: 'NSE',
+      currency: 'INR',
+      sector: 'Technology',
+      industry: 'Software',
+      week52High: 150,
+      week52Low: 90,
+      averageVolume: 1000,
+      returns: { m1: 10, m3: null, m6: null, y1: null },
+    });
+  });
+
+  it('still answers when the sector lookup fails', async () => {
+    global.fetch = jest.fn((url: URL) =>
+      Promise.resolve(
+        String(url).includes('/search') ? json(500, {}) : json(200, chart({ regularMarketPrice: 5 })),
+      ),
+    ) as never;
+
+    await expect(new YahooFinanceProvider().getCompany('KROSS.NS')).resolves.toMatchObject({
+      symbol: 'KROSS.NS',
+      sector: null,
+      week52High: null,
+      averageVolume: null,
+    });
+  });
+
   it('searches NSE/BSE equities only, with exchange labels', async () => {
     global.fetch = jest.fn().mockResolvedValue(
       json(200, {

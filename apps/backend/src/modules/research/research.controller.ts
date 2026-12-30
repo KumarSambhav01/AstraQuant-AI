@@ -33,6 +33,7 @@ import {
 } from './dto/research-request.dto';
 import {
   CompanyReportResponse,
+  IndianCompanyResponse,
   ResearchBriefResponse,
   SymbolSearchResponse,
 } from './dto/research-response.dto';
@@ -64,6 +65,22 @@ export class ResearchController {
     @Query() query: SymbolSearchQueryDto,
   ): Promise<SymbolSearchResponse> {
     return this.researchService.search(query.q);
+  }
+
+  @Get('india/:symbol')
+  @ApiOperation({
+    summary:
+      'NSE/BSE company: sector, industry, 52-week range, returns, average volume',
+    description:
+      'Financials, analyst ratings and earnings have no free source for Indian stocks, so they are not included.',
+  })
+  @ApiParam({ name: 'symbol', example: 'KROSS.NS' })
+  @ApiOkResponse({ type: IndianCompanyResponse })
+  @ApiNotFoundResponse({ description: 'Unknown symbol' })
+  async getIndianCompany(
+    @Param() params: ResearchSymbolParamsDto,
+  ): Promise<IndianCompanyResponse> {
+    return this.researchService.getIndianCompany(params.symbol);
   }
 
   @Get(':symbol')

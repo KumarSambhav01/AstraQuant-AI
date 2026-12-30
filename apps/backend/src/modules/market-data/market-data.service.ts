@@ -33,7 +33,7 @@ import {
   type MarketQuote,
   type PriceHistory,
   type PriceHistoryRange,
-  type ProviderSearchHit,
+  type ProviderCompany, ProviderSearchHit,
 } from './providers/market-data-provider';
 
 export type { MarketQuote } from './providers/market-data-provider';
@@ -332,6 +332,11 @@ export class MarketDataService {
       CACHE_TTL.PRICE_HISTORY,
       () => this.indianProvider.getHistory(normalized, range),
     );
+  }
+
+  /** Company facts for an NSE/BSE symbol. Uncached: ResearchService caches them. */
+  async getIndianCompany(symbol: string): Promise<ProviderCompany> {
+    return this.indianProvider.getCompany(symbol);
   }
 
   /** NSE/BSE equities matching a name or ticker. Uncached. */

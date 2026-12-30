@@ -11,7 +11,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { ROUTES } from "@/constants/routes";
 import { useWatchlist } from "@/hooks/use-stocks";
 
-const EXAMPLES = ["AAPL", "MSFT", "NVDA", "JPM", "COST"];
+const EXAMPLES = ["AAPL", "NVDA", "RELIANCE.NS", "JPL.NS", "KROSS.NS"];
 
 export function ResearchHome() {
   const router = useRouter();
@@ -28,19 +28,19 @@ export function ResearchHome() {
           </InfoTip>
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Company profile, key metrics, analyst ratings, peers and earnings from Finnhub, plus an optional AI brief.
+          US companies: profile, key metrics, analyst ratings, earnings and an AI brief. Indian companies: sector, price chart, returns and price range.
         </p>
       </div>
 
       <Card>
         <CardHeader>
           <CardTitle>Find a company</CardTitle>
-          <CardDescription>Search US-listed companies by name or ticker.</CardDescription>
+          <CardDescription>Search US, NSE and BSE companies by name or ticker.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-5">
           <SymbolCombobox
             label="Search companies by name or symbol"
-            placeholder="e.g. Apple, Microsoft or NVDA"
+            placeholder="e.g. Apple, Jio or Kross"
             inputClassName="h-11 text-base"
             autoFocus
             onSelect={(symbol) => router.push(ROUTES.researchCompany(symbol))}
@@ -68,7 +68,7 @@ export function ResearchHome() {
       <div className="flex items-start gap-3 rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
         <FileSearch className="mt-0.5 size-4 shrink-0" aria-hidden />
         <p>
-          Reports show provider data only. A value Finnhub doesn&apos;t have is shown as &quot;—&quot;. Nothing here is
+          Reports show provider data only. A value the provider doesn&apos;t have is shown as &quot;—&quot;. Nothing here is
           investment advice.
         </p>
       </div>

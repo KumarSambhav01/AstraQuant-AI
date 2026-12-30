@@ -46,6 +46,24 @@ export interface ProviderSearchHit {
   type: string | null;
 }
 
+/** What the provider knows about a company besides its quote. Missing = null. */
+export interface ProviderCompany {
+  symbol: string;
+  name: string | null;
+  exchange: StockExchange;
+  currency: string;
+  sector: string | null;
+  industry: string | null;
+  /** First trading day the provider has (YYYY-MM-DD). */
+  firstTradeDate: string | null;
+  week52High: number | null;
+  week52Low: number | null;
+  /** Mean daily shares traded over up to 63 sessions (about 3 months). */
+  averageVolume: number | null;
+  /** Percent change to the latest price; null when it traded for less time. */
+  returns: { m1: number | null; m3: number | null; m6: number | null; y1: number | null };
+}
+
 /**
  * A market-data source for one group of exchanges. MarketDataService routes
  * symbols to it, so the source can be swapped without touching callers.
@@ -57,6 +75,7 @@ export interface ExchangeMarketDataProvider {
   getQuote(symbol: string): Promise<MarketQuote>;
   getHistory(symbol: string, range: PriceHistoryRange): Promise<PriceHistory>;
   search(query: string): Promise<ProviderSearchHit[]>;
+  getCompany(symbol: string): Promise<ProviderCompany>;
 }
 
 /** Injection token of the NSE/BSE provider. */
